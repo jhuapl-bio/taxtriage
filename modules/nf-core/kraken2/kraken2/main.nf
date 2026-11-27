@@ -45,33 +45,121 @@ process KRAKEN2_KRAKEN2 {
     def compress_reads_command = save_output_fastqs ? "pigz -p $task.cpus *.fastq" : ""
     def minimum_hit_groups = params.k2_minimum_hit_groups ? "--minimum-hit-groups ${params.k2_minimum_hit_groups}" : ""
 
-    // Only pass --gzip-compressed when ALL input files are actually gzip-compressed.
-    // Plain FASTA inputs (.fa / .fasta / .fna) must NOT have this flag or Kraken2
-    // will try to decompress a non-compressed stream and fail.
-    // Gzipped FASTA (.fa.gz / .fasta.gz) and the usual .fastq.gz both need it.
+    // Stream gzip-compressed inputs (.fastq.gz / .fa.gz) through pigz -dc FIFOs in
+    // ${TMPDIR:-/tmp} rather than kraken2 --gzip-compressed so C++ single-threaded
+    // zlib decompression does not starve Kraken2's OpenMP classification threads.
+    // Plain uncompressed inputs (.fa / .fasta / .fna / .fastq) are passed directly.
     def is_gzipped = read_list.every { it.name.endsWith('.gz') }
-    def gzip_cmd   = is_gzipped ? '--gzip-compressed' : ''
+    def read_args  = read_list.collect { "\"${it}\"" }.join(' ')
 
-    """
-    kraken2 \\
-        --db $db \\
-        --threads $task.cpus \\
-        --report ${prefix}.kraken2.report.txt \\
-        $gzip_cmd \\
-        $unclassified_command \\
-        $classified_command \\
-        $minimum_hit_groups \\
-        $readclassification_command \\
-        $paired $confidence \\
-        $args  \\
-        $reads > /dev/null
+    if (is_gzipped) {
+        """
+        set -euo pipefail
 
-    $compress_reads_command
+        FIFO_DIR=""
+        PIGZ_PIDS=()
+        cleanup() {
+            rc=\$?
+            if [[ \${#PIGZ_PIDS[@]} -gt 0 ]]; then
+                for pid in "\${PIGZ_PIDS[@]}"; do
+                    kill "\$pid" 2>/dev/null || true
+                done
+            fi
+            if [[ -n "\${FIFO_DIR}" ]]; then
+                rm -rf "\${FIFO_DIR}" 2>/dev/null || true
+            fi
+            exit \$rc
+        }
+        trap cleanup EXIT
 
-    cat <<-END_VERSIONS > versions.yml
-    "${task.process}":
-        kraken2: \$(echo \$(kraken2 --version 2>&1) | sed 's/^.*Kraken version //; s/ .*\$//')
-        pigz: \$( pigz --version 2>&1 | sed 's/pigz //g' )
-    END_VERSIONS
-    """
+        READ_INPUTS=(${read_args})
+        USE_FIFO=1
+        for f in "\${READ_INPUTS[@]}"; do
+            first_byte=\$(set +o pipefail; pigz -dc -p 1 "\$f" 2>/dev/null | head -c 1 | wc -c | tr -d ' ')
+            if [[ "\${first_byte:-0}" -eq 0 ]]; then
+                USE_FIFO=0
+                break
+            fi
+        done
+
+        if [[ "\$USE_FIFO" -eq 1 ]]; then
+            FIFO_DIR=\$(mktemp -d "\${TMPDIR:-/tmp}/kraken2_fifo.XXXXXX")
+            KR_INPUTS=()
+            idx=0
+            for f in "\${READ_INPUTS[@]}"; do
+                base=\$(basename "\${f%.gz}")
+                fifo="\${FIFO_DIR}/in_\${idx}_\${base}"
+                mkfifo "\$fifo"
+                ( exec pigz -dc -p 2 "\$f" > "\$fifo" ) &
+                PIGZ_PIDS+=("\$!")
+                KR_INPUTS+=("\$fifo")
+                idx=\$((idx + 1))
+            done
+
+            kraken2 \\
+                --db $db \\
+                --threads $task.cpus \\
+                --report ${prefix}.kraken2.report.txt \\
+                $unclassified_command \\
+                $classified_command \\
+                $minimum_hit_groups \\
+                $readclassification_command \\
+                $paired $confidence \\
+                $args \\
+                "\${KR_INPUTS[@]}" > /dev/null
+
+            for pid in "\${PIGZ_PIDS[@]}"; do
+                wait "\$pid"
+            done
+            PIGZ_PIDS=()
+            rm -rf "\$FIFO_DIR"
+            FIFO_DIR=""
+        else
+            kraken2 \\
+                --db $db \\
+                --threads $task.cpus \\
+                --report ${prefix}.kraken2.report.txt \\
+                --gzip-compressed \\
+                $unclassified_command \\
+                $classified_command \\
+                $minimum_hit_groups \\
+                $readclassification_command \\
+                $paired $confidence \\
+                $args \\
+                "\${READ_INPUTS[@]}" > /dev/null
+        fi
+
+        $compress_reads_command
+
+        cat <<-END_VERSIONS > versions.yml
+        "${task.process}":
+            kraken2: \$(echo \$(kraken2 --version 2>&1) | sed 's/^.*Kraken version //; s/ .*\$//')
+            pigz: \$( pigz --version 2>&1 | sed 's/pigz //g' )
+        END_VERSIONS
+        """
+    } else {
+        """
+        set -euo pipefail
+
+        kraken2 \\
+            --db $db \\
+            --threads $task.cpus \\
+            --report ${prefix}.kraken2.report.txt \\
+            $unclassified_command \\
+            $classified_command \\
+            $minimum_hit_groups \\
+            $readclassification_command \\
+            $paired $confidence \\
+            $args \\
+            ${read_args} > /dev/null
+
+        $compress_reads_command
+
+        cat <<-END_VERSIONS > versions.yml
+        "${task.process}":
+            kraken2: \$(echo \$(kraken2 --version 2>&1) | sed 's/^.*Kraken version //; s/ .*\$//')
+            pigz: \$( pigz --version 2>&1 | sed 's/pigz //g' )
+        END_VERSIONS
+        """
+    }
 }
