@@ -65,10 +65,14 @@ process BAM_CONSENSUS {
     """
     set -euo pipefail
 
+    : >| "${prefix}.consensus_stats.tsv"
+
     # `-a` keeps every reference at full length with uncovered positions as N so
     # consensus coordinates stay identical to the original reference — the
     # shared-window sketching in conflict_regions.py slides fixed windows along
     # these sequences and would otherwise compare mismatched coordinates.
+    # Stream directly into line-buffered awk to avoid multi-GB raw_consensus.fasta
+    # disk writes and quadratic awk string reallocation.
     samtools consensus \\
         -@ ${task.cpus} \\
         -m ${mode} \\
@@ -80,29 +84,32 @@ process BAM_CONSENSUS {
         --show-del yes \\
         $args \\
         ${bam} \\
-        > raw_consensus.fasta
-
-    # Drop references whose consensus is (almost) all N — i.e. references present
-    # in the BAM header that no read actually supports.  Keeping them would add
-    # empty sketches and drag every ANI comparison toward zero.
-    awk -v minb=${min_bases} '
-        function flush_rec() {
-            if (hdr != "" && nonN >= minb) { print hdr; print seq }
-            if (hdr != "") { printf "%s\\t%d\\t%d\\n", substr(hdr, 2), len, nonN >> statsf }
+    | awk -v minb=${min_bases} '
+        function flush_rec(    i) {
+            if (hdr != "" && nonN >= minb) {
+                print hdr
+                for (i = 1; i <= nlines; i++) printf "%s", lines[i]
+                printf "\\n"
+            }
+            if (hdr != "") {
+                printf "%s\\t%d\\t%d\\n", substr(hdr, 2), len, nonN >> statsf
+            }
+            for (i = 1; i <= nlines; i++) delete lines[i]
+            nlines = 0
         }
         /^>/ {
             flush_rec()
-            hdr = \$0; seq = ""; nonN = 0; len = 0; next
+            hdr = \$0; nonN = 0; len = 0; next
         }
         {
-            seq = seq \$0
+            lines[++nlines] = \$0
             len += length(\$0)
             t = \$0
             gsub(/[Nn]/, "", t)
             nonN += length(t)
         }
         END { flush_rec() }
-    ' statsf="${prefix}.consensus_stats.tsv" raw_consensus.fasta > ${prefix}.consensus.fasta
+    ' statsf="${prefix}.consensus_stats.tsv" >| "${prefix}.consensus.fasta"
 
     # Always emit the files even when nothing passed the filter, so downstream
     # channel joins do not silently drop the sample.
@@ -111,7 +118,7 @@ process BAM_CONSENSUS {
     n_refs=\$(grep -c '^>' ${prefix}.consensus.fasta || true)
     echo "Recovered consensus for \${n_refs} reference(s) from ${bam} (min depth ${min_depth}, min ${min_bases} non-N bases)"
 
-    cat <<-END_VERSIONS > versions.yml
+    cat <<-END_VERSIONS >| versions.yml
     "${task.process}":
         samtools: \$(echo \$(samtools --version 2>&1) | sed 's/^.*samtools //; s/Using.*\$//' )
     END_VERSIONS
