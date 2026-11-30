@@ -19,11 +19,21 @@ process BBMAP_BBNORM {
     task.ext.when == null || task.ext.when
 
     script:
-    def args = task.ext.args ?: ''
+    def args = [task.ext.args ?: '', params.bbnorm_args ?: ''].collect { it.toString().trim() }.findAll { it }.join(' ')
     def prefix = task.ext.prefix ?: "${meta.id}"
 
     input  = meta.single_end ? "in=${fastq.join(',')}" : "in=${fastq[0]} in2=${fastq[1]}"
     output = meta.single_end ? "out=${prefix}.fastq.gz" : "out1=${prefix}_1.nm.fastq.gz out2=${prefix}_2.nm.fastq.gz"
+
+    def norm_opts = []
+    if (params.bbnorm_target != null && !(args =~ /(^|\s)(target|tgt)=/))       { norm_opts << "target=${params.bbnorm_target}" }
+    if (params.bbnorm_mindepth != null && !(args =~ /(^|\s)(mindepth|min)=/))   { norm_opts << "mindepth=${params.bbnorm_mindepth}" }
+    if (params.bbnorm_passes != null && !(args =~ /(^|\s)passes=/))             { norm_opts << "passes=${params.bbnorm_passes}" }
+    if (params.bbnorm_prefilter != null && !(args =~ /(^|\s)prefilter(=|\s|$)/)){ norm_opts << "prefilter=${params.bbnorm_prefilter ? 't' : 'f'}" }
+    if (!(args =~ /(^|\s)pigz=/))                                               { norm_opts << 'pigz=t' }
+    if (!(args =~ /(^|\s)unpigz=/))                                             { norm_opts << 'unpigz=t' }
+    if (!params.save_output_fastqs && !(args =~ /(^|\s)(zl|ziplevel)=/))        { norm_opts << 'zl=1' }
+    def bbnorm_flags = (norm_opts + (args ? [args] : [])).join(' ')
 
     memory = '-Xmx3g'
     if ( ! task.memory ) {
@@ -36,12 +46,12 @@ process BBMAP_BBNORM {
     bbnorm.sh \\
         $input \\
         $output \\
-        $args \\
+        $bbnorm_flags \\
         threads=$task.cpus \\
         $memory \\
-        &> ${prefix}.bbnorm.log
+        >| ${prefix}.bbnorm.log 2>&1
 
-    cat <<-END_VERSIONS > versions.yml
+    cat <<-END_VERSIONS >| versions.yml
     "${task.process}":
         bbmap: \$(bbversion.sh | grep -v "Duplicate cpuset")
     END_VERSIONS
