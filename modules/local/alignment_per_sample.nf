@@ -113,6 +113,7 @@ process ALIGNMENT_PER_SAMPLE {
             (params.adaptive_tass_max_penalty != null ? " --adaptive_tass_max_penalty ${params.adaptive_tass_max_penalty} " : '')
     }
     def type = meta.type ? " -t ${meta.type} " : " -t Unknown "
+    def molecule_arg = meta.molecule ? " --molecule ${meta.molecule} " : ''
     def min_reads_align = params.min_reads_align  ? " -r ${params.min_reads_align} " : " -r 3 "
     // def assemblyi = assembly ? " -j ${assembly} " : " "
     def read_count = meta.read_count && meta.read_count > 0 ? " --readcount ${meta.read_count} " : " "
@@ -228,7 +229,7 @@ process ALIGNMENT_PER_SAMPLE {
         $ctrl_type $neg_ctrls $pos_ctrls $insilico_ctrls $insilico_flag $parent_arg $reward_factor $dispersion_factor \\
         $mapq_breadth_power $mapq_gini_power $rescue_args \\
         $annotate_report_arg $pident $depth_profile${ungated_minhash} \\
-        $meta_csv_arg $mask_args${adaptive_args}
+        $meta_csv_arg $mask_args${adaptive_args}${molecule_arg}
 
     cp search_results/removal_stats.xlsx "${meta.id}_removal_stats.xlsx" || true
     cp search_results/removal_stats_by_taxid.xlsx "${meta.id}_removal_stats_by_taxid.xlsx" || true

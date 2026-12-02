@@ -41,10 +41,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 THRESHOLDS = os.path.join(HERE, "..", "assets", "sampletype_best_thresholds.json")
 
 
+# Fixed weights for the scenarios below (the all|all entry of assets/sampletype_best_thresholds.json when
+# these tests were written). Frozen here so re-fitting the asset does not change what the tests check:
+# a fit with breadth_weight 0 cannot show the "less breadth" shift, for example.
+FIXTURE_BEST_WEIGHTS = {
+    "breadth_weight": 0.3085951059285094, "minhash_weight": 0.13385104137624734, "gini_weight": 0.5199863908974164,
+    "disparity_weight": 0.018269667345473754, "hmp_weight": 0.01929779445235313,
+    "plasmid_bonus_weight": 0.13574306400099825, "abundance_confidence_weight": 0.0, "score_power": 0.7,
+}
+
+
 def base_weights():
-    """match_paths' weights dict built from the all|all entry."""
-    with open(THRESHOLDS) as fh:
-        bw = json.load(fh)["all|all"]["best_weights"]
+    """match_paths' weights dict built from FIXTURE_BEST_WEIGHTS (an all|all best_weights block)."""
+    bw = FIXTURE_BEST_WEIGHTS
     w = {"mapq_score": 0.0, "disparity_weight": bw["disparity_weight"], "hmp_weight": bw["hmp_weight"],
          "gini_weight": bw["gini_weight"], "breadth_weight": bw["breadth_weight"],
          "minhash_weight": bw["minhash_weight"], "siblings_score": 0, "diamond_identity": 0.0,
@@ -279,6 +288,33 @@ def test_complex_stool_scenario():
     assert drop["623"] == max(drop.values()), drop  # Shigella decoy drops most
     assert out["623"][1] < 75.0, out["623"]
     assert out["562"][1] >= 75.0 and out["28901"][1] >= 75.0, out
+
+
+# ── the shipped thresholds JSON ───────────────────────────────────────────
+def test_asset_adaptive_blocks_valid():
+    """Every 'adaptive' block (and its per-molecule blocks) in assets/sampletype_best_thresholds.json
+    holds settings AdaptiveConfig accepts, plus weights and cutoffs match_paths can read."""
+    with open(THRESHOLDS) as fh:
+        cfg = json.load(fh)
+    n = 0
+    for key, ent in cfg.items():
+        if key.startswith("_") or not isinstance(ent, dict):
+            continue
+        assert "best_weights" in ent and "groups" in ent, key
+        blocks = [ent, *(ent.get("molecules") or {}).values()]
+        ad = ent.get("adaptive")
+        if ad:
+            blocks += [ad, *(ad.get("molecules") or {}).values()]
+        for b in blocks:
+            assert {"breadth_weight", "minhash_weight", "gini_weight"} <= set(b["best_weights"]), key
+            assert all("best_threshold" in g for g in b["groups"].values()), key
+            st = b.get("adaptive_tass")
+            if st:
+                at.AdaptiveConfig(strength=float(st["strength"]), max_penalty=float(st["max_penalty"]),
+                                  terms=at.parse_terms(st.get("terms"))).validate()
+                n += 1
+        assert set(ent.get("molecules") or {}) <= {"dna", "rna"}, key
+    assert "all|all" in cfg
 
 
 # ── fail-safe paths ───────────────────────────────────────────────────────

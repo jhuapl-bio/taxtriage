@@ -134,4 +134,29 @@ On the prototype's own scenarios, scored with TaxTriage's real formula and the `
 
 The magnitudes are heuristics. Before relying on adaptive scores (or applying the cutoff shift), fit them on labelled data — spike-ins, simulations or adjudicated calls — the same way the sample-type weights were fitted. Every input and output needed for that is in the per-organism `adaptive_tass` block.
 
+### Fitted settings in the thresholds JSON
+
+`assets/sampletype_best_thresholds.json` can carry an adaptive fit per `sampletype|platform` entry (written by the
+`optimize_mce.py` weight optimizer as `sampletype_best_thresholds.taxtriage.json`):
+
+```json
+"stool|illumina": {
+  "best_weights": {...}, "groups": {...},          // standard fit: tass_score and its cutoffs
+  "molecules": {"dna": {...}, "rna": {...}},       // sample type x molecule fits (--molecule)
+  "adaptive": {
+    "best_weights": {...},                         // base weights the adaptive score starts from
+    "adaptive_tass": {"strength": 0.80, "max_penalty": 0.9, "terms": "complexity,ani,sibling,low_abundance,rollup"},
+    "groups": {...},                               // cutoffs on tass_score_adaptive
+    "molecules": {"dna": {...}, "rna": {...}}
+  }
+}
+```
+
+With `--adaptive_tass` (base `sampletype`), match_paths starts the adaptive score from the matched entry's `adaptive`
+weights and takes its `strength`, `max_penalty` and `terms` unless those flags are given on the command line. With
+`--molecule dna|rna` (or a samplesheet `molecule` column / `--molecule` pipeline parameter) the entry's `molecules`
+block replaces its weights and cutoffs, in the standard and the adaptive fit alike. The adaptive cutoffs are written to
+`metadata.adaptive_tass.cutoffs`; the report's cutoffs still apply to the standard `tass_score`. Entries without these
+blocks behave exactly as before.
+
 Tests: `python3 bin/test_adaptive_tass.py`.

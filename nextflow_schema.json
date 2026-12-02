@@ -162,6 +162,12 @@
                     "fa_icon": "fas fa-file-signature",
                     "enum": ["blood", "skin", "stool", "nasal", "unknown", "sterile"]
                 },
+                "molecule": {
+                    "type": "string",
+                    "description": "Nucleic acid of the sample(s): dna or rna. Picks the sample type x molecule weights and cutoffs in the thresholds JSON (a samplesheet 'molecule' column overrides it per sample).",
+                    "fa_icon": "fas fa-dna",
+                    "enum": ["dna", "rna", "DNA", "RNA"]
+                },
                 "platform": {
                     "type": "string",
                     "description": "Sequencing platform.  If left blank it retrieves the platform from the samplesheet. Aliases such as ONT/Nanopore (OXFORD), PB/HiFi (PACBIO) and MiSeq/NovaSeq (ILLUMINA) are accepted case-insensitively.",

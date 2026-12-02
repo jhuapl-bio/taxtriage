@@ -301,6 +301,8 @@ def create_fastq_channel(LinkedHashMap row, List resolved = null) {
         meta.trim = false
     }
     meta.type = row.type
+    // dna / rna: picks the sample type x molecule weights in --thresholds_json (match_paths.py --molecule)
+    meta.molecule = sheet_col(row, 'molecule') ?: (params.molecule ? params.molecule.toString().trim() : null)
     meta.directory = (resolved == null && row.directory) ?  row.directory.toBoolean() : null
     meta.sequencing_summary = row.sequencing_summary ? file(row.sequencing_summary) : null
     // FASTA input flag: set by check_samplesheet.py when fastq_1 is a FASTA file.

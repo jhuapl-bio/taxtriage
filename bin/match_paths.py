@@ -891,6 +891,15 @@ def parse_args(argv=None):
              "Falls back to the 'all' category if the sample type is not found in the JSON.",
     )
     parser.add_argument(
+        "--molecule",
+        type=str,
+        default=None,
+        help="Nucleic acid the sample was sequenced from: dna or rna (cdna/mrna count as rna). With "
+             "--thresholds_json, a matched entry's 'molecules' block for it (sample type x molecule fit) "
+             "replaces the entry's weights and cutoffs, and the same inside its 'adaptive' block. "
+             "Unset / unknown / tna = the entry as is.",
+    )
+    parser.add_argument(
         "--report_confusion_xlsx",
         action="store_true",
         help="Write an XLSX report containing confusion-matrix stats and remaining false-positive reads."
@@ -1632,6 +1641,32 @@ def describe_reference_db(bam_path, fasta_paths=None):
     return out
 
 
+def _norm_molecule(value):
+    """--molecule -> 'dna' / 'rna' / None."""
+    v = str(value or "").strip().lower().replace("_", "").replace("-", "").replace(" ", "")
+    if v in ("dna", "gdna", "genomicdna"):
+        return "dna"
+    if v in ("rna", "cdna", "mrna", "totalrna", "rnaseq"):
+        return "rna"
+    return None
+
+
+def _molecule_entry(entry, molecule):
+    """A thresholds entry with its molecules[<molecule>] block applied (best_weights, groups,
+    adaptive_tass replace the entry's), recursively inside an 'adaptive' block. Entries without a
+    'molecules' block, or with no block for this molecule, come back unchanged."""
+    if not isinstance(entry, dict):
+        return entry
+    out = dict(entry)
+    mols = entry.get("molecules") or {}
+    if molecule and isinstance(mols.get(molecule), dict):
+        out.update(mols[molecule])
+        out["molecule_applied"] = molecule
+    if isinstance(entry.get("adaptive"), dict):
+        out["adaptive"] = _molecule_entry(entry["adaptive"], molecule)
+    return out
+
+
 def main():
     args = parse_args()
     # ── --adaptive_tass: validate the configuration before any work is done ──
@@ -1716,6 +1751,10 @@ def main():
     # Platform normalisation: pacbio → ont; default platform is "illumina".
 
     thresholds_config = None
+    _st_entry = None                     # matched entry, with its --molecule block applied
+    _molecule = _norm_molecule(args.molecule)
+    if args.molecule and _molecule is None and str(args.molecule).strip().lower() not in ("unknown", "none", "tna", "both", ""):
+        print(f"WARNING: --molecule '{args.molecule}' is not dna or rna; thresholds entries are used without a molecule block")
     _is_3key_thresholds = False          # True when JSON uses sampletype|platform|domain keys
     _domain_thresholds_map = {}          # norm_domain → matching config entry  (3-key only)
     if args.thresholds_json:
@@ -1779,7 +1818,7 @@ def main():
             for _dom in _known_domains:
                 _dom_key = _find_threshold_key(_norm_st, _norm_plat, f"|{_dom}")
                 if _dom_key:
-                    _domain_thresholds_map[_dom] = thresholds_config[_dom_key]
+                    _domain_thresholds_map[_dom] = _molecule_entry(thresholds_config[_dom_key], _molecule)
             print(f"Thresholds JSON (3-key) loaded. Sample type '{args.sampletype}' → '{_norm_st}', "
                   f"platform '{args.platform}' → '{_norm_plat}', "
                   f"global weights key: '{_st_key}', "
@@ -1807,7 +1846,44 @@ def main():
                 print(f"[adaptive_tass] base={_adaptive_cfg.base}: adaptive weights start from "
                       f"'{_ad_key}' (standard score keeps '{_st_key}')")
 
-        _best_w = thresholds_config[_st_key].get("best_weights", {})
+        _st_entry = _molecule_entry(thresholds_config[_st_key], _molecule)
+        if _molecule:
+            if _st_entry.get("molecule_applied"):
+                _src = (_st_entry.get("source") or {}).get("fit_scope")
+                print(f"  --molecule {_molecule}: using the '{_st_key}' entry's {_molecule} weights/cutoffs"
+                      + (f" (fit scope {_src})" if _src else ""))
+            else:
+                print(f"  --molecule {_molecule}: '{_st_key}' has no {_molecule} block; using the entry as is")
+        # --adaptive_tass with base=sampletype: the entry's 'adaptive' block (an adaptive-specific fit)
+        # gives the adaptive base weights, and its strength / max_penalty / terms unless set on the CLI.
+        _ad_block = _st_entry.get("adaptive") if isinstance(_st_entry.get("adaptive"), dict) else None
+        if _adaptive_cfg is not None and _adaptive_cfg.base == "sampletype" and _ad_block:
+            _adaptive_base_bw = dict(_ad_block.get("best_weights", {}) or {})
+            _ad_set = _ad_block.get("adaptive_tass") or {}
+            _argv_flags = {a.split("=", 1)[0] for a in sys.argv[1:] if a.startswith("--")}
+            _upd = {}
+            if "strength" in _ad_set and "--adaptive_tass_strength" not in _argv_flags:
+                _upd["strength"] = float(_ad_set["strength"])
+            if "max_penalty" in _ad_set and "--adaptive_tass_max_penalty" not in _argv_flags:
+                _upd["max_penalty"] = float(_ad_set["max_penalty"])
+            if _ad_set.get("terms") and "--adaptive_tass_terms" not in _argv_flags:
+                from adaptive_tass import parse_terms
+                _upd["terms"] = parse_terms(_ad_set["terms"])
+            if _upd:
+                import dataclasses as _dc
+                try:
+                    _adaptive_cfg = _dc.replace(_adaptive_cfg, **_upd).validate()
+                except ValueError as _e:
+                    _ARG_PARSER.error(f"{_e} (from the 'adaptive' block of '{_st_key}' in --thresholds_json)")
+            print(f"[adaptive_tass] '{_st_key}' has an adaptive fit"
+                  + (f" ({_molecule})" if _ad_block.get("molecule_applied") else "")
+                  + f": adaptive base weights from it; strength={_adaptive_cfg.strength} "
+                  f"max_penalty={_adaptive_cfg.max_penalty} terms={','.join(_adaptive_cfg.terms) or 'none'}")
+            if bool((_ad_block.get("best_weights") or {}).get("ungated_minhash", False)) != bool(args.ungated_minhash):
+                print("[adaptive_tass] note: the adaptive fit used "
+                      f"{'ungated' if (_ad_block.get('best_weights') or {}).get('ungated_minhash') else 'gated'} MinHash; "
+                      f"this run uses {'ungated' if args.ungated_minhash else 'gated'} (--ungated_minhash)")
+        _best_w = _st_entry.get("best_weights", {})
         # Override defaults with JSON best weights — but never overwrite a param
         # the user explicitly passed on the CLI (tracked in _cli_provided).
         if "breadth_weight" in _best_w and "breadth_weight" not in _cli_provided:
@@ -4624,8 +4700,11 @@ def main():
     _best_cutoffs = None
     _best_cutoffs_by_domain = {}   # norm_domain → {gran → cutoffs}  (3-key only)
 
-    if thresholds_config and _st_key in thresholds_config:
-        _best_cutoffs = _extract_groups_cutoffs(thresholds_config[_st_key]) or None
+    _adaptive_cutoffs = None   # cutoffs on tass_score_adaptive from the entry's 'adaptive' block (reported only)
+    if thresholds_config and _st_entry is not None:
+        _best_cutoffs = _extract_groups_cutoffs(_st_entry) or None
+        if isinstance(_st_entry.get("adaptive"), dict):
+            _adaptive_cutoffs = _extract_groups_cutoffs(_st_entry["adaptive"]) or None
         if _best_cutoffs:
             print(f"  Best cutoffs from thresholds JSON ({_st_key}):")
             for _gn, _gc in _best_cutoffs.items():
@@ -4869,10 +4948,13 @@ def main():
         "mapq_breadth_power": args.mapq_breadth_power,
         "weights": dict(weights),
         # --adaptive_tass only (absent otherwise, so default output is unchanged)
-        **({"adaptive_tass": _adaptive.summary()} if _adaptive is not None else {}),
+        **({"adaptive_tass": {**_adaptive.summary(),
+                              **({"cutoffs": _adaptive_cutoffs, "cutoffs_source": _st_key} if _adaptive_cutoffs else {})}}
+           if _adaptive is not None else {}),
+        **({"molecule": _molecule} if _molecule else {}),  # --molecule
         "min_conf_applied": None,  # populated by create_report per-sample
         "best_cutoffs": _best_cutoffs,  # from thresholds JSON; None if not available
-        "best_cutoffs_source": _st_key if _best_cutoffs else None,
+        "best_cutoffs_source": (_st_key + (f" ({_molecule})" if (_st_entry or {}).get("molecule_applied") else "")) if _best_cutoffs else None,
         "best_cutoffs_by_domain": _best_cutoffs_by_domain if _best_cutoffs_by_domain else None,
         "preferred_granularity": args.optimize_granularity,
         "control_type": args.control_type,  # "positive", "negative", or None
