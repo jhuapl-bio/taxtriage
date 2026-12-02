@@ -60,22 +60,22 @@ asking for more than the machine has.
 | Aligning against the curated pathogen sheet         | `mce,docker`        | Adds `--reference_fasta` for the pathogen set and strain-level output.                                                               |
 | Seqera Platform / AWS Batch                         | `seqera`            | Points at S3-hosted databases so nothing is re-downloaded per run.                                                                   |
 | SLURM cluster                                       | add `slurm`         | e.g. `-profile deep,singularity,slurm`.                                                                                              |
-| Just the TASS score + report, nothing optional      | `light,docker`      | Samplesheet check, Kraken2 and/or your FASTA, minimap2, TASS, report. See [`light`](#light-tass-only) below.                         |
-| Same, on the standard DB with MCE settings          | `lite,docker`       | `light` plus Kraken2 `standard`, MCE thresholds and 16 CPU / 128 GB caps. Needs ~90 GB RAM, or add `--low_memory true`.              |
+| Just the TASS score + report, nothing optional      | `minimal,docker`      | Samplesheet check, Kraken2 and/or your FASTA, minimap2, TASS, report. See [`minimal`](#minimal-tass-score-and-report-only) below.                         |
+| Same, on the standard DB with MCE settings          | `lite,docker`       | `minimal` plus Kraken2 `standard`, MCE thresholds and 16 CPU / 128 GB caps. Needs ~90 GB RAM, or add `--low_memory true`.              |
 
 ---
 
-## `light`: TASS only
+## `minimal`: TASS score and report only
 
-`-profile light` keeps only the steps that feed the TASS score and the report, and
+`-profile minimal` keeps only the steps that feed the TASS score and the report, and
 turns every optional module off. It sets no resources or database, so combine it
 with a container profile (and a workload profile if you want its resource caps).
 
 | Input                    | Command                                                                             |
 | ------------------------ | ----------------------------------------------------------------------------------- |
-| Kraken2 picks references | `-profile light,docker --db <k2_db>`                                                |
-| Local FASTA only         | `-profile light,docker --skip_kraken2 --reference_fasta refs/`                      |
-| Both                     | `-profile light,docker --db <k2_db> --reference_fasta refs/`                        |
+| Kraken2 picks references | `-profile minimal,docker --db <k2_db>`                                                |
+| Local FASTA only         | `-profile minimal,docker --skip_kraken2 --reference_fasta refs/`                      |
+| Both                     | `-profile minimal,docker --db <k2_db> --reference_fasta refs/`                        |
 | Air-gapped               | add `--taxdump <dir> --assembly assembly_summary_refseq.txt` (skips both downloads) |
 
 What runs (minimap2 aligner):
