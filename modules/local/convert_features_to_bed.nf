@@ -2,7 +2,7 @@ process FEATURES_TO_BED {
     tag "$meta.id"
     label 'process_low'
 
-    conda (params.enable_conda ? "conda-forge::python=3.8.3" : null)
+    conda (params.enable_conda ? "conda-forge::gawk" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
         'https://depot.galaxyproject.org/singularity/gawk:4.2.0' :
         'biocontainers/gawk:4.2.0' }"
@@ -21,18 +21,13 @@ process FEATURES_TO_BED {
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
 
-
     """
-
-
-
-    awk -F '\t' 'NR > 1 { if (\$1 == "CDS" && \$8 < \$9 ){print \$7\"\t\"\$8\"\t\"\$9\"\t\"\$14 }}' \\
+    awk -F '\t' '\$1 == "CDS" && \$8 < \$9 { print \$7"\t"\$8"\t"\$9"\t"\$14 }' \\
         ${features} > ${meta.id}.features.bed
-
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        python: \$( python --version )
+        gawk: \$(awk --version | sed -n '1s/^GNU Awk //; 1s/,.*//; 1p')
     END_VERSIONS
     """
 }
