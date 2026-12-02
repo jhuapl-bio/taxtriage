@@ -3,7 +3,7 @@ dbs
 assets/mce.js
 docs/index.html
 _site/
-
+image_manifest
 # Documentation site: build output and artifacts generated at build time.
 # The rendered site is published to the gh-pages branch by mike; nothing here
 # is ever committed.
