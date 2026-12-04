@@ -202,7 +202,7 @@ def attachReadCounts(ch_items, ch_counts) {
             def countfile = row.size() > 2 ? row[2] : null
             if (!countfile || items[0].is_fasta == true) { return items }
             def mm = items[0].collectEntries { k, v -> [k, v] }
-            mm.read_count = countfile.text.trim().toInteger()
+            mm.read_count = countfile.text.trim().toLong()
             return [mm] + items[1..-1]
         }
 }
