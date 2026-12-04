@@ -75,6 +75,7 @@ include { FASTQC                      } from '../modules/nf-core/fastqc/main'
 include { PYCOQC                      } from '../modules/nf-core/pycoqc/main'
 include { COUNT_READS  } from '../modules/local/count_reads'
 include { PIGZ_COMPRESS } from '../modules/nf-core/pigz/compress/main'
+include { PIGZ_COMPRESS as PIGZ_COMPRESS_PRE } from '../modules/nf-core/pigz/compress/main'
 include { DECOMPRESS_FASTA as DECOMPRESS_CRAM_REFERENCE } from '../modules/local/decompress_fasta'
 include { FASTP } from '../modules/nf-core/fastp/main'
 include { FASTPLONG } from '../modules/nf-core/fastplong/main'
@@ -182,6 +183,27 @@ def fallbackOnFailure(ch_in, ch_out, ch_ran, String stage) {
                 return [meta, reads_in]
             }
             return [meta, reads_out]
+        }
+}
+
+// Fold read counts into [meta, ...] tuples keyed by sample id without mutating
+// meta mid-join. Skips FASTA samples (which keep read_count = 0) and entries
+// with no matching countfile (e.g. simulated datasets with their own counts).
+def attachReadCounts(ch_items, ch_counts) {
+    ch_items
+        .map { items -> [ items[0].id, items ] }
+        .join(
+            ch_counts.map { meta, countfile -> [meta.id, countfile] },
+            by: 0, remainder: true
+        )
+        .filter { it[1] != null }
+        .map { row ->
+            def items     = row[1]
+            def countfile = row.size() > 2 ? row[2] : null
+            if (!countfile || items[0].is_fasta == true) { return items }
+            def mm = items[0].collectEntries { k, v -> [k, v] }
+            mm.read_count = countfile.text.trim().toLong()
+            return [mm] + items[1..-1]
         }
 }
 
@@ -748,17 +770,15 @@ workflow TAXTRIAGE {
     ch_reads = ch_reads.filter({ !it[0].directory   }).mix(ARTIC_GUPPYPLEX.out.fastq)
 
 
-    // compress reads if needed
-
-    ch_reads.branch {
-        needsCompress: it[0].needscompressing
-        noCompress: !it[0].needscompressing
-    }.set{ split_compressing }
-
-    PIGZ_COMPRESS(
-        split_compressing.needsCompress
-    )
-    ch_reads = split_compressing.noCompress.mix(PIGZ_COMPRESS.out.archive)
+    // Mixed-gzip pairs must be normalized before FILTER_KRAKEN2 (which checks every(.gz)).
+    if (params.filter_kraken2) {
+        ch_reads.branch { meta, reads ->
+            needsCompress: WorkflowTaxtriage.hasMixedGzipPair(reads)
+            noCompress: true
+        }.set { split_pre_compress }
+        PIGZ_COMPRESS_PRE(split_pre_compress.needsCompress)
+        ch_reads = split_pre_compress.noCompress.mix(PIGZ_COMPRESS_PRE.out.archive)
+    }
 
     // // // //
     // // // // MODULE: Host removal -> read reduction -> QC trimming
@@ -807,6 +827,14 @@ workflow TAXTRIAGE {
     // loudly, so every other sample still finishes. See
     // WorkflowTaxtriage.hasReads for why this is a size check.
     ch_reads = dropEmptyReads(ch_reads, 'host removal/filtering')
+
+    // Compress any remaining uncompressed FASTQs (no host removal, or all-host fallback).
+    ch_reads.branch { meta, reads ->
+        needsCompress: WorkflowTaxtriage.needsCompression(meta, reads)
+        noCompress: true
+    }.set { split_compressing }
+    PIGZ_COMPRESS(split_compressing.needsCompress)
+    ch_reads = split_compressing.noCompress.mix(PIGZ_COMPRESS.out.archive)
 
     ch_multiqc_files = ch_multiqc_files.mix(HOST_REMOVAL.out.stats_filtered)
     ch_multiqc_files = ch_multiqc_files.mix(HOST_REMOVAL.out.host_removal_stats)
@@ -882,17 +910,9 @@ workflow TAXTRIAGE {
     ch_reads = nontrimmed_reads.mix(trimmed_reads)
     ch_multiqc_files = ch_multiqc_files.mix(realOnly(ch_porechop_out).collect { it[1] }.ifEmpty([]))
 
+    // Run asynchronously off the critical path; folded into meta before SPIKEIN / REPORT.
     COUNT_READS(ch_reads)
-    readCountChannel = COUNT_READS.out.count
-    // Update the meta with the read count by reading the file content
-    ch_reads = ch_reads
-        .map { meta, reads -> [meta.id, meta, reads] }
-        .join(readCountChannel.map { meta, countFile -> [meta.id, countFile] }, by: 0)
-        .map { id, meta, reads, countFile ->
-            def count = countFile.text.trim().toLong()
-            meta.read_count = count
-            return [meta, reads]
-        }
+    ch_read_counts = COUNT_READS.out.count
 
     //////////////////// RUN PYCOQC on any seq summary file ////////////////////
 
@@ -1125,7 +1145,7 @@ workflow TAXTRIAGE {
     // would emit datasets named <background>_background_ss_..., and the second set
     // would collide with the first. --spikein_sheet takes precedence.
     if (params.spikein_sheet) {
-        ch_spike_bg = ch_reads.filter { it[0].background_source }
+        ch_spike_bg = attachReadCounts(ch_reads.filter { it[0].background_source }, ch_read_counts)
         // The pipeline's assembly_summary is the cheapest way to resolve a GCF/GCA
         // accession to a download URL; FETCH_SPIKEIN_REFS falls back to the NCBI
         // datasets CLI and Entrez when it is absent or lacks the row.
@@ -1352,24 +1372,8 @@ workflow TAXTRIAGE {
                 .join(ch_fastas)
                 .join(ch_annotate_report_tsv)
 
-            // ── Read counts for pre-aligned samples ────────────────────────────
-            // FASTQ samples got meta.read_count from COUNT_READS long before any
-            // join; BAM samples only learn theirs from PREPARE_BAM.  Fold it in
-            // HERE — after every meta-keyed join — and key by sample id so the
-            // meta map itself is never mutated mid-join.
-            input_alignment_files = input_alignment_files
-                .map { items -> [ items[0].id, items ] }
-                .join(
-                    BAM_PREP.out.counts.map { meta, countfile -> [meta.id, countfile] },
-                    by: 0, remainder: true
-                )
-                .filter { it[1] }
-                .map { id, items, countfile ->
-                    if (!countfile) { return items }
-                    def mm = items[0].collectEntries { k, v -> [k, v] }
-                    mm.read_count = countfile.text.trim().toLong()
-                    return [mm] + items[1..-1]
-                }
+            // Fold deferred FASTQ + pre-aligned BAM read counts into meta right before REPORT.
+            input_alignment_files = attachReadCounts(input_alignment_files, ch_read_counts.mix(BAM_PREP.out.counts))
 
             ////////////////////////////////////////////////////////////////////////////////////////////////
             ////////////////////////////////////////////////////////////////////////////////////////////////
