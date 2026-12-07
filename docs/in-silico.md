@@ -768,6 +768,14 @@ level would produce it? - and places the sample at that **equivalent spike level
 verdict becomes whether that load clears the LoD, and whether the sample's TASS matches
 what the series scored at the same load.
 
+## TASS profiles (experimental)
+
+`--tass_profile` turns every simulated dataset into a labelled **TASS profile** (one row per organism with
+every TASS input), suggests weights for sample types without HMP data, and builds the **TASS Weight Lab**
+page where weights can be explored and exported as a `--thresholds_json`. Very experimental; see
+[TASS profiles & Weight Lab](tass-profile.md) and the step-by-step
+[how-to](tass-weights-howto.md).
+
 ## Interpreting Results
 
 ### High Precision, Low Recall

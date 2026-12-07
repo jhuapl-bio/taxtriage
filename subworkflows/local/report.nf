@@ -25,6 +25,7 @@ include { ORGANISM_MERGE_REPORT } from '../../modules/local/report_merge'
 include { ORGANISM_MERGE_REPORT as SINGLE_REPORT } from '../../modules/local/report_merge'
 include { ORGANISM_MERGE_REPORT as SINGLE_REPORT_INSILICO } from '../../modules/local/report_merge'
 include { CREATE_COMPARISON_REPORT } from '../../modules/local/create_comparison_report'
+include { TASS_PROFILE } from '../../modules/local/tass_profile'
 include { COMBINE_SAMPLES_JSON } from '../../modules/local/combine_samples_json'
 include { ALIGNMENT_TRENDS } from '../../modules/local/alignment_trends'
 include { NOVELTY_COLLECT } from '../../modules/local/novelty_collect'
@@ -53,6 +54,7 @@ workflow REPORT {
         ch_insilico_manifests  // [*_subsample_manifest.tsv]       (empty unless --sim_subsample)
         ch_versions_in         // versions.yml files from upstream processes (report Admin dialog)
         ch_products            // [meta, <sample>.products.bed] (empty unless --mask_products)
+        ch_insilico_truth      // [<sample>.sim_truth.tsv] simulated communities (empty unless --generate_iss/nanosim)
     main:
         ch_pathogens_report = Channel.empty()
         ch_pathognes_list = Channel.empty()
@@ -623,6 +625,23 @@ workflow REPORT {
             ch_insilico_manifest_files = ch_insilico_manifests
                 .collect()
                 .ifEmpty { [file("$projectDir/assets/NO_FILE_insilico_manifest")] }
+
+            // ── EXPERIMENTAL: TASS feature profiles of the in-silico datasets (--tass_profile) ──
+            // Labelled profiles (simulated community / spike-in sheet), a suggested 'unknown|<platform>'
+            // weight set and the TASS Weight Lab page. Outputs only; nothing feeds back into the run.
+            if (params.tass_profile && params.tass_profile.toString() != 'false') {
+                def _d3 = file("$projectDir/assets/offline_report_libs/d3.min.js")
+                TASS_PROFILE(
+                    ALIGNMENT_PER_SAMPLE_INSILICO.out.txt
+                        .flatMap { _meta, jsons -> [jsons].flatten() }
+                        .collect()
+                        .ifEmpty { [file("$projectDir/assets/NO_FILE_insilico_json")] },
+                    ch_insilico_manifest_files,
+                    ch_insilico_truth.collect().ifEmpty { [file("$projectDir/assets/NO_FILE_insilico_truth")] },
+                    file("$projectDir/assets/tass_weight_lab.html", checkIfExists: true),
+                    _d3.exists() ? _d3 : file("$projectDir/assets/NO_FILE_d3")
+                )
+            }
 
             ch_insilico_params_file = params.sim_subsample
                 ? Channel.value(

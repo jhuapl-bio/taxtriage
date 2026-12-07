@@ -670,6 +670,13 @@
                     "description": "Largest multiplicative ambiguity mark-down under --adaptive_tass (at strength 1).",
                     "fa_icon": "fas fa-sliders-h"
                 },
+                "adaptive_tass_minhash_relief": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "How much an organism's MinHash support offsets its --adaptive_tass ambiguity penalty: 1 (default) = original formula, 0 = congeners are marked down by ambiguity alone.",
+                    "fa_icon": "fas fa-sliders-h"
+                },
                 "gini_weight": {
                     "type": ["number", "null"],
                     "description": "Gini Weight to the TASS Score. This is the measure of how spread out the depths/coverages are in an alignment to an organism. The more spread out or evenly distributed the regions, the higher the score.",
@@ -1475,6 +1482,12 @@
                     "default": false,
                     "description": "Generate InSilicoSeq (Illumina) simulated reads for benchmarking.",
                     "fa_icon": "fas fa-dna"
+                },
+                "tass_profile": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "EXPERIMENTAL. Write a TASS feature profile (one labelled row per organism with every TASS input) for each in-silico dataset, a suggested weight set for sample types without HMP data, and the TASS Weight Lab page to explore weights and export a --thresholds_json. Outputs only; the run's scores are unchanged.",
+                    "fa_icon": "fas fa-flask"
                 },
                 "generate_nanosim": {
                     "type": "boolean",

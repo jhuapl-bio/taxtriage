@@ -181,6 +181,8 @@ nav:
           - Index Hopping: index-hopping.md
           - TASS Scoring: tass-scoring.md
           - Adaptive TASS (opt-in): adaptive-tass.md
+          - TASS profiles & Weight Lab (experimental): tass-profile.md
+          - "How-to: check and tune TASS weights (experimental)": tass-weights-howto.md
           - Microbial Categories: microbial-categories.md
           - Novelty Detection: novelty-detection.md
           - Multimapper Rescue: multimapper-rescue.md

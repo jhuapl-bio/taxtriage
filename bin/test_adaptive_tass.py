@@ -290,6 +290,22 @@ def test_complex_stool_scenario():
     assert out["562"][1] >= 75.0 and out["28901"][1] >= 75.0, out
 
 
+def test_minhash_relief():
+    """relief 1 = the original penalty; lower relief marks a high-MinHash congener down harder; out of range fails."""
+    strains = complex_stool()
+    out1, sc1 = run_strains([dict(s) for s in strains], STOOL_ANI)
+    out0, sc0 = run_strains([dict(s) for s in strains], STOOL_ANI, minhash_relief=0.0)
+    outd, _ = run_strains([dict(s) for s in strains], STOOL_ANI, minhash_relief=1.0)
+    assert out1 == outd
+    assert all(out0[k][1] <= out1[k][1] + 1e-9 for k in out1)
+    assert out0["623"][1] < out1["623"][1]          # the Shigella decoy drops further
+    try:
+        at.AdaptiveConfig(minhash_relief=1.5).validate()
+        raise AssertionError("minhash_relief=1.5 accepted")
+    except ValueError:
+        pass
+
+
 # ── the shipped thresholds JSON ───────────────────────────────────────────
 def test_asset_adaptive_blocks_valid():
     """Every 'adaptive' block (and its per-molecule blocks) in assets/sampletype_best_thresholds.json

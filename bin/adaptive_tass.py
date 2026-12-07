@@ -30,10 +30,13 @@ The shifted weights are re-normalised so the core pool keeps its original
 total, then the organism is scored with the normal compute_tass_score() and
 multiplied by an ambiguity penalty
 
-    penalty = 1 - max_penalty * strength * ambiguity * (1 - minhash_reduction)
+    penalty = 1 - max_penalty * strength * ambiguity * (1 - minhash_relief * minhash_reduction)
 
 so a high-ANI / sibling call is only marked down when its own unique (MinHash)
-support is weak.
+support is weak. minhash_relief (default 1) sets how much that unique support
+protects the call: 1 = fully (the original formula), 0 = not at all, so a
+congener whose reads also carry its relative's k-mers (Shigella beside
+E. coli) is marked down by its ambiguity alone.
 
 Formulas and magnitudes are ported from the adaptive_tass_weighting prototype
 (adaptive_weighting.py). Two deliberate differences:
@@ -126,6 +129,7 @@ class AdaptiveConfig:
     high_ani: float = 0.95         # ANI (0-1) at/above which two organisms compete
     max_penalty: float = 0.35      # largest multiplicative mark-down (strength 1)
     base: str = "sampletype"       # starting weights: sampletype | platform | global
+    minhash_relief: float = 1.0    # how much MinHash support offsets the ambiguity penalty (1 = original)
 
     @classmethod
     def from_args(cls, args):
@@ -139,6 +143,7 @@ class AdaptiveConfig:
             high_ani=_num(hi if hi is not None else 0.95, float("nan")),
             max_penalty=_num(getattr(args, "adaptive_tass_max_penalty", 0.35), float("nan")),
             base=str(getattr(args, "adaptive_tass_base", "sampletype") or "sampletype").strip().lower(),
+            minhash_relief=_num(getattr(args, "adaptive_tass_minhash_relief", 1.0), float("nan")),
         )
         cfg.validate()
         return cfg
@@ -151,6 +156,8 @@ class AdaptiveConfig:
             errs.append(f"high-ANI cutoff must be within [0.5, 1) as a fraction (got {self.high_ani!r})")
         if not (isinstance(self.max_penalty, (int, float)) and 0.0 <= self.max_penalty <= 0.9):
             errs.append(f"max_penalty must be within [0, 0.9] (got {self.max_penalty!r})")
+        if not (isinstance(self.minhash_relief, (int, float)) and 0.0 <= self.minhash_relief <= 1.0):
+            errs.append(f"minhash_relief must be within [0, 1] (got {self.minhash_relief!r})")
         if self.base not in BASES:
             errs.append(f"base must be one of {', '.join(BASES)} (got {self.base!r})")
         bad = [t for t in self.terms if t not in TERMS]
@@ -501,7 +508,7 @@ class AdaptiveTass:
             score = _num(compute_fn(data=data, weights=adapted), None)
             if score is None:
                 raise ValueError("compute_tass_score returned a non-number")
-            penalty = 1.0 - self.cfg.max_penalty * self.cfg.strength * ctx["ambiguity"] * (1.0 - mh)
+            penalty = 1.0 - self.cfg.max_penalty * self.cfg.strength * ctx["ambiguity"] * (1.0 - self.cfg.minhash_relief * mh)
             penalty = _clamp(penalty, 1.0 - self.cfg.max_penalty, 1.0)
             if penalty < 1.0:
                 reasons.append(f"ambiguity {ctx['ambiguity']:.2f} with MinHash {mh:.2f}: x{penalty:.3f}")
@@ -585,6 +592,7 @@ class AdaptiveTass:
             "base": self.cfg.base,
             "high_ani": self.cfg.high_ani,
             "max_penalty": self.cfg.max_penalty,
+            "minhash_relief": self.cfg.minhash_relief,
             "ani_available": bool(self.ani),
             "species_field": self.species_field,
             "genus_field": self.genus_field,

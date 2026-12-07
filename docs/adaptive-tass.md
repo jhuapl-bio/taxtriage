@@ -41,10 +41,10 @@ Each organism gets a context from the other calls at the same rank (strain, spec
 Weights are shifted, clipped at 0 and re-normalised so the weighted core (breadth, MinHash, Gini, disparity, HMP, MAPQ) keeps its original total. Plasmid bonus, abundance confidence (only reduced, never raised) and the score power are left as they are. The organism is then scored with the normal TASS formula and multiplied by
 
 $$
-\text{penalty} = 1 - p_{\max}\cdot s\cdot \text{ambiguity}\cdot(1 - \text{minhash\_reduction})
+\text{penalty} = 1 - p_{\max}\cdot s\cdot \text{ambiguity}\cdot(1 - r\cdot\text{minhash\_reduction})
 $$
 
-where $\text{ambiguity} = 0.7\cdot\text{competitor share}\cdot\text{ANI severity} + 0.3\cdot\text{sibling share}$, $s$ is `--adaptive_tass_strength` and $p_{\max}$ is `--adaptive_tass_max_penalty` (0.35). A call with strong unique support keeps its score even next to a close relative; a weakly supported one drops.
+where $\text{ambiguity} = 0.7\cdot\text{competitor share}\cdot\text{ANI severity} + 0.3\cdot\text{sibling share}$, $s$ is `--adaptive_tass_strength` and $p_{\max}$ is `--adaptive_tass_max_penalty` (0.35) and $r$ is `--adaptive_tass_minhash_relief` (1). A call with strong unique support keeps its score even next to a close relative; a weakly supported one drops. Lowering $r$ makes the mark-down depend less on MinHash: congeners whose reads also carry the relative's k-mers (Shigella beside _E. coli_, which keeps a high MinHash) are then marked down by their ambiguity alone.
 
 **Strains of the same species never count against each other.** Which strain is present is an _assignment_ question, already reported (without changing TASS) by the strain-assignment step ([TASS Scoring §11](tass-scoring.md#11-aggregation-levels)). Counting them here would mark down a real species whose reads are split over several reference assemblies.
 
@@ -63,7 +63,8 @@ The shifts and penalty are ported from the `adaptive_tass_weighting` prototype (
 | `--adaptive_tass_terms`       | `all`        | Comma-separated subset of `complexity,ani,sibling,low_abundance,rollup`, or `all` / `none`.                                                                                                                     |
 | `--adaptive_tass_base`        | `sampletype` | Starting weights for the adaptive score from the thresholds JSON: `sampletype` (same `type\|platform` entry as the standard score), `platform` (`all\|<platform>`), `global` (`all\|all`, as in the prototype). |
 | `--adaptive_tass_high_ani`    | `null`       | ANI fraction for competitors; `null` = `--ani_threshold`. Needs `--enable_matrix`.                                                                                                                              |
-| `--adaptive_tass_max_penalty` | `0.35`       | Largest multiplicative mark-down at strength 1 (max 0.9).                                                                                                                                                       |
+| `--adaptive_tass_max_penalty` | `0.35`       | Largest multiplicative mark-down at strength 1 (max 0.9).
+| `--adaptive_tass_minhash_relief` | `1`       | How much MinHash support offsets the penalty, 0-1 (1 = original formula, 0 = ambiguity alone).                                                                                                                                                       |
 
 Out-of-range values stop the run immediately with a message (they are never silently clamped).
 
@@ -158,5 +159,19 @@ weights and takes its `strength`, `max_penalty` and `terms` unless those flags a
 block replaces its weights and cutoffs, in the standard and the adaptive fit alike. The adaptive cutoffs are written to
 `metadata.adaptive_tass.cutoffs`; the report's cutoffs still apply to the standard `tass_score`. Entries without these
 blocks behave exactly as before.
+
+### Sample types without HMP data (`unknown`)
+
+HMP scoring only has reference abundances for some body sites (stool, nasal, skin, oral, vaginal, throat). For any
+other sample type (blood, csf, urine, wastewater, ...), an unrecognised one, or none at all, every organism gets the
+same `hmp_percentile`, so HMP carries no information and an HMP weight only shifts every score. The thresholds JSON
+can carry `unknown|<platform>` entries fitted for that case (`hmp_weight` 0, one cutoff across sample types, with
+`molecules` and `adaptive` blocks like the other entries). match_paths looks keys up in this order:
+
+1. `<sampletype>|<platform>`, `<sampletype>|all` (a sample type with its own entry keeps it, e.g. blood);
+2. `unknown|<platform>`, `unknown|all`, only when the sample type has no HMP data in `--hmp` (or no `--hmp` is given);
+3. `all|<platform>`, `all|all`.
+
+`-t unknown` (the pipeline default when no type is given) uses the `unknown` entry directly.
 
 Tests: `python3 bin/test_adaptive_tass.py`.

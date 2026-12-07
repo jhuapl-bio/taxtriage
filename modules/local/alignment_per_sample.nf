@@ -110,7 +110,8 @@ process ALIGNMENT_PER_SAMPLE {
             (params.adaptive_tass_terms ? " --adaptive_tass_terms '${params.adaptive_tass_terms.toString().replaceAll(/\s+/, '')}' " : '') +
             (params.adaptive_tass_base ? " --adaptive_tass_base ${params.adaptive_tass_base} " : '') +
             (params.adaptive_tass_high_ani != null ? " --adaptive_tass_high_ani ${params.adaptive_tass_high_ani} " : '') +
-            (params.adaptive_tass_max_penalty != null ? " --adaptive_tass_max_penalty ${params.adaptive_tass_max_penalty} " : '')
+            (params.adaptive_tass_max_penalty != null ? " --adaptive_tass_max_penalty ${params.adaptive_tass_max_penalty} " : '') +
+            (params.adaptive_tass_minhash_relief != null ? " --adaptive_tass_minhash_relief ${params.adaptive_tass_minhash_relief} " : '')
     }
     def type = meta.type ? " -t ${meta.type} " : " -t Unknown "
     def molecule_arg = meta.molecule ? " --molecule ${meta.molecule} " : ''

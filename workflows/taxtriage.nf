@@ -1081,6 +1081,7 @@ workflow TAXTRIAGE {
     // controls for the real (non-control) samples.
     ch_insilico_reads = Channel.empty()
     ch_insilico_manifests = Channel.empty()
+    ch_insilico_truth = Channel.empty()     // simulated communities, for --tass_profile (EXPERIMENTAL)
     if (params.generate_iss || params.generate_nanosim) {
         // Extract merged_taxid map from REFERENCE_PREP prepped files (non-controls only)
         ch_sim_merged_taxid = ch_preppedfiles
@@ -1105,6 +1106,7 @@ workflow TAXTRIAGE {
         ch_versions = ch_versions.mix(INSILICO.out.versions)
         ch_insilico_reads = ch_insilico_reads.mix(INSILICO.out.insilico_reads)
         ch_insilico_manifests = ch_insilico_manifests.mix(INSILICO.out.subsample_manifests)
+        ch_insilico_truth = ch_insilico_truth.mix(INSILICO.out.sim_truth)
     }
 
     // ── Natural background dilution series ───────────────────────────────────
@@ -1391,7 +1393,8 @@ workflow TAXTRIAGE {
                 ch_annotate_report_tsv, // [meta, *.annotate_report.tsv] de-novo VF/AMR for unaligned samples
                 ch_insilico_manifests,  // *_subsample_manifest.tsv (empty unless --sim_subsample)
                 ch_versions,            // software versions so far -> report Admin dialog
-                ch_products             // [meta, products.bed] per sample (empty unless --mask_products)
+                ch_products,            // [meta, products.bed] per sample (empty unless --mask_products)
+                ch_insilico_truth       // <sample>.sim_truth.tsv (EXPERIMENTAL --tass_profile labels)
             )
             ch_multiqc_files = ch_multiqc_files.mix(REPORT.out.merged_report_txt.collect { it }.ifEmpty([]))
         }

@@ -819,6 +819,10 @@ def parse_args(argv=None):
     parser.add_argument('--adaptive_tass_max_penalty', type=float, default=0.35,
                     help="Largest multiplicative ambiguity mark-down at strength 1 "
                          "(default 0.35, max 0.9).")
+    parser.add_argument('--adaptive_tass_minhash_relief', type=float, default=1.0,
+                    help="How much an organism's own MinHash support offsets its ambiguity penalty, 0-1 "
+                         "(default 1 = the original penalty). Lower it to mark down congeners whose reads "
+                         "also carry the relative's k-mers (Shigella beside E. coli) by ambiguity alone.")
     parser.add_argument('--premapq_group_reads', action='store_true', default=False,
                     help="Restore the old species/genus read totals: count every alignment "
                          "that survives species/genus-LCA removal regardless of MAPQ. By "
@@ -1641,6 +1645,25 @@ def describe_reference_db(bam_path, fasta_paths=None):
     return out
 
 
+_HMP_SITES_CACHE = {}
+
+
+def _hmp_has_site(hmp_path, site):
+    """Does the HMP abundance table (--hmp) hold the body site HMP scoring uses for this sample? Without it
+    every organism gets the same hmp_percentile (zscore 3), so HMP carries no information."""
+    if not hmp_path or not site or str(site).lower() == "unknown" or not os.path.exists(str(hmp_path)):
+        return False
+    if hmp_path not in _HMP_SITES_CACHE:
+        try:
+            col = pd.read_csv(hmp_path, sep="\t", usecols=["body_site"])["body_site"].dropna().unique()
+            _HMP_SITES_CACHE[hmp_path] = {body_site_map(str(x)) for x in col}
+        except Exception as _e:  # can't tell: behave as before (no 'unknown' fallback)
+            print(f"WARNING: could not read body sites from --hmp {hmp_path}: {_e}")
+            _HMP_SITES_CACHE[hmp_path] = None
+    sites = _HMP_SITES_CACHE[hmp_path]
+    return True if sites is None else site in sites
+
+
 def _norm_molecule(value):
     """--molecule -> 'dna' / 'rna' / None."""
     v = str(value or "").strip().lower().replace("_", "").replace("-", "").replace(" ", "")
@@ -1680,7 +1703,8 @@ def main():
             _ARG_PARSER.error(str(_e))
         print(f"[adaptive_tass] enabled: strength={_adaptive_cfg.strength} "
               f"terms={','.join(_adaptive_cfg.terms) or 'none'} base={_adaptive_cfg.base} "
-              f"high_ani={_adaptive_cfg.high_ani} max_penalty={_adaptive_cfg.max_penalty}")
+              f"high_ani={_adaptive_cfg.high_ani} max_penalty={_adaptive_cfg.max_penalty} "
+              f"minhash_relief={_adaptive_cfg.minhash_relief}")
     # ── Before/after TASS for region masking (--mask_compare) ────────────────
     # Start the unmasked re-score now so it runs alongside this (masked) one;
     # it is collected and merged just before the JSON is written.
@@ -1789,6 +1813,11 @@ def main():
         else:
             _norm_plat = _raw_plat            # pass through as-is
 
+        # A sample type without HMP data (not in --hmp, or no --hmp) and without an entry of its own falls back
+        # to the 'unknown' entry (fitted with hmp_weight 0) before the all|... entries, whose weights lean on HMP.
+        _hmp_site = body_site_map(args.sampletype.lower()) if args.sampletype else None
+        _hmp_ok = _hmp_has_site(args.hmp, _hmp_site)
+
         def _find_threshold_key(norm_st, norm_plat, domain_suffix=""):
             """Return the first matching key in thresholds_config for the given
             sampletype/platform combination.  domain_suffix is either '' (2-key
@@ -1796,6 +1825,10 @@ def main():
             candidates = [
                 f"{norm_st}|{norm_plat}{domain_suffix}",
                 f"{norm_st}|all{domain_suffix}",
+            ] + ([] if _hmp_ok else [
+                f"unknown|{norm_plat}{domain_suffix}",
+                f"unknown|all{domain_suffix}",
+            ]) + [
                 f"all|{norm_plat}{domain_suffix}",
                 f"all|all{domain_suffix}",
             ]
@@ -1832,6 +1865,9 @@ def main():
             print(f"Thresholds JSON (2-key) loaded. Sample type '{args.sampletype}' → '{_norm_st}', "
                   f"platform '{args.platform}' → '{_norm_plat}', "
                   f"using thresholds key: '{_st_key}'")
+        if _st_key and _st_key.startswith("unknown|") and _norm_st != "unknown":
+            print(f"  Sample type '{args.sampletype}' has no HMP data and no entry of its own: using '{_st_key}' "
+                  f"(fitted for sample types without HMP, hmp_weight 0)")
 
         # --adaptive_tass_base platform|global: the ADAPTIVE score starts from the
         # all|<platform> or all|all entry; the standard score keeps _st_key.
@@ -1866,6 +1902,8 @@ def main():
                 _upd["strength"] = float(_ad_set["strength"])
             if "max_penalty" in _ad_set and "--adaptive_tass_max_penalty" not in _argv_flags:
                 _upd["max_penalty"] = float(_ad_set["max_penalty"])
+            if "minhash_relief" in _ad_set and "--adaptive_tass_minhash_relief" not in _argv_flags:
+                _upd["minhash_relief"] = float(_ad_set["minhash_relief"])
             if _ad_set.get("terms") and "--adaptive_tass_terms" not in _argv_flags:
                 from adaptive_tass import parse_terms
                 _upd["terms"] = parse_terms(_ad_set["terms"])
@@ -1878,7 +1916,7 @@ def main():
             print(f"[adaptive_tass] '{_st_key}' has an adaptive fit"
                   + (f" ({_molecule})" if _ad_block.get("molecule_applied") else "")
                   + f": adaptive base weights from it; strength={_adaptive_cfg.strength} "
-                  f"max_penalty={_adaptive_cfg.max_penalty} terms={','.join(_adaptive_cfg.terms) or 'none'}")
+                  f"max_penalty={_adaptive_cfg.max_penalty} minhash_relief={_adaptive_cfg.minhash_relief} terms={','.join(_adaptive_cfg.terms) or 'none'}")
             if bool((_ad_block.get("best_weights") or {}).get("ungated_minhash", False)) != bool(args.ungated_minhash):
                 print("[adaptive_tass] note: the adaptive fit used "
                       f"{'ungated' if (_ad_block.get('best_weights') or {}).get('ungated_minhash') else 'gated'} MinHash; "

@@ -7,6 +7,7 @@ Scripts that run **outside** the Nextflow workflow. Full usage: [Standalone Scri
 | Script                               | Purpose                                                                                                                                                       |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pull_contigs.py`                    | List of contig accessions → `--reference_fasta` + `--custom_accession_map` (local FASTA / NCBI, taxdump-normalised taxids, resumable). Standard library only. |
+| `tass_profile.py` (**experimental**) | match_paths JSON(s) + truth (simulated community, spike-in sheet, truth table or Kraken2 report) → labelled TASS profiles; `fit` suggests weights; `lab` builds the TASS Weight Lab page. See docs/tass-profile.md. |
 | `pathogen_db/build_pathogen_db.sh`   | Rebuild `pathogens.fasta(.gz)` + `pathogens.mapping.taxid.tsv` from `assets/pathogen_sheet.csv` (the reference `--get_pathogens` downloads).                  |
 | `pathogen_db/validate_names.py`      | Sheet name vs. downloaded organism name per taxid.                                                                                                            |
 | `pathogen_db/add_assembly_column.py` | Add `assembly_accession` to the pathogen sheet; write the next build's download input.                                                                        |
