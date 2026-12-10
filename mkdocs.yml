@@ -135,6 +135,8 @@ extra_javascript:
   # shipped with that release. Must load before pathogen_table.js.
   - !ENV [DOCS_JS_REF, "javascripts/docs_ref.js"]
   - !ENV [DOCS_JS_TABLE, "javascripts/pathogen_table.js"]
+  # Button + dialog step-by-step walkthroughs (e.g. tass-weights-howto.md section 6d).
+  - !ENV [DOCS_JS_WALKTHROUGH, "javascripts/walkthrough.js"]
 
 extra_css:
   - !ENV [DOCS_CSS_EXTRA, "stylesheets/extra.css"]
@@ -170,6 +172,7 @@ nav:
           - Samplesheet: samplesheet.md
           - Pre-Aligned Input: pre-aligned-input.md
           - Running the Pipeline: running-the-pipeline.md
+          - Modes (--mode): modes.md
           - CLI Parameters: cli-parameters.md
           - Standalone Scripts: standalone-scripts.md
       - Pipeline Reference:

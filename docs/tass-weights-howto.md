@@ -300,6 +300,56 @@ reports, or any thresholds JSON (each becomes a preset).
     *best J* balances misses and false calls. For screening where a miss is worse than a false
     call, try **TP ≥ 99%**. For confirmatory work where false calls are costly, try **FP ≤ 1%**.
 
+### 6d. Apply your own weights
+
+Your weights reach TaxTriage as a **thresholds JSON**: download it from the Weight Lab and pass it with
+`--thresholds_json`. Each sample uses the entry whose key matches its sample type and platform
+(for example `blood|illumina`).
+
+<div class="tt-wt-wrap">
+<button type="button" class="md-button md-button--primary tt-wt-open" data-walkthrough="wt-apply-weights">▶ Show me how (5 steps)</button>
+<dialog class="tt-wt" id="wt-apply-weights" aria-labelledby="wt-apply-weights-title">
+<div class="tt-wt__head"><h3 id="wt-apply-weights-title">Apply your own weights</h3><button type="button" class="tt-wt__close" aria-label="Close">×</button></div>
+<div class="tt-wt__slides">
+<figure class="tt-wt__slide">
+<img class="off-glb" src="../images/howto/apply-weights/01_tune.webp" alt="Weight Lab: Start from preset and the Weights sliders, with the score tiles" loading="lazy">
+<figcaption><strong>1. Set the weights in the Weight Lab</strong>Pick a preset under <b>Start from</b> and press <b>Load into sliders</b>, then move the <b>Weights</b> sliders. The tiles show the cutoff, true and false calls kept, and the change against the baseline. Already have a thresholds JSON from someone else? Skip to step 4, or drop it on the lab first to see how it scores (it becomes a preset).</figcaption>
+</figure>
+<figure class="tt-wt__slide" hidden>
+<img class="off-glb" src="../images/howto/apply-weights/02_key.webp" alt="Export for TaxTriage: sample type key and platform" loading="lazy">
+<figcaption><strong>2. Name the key</strong>Under <b>Export for TaxTriage</b>, type the <b>sample type key</b> and choose the <b>platform</b>. They must match the samples you will run: the <code>type</code> column of the samplesheet (or <code>--type</code>) and the platform. Use <code>unknown</code> for sample types without HMP data. Tick <b>also as all|illumina</b> to add a catch-all entry for any other sample type.</figcaption>
+</figure>
+<figure class="tt-wt__slide" hidden>
+<img class="off-glb" src="../images/howto/apply-weights/03_download.webp" alt="Download thresholds JSON button and the JSON preview" loading="lazy">
+<figcaption><strong>3. Download the file</strong>Press <b>Download thresholds JSON</b>. You get <code>tass_lab_blood_illumina.json</code>: your weights under <code>best_weights</code> and the cutoff for each level under <code>groups</code>. <b>Download summary (.md)</b> keeps a record of how you got there.</figcaption>
+</figure>
+<figure class="tt-wt__slide" hidden>
+<pre><code>nextflow run jhuapl-bio/taxtriage -r main -profile docker \
+    --input samplesheet.csv \
+    --db /path/to/kraken2_db \
+    --outdir results \
+    --thresholds_json tass_lab_blood_illumina.json</code></pre>
+<figcaption><strong>4. Run TaxTriage with it</strong>Add <code>--thresholds_json</code> to your usual command. Don't also pass <code>--breadth_weight</code>, <code>--gini_weight</code> and the other weight options: anything given on the command line overrides the file. If you turned on the adaptive layer in the lab, add <code>--adaptive_tass</code>; if you used ungated MinHash, add <code>--ungated_minhash</code>.</figcaption>
+</figure>
+<figure class="tt-wt__slide" hidden>
+<pre><code>grep -h -e "thresholds key" -e "Applied weights" work/*/*/.command.log
+Thresholds JSON (2-key) loaded. Sample type 'blood' → 'blood', platform 'illumina' → 'illumina', using thresholds key: 'blood|illumina'
+  Applied weights from JSON: breadth=0.325301, gini=0.301205, minhash=0.373494, hmp=0, disparity=0, plasmid_bonus=0, abundance_conf=0, score_power=0.7</code></pre>
+<figcaption><strong>5. Check it was used</strong>Each sample's <code>ALIGNMENT_PER_SAMPLE</code> log names the key it picked and the weights it applied. <code>WARNING: No matching thresholds key found</code> means no entry matched the sample's type and platform. TaxTriage tries <code>type|platform</code>, <code>type|all</code>, <code>unknown|…</code> (sample types without HMP data), <code>all|platform</code> and <code>all|all</code>, in that order. Then check the calls themselves (section 7).</figcaption>
+</figure>
+</div>
+<div class="tt-wt__nav"></div>
+</dialog>
+</div>
+
+In short:
+
+1. In the Weight Lab, set the weights, then under **Export for TaxTriage** enter the **sample type key**
+   and **platform** and press **Download thresholds JSON**.
+2. Run TaxTriage with `--thresholds_json <file>`. Leave out the individual weight options, because
+   they override the file.
+3. Check each sample's log for `using thresholds key: '<type>|<platform>'` and `Applied weights from JSON`.
+
 ---
 
 ## 7. Verify the weights and calls (do this before trusting them)

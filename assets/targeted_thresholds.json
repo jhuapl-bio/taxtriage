@@ -1,0 +1,213 @@
+{
+  "_note": "TaxTriage --mode targeted (conf/modes/targeted.config). Weights for targeted / amplicon / capture panels, where breadth, evenness and disparity do not separate true from false calls: TASS is scored almost on ungated MinHash/ANI. Source: one simulated capture panel (2 samples, 42 TP / 8 FP calls; TPs ~96.9, FPs 48.9-63.5, AUC 1.0 at these weights). A starting point, not a validated setting: check it on your own panel (--tass_profile + TASS Weight Lab, docs/tass-weights-howto.md) and pass your own file with --thresholds_json. Needs --ungated_minhash (set by the mode).",
+  "all|all": {
+    "sampletype": "all",
+    "platform": "all",
+    "fit_platform": "all",
+    "best_weights": {
+      "breadth_weight": 0.1,
+      "minhash_weight": 0.9,
+      "gini_weight": 0.0,
+      "disparity_weight": 0.0,
+      "hmp_weight": 0.0,
+      "plasmid_bonus_weight": 0.0,
+      "abundance_confidence_weight": 0.0,
+      "score_power": 0.3,
+      "ungated_minhash": true
+    },
+    "groups": {
+      "key": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      },
+      "subkey": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      },
+      "toplevelkey": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      }
+    },
+    "source": {
+      "fit_scope": "targeted capture panel (simulated)",
+      "score_set": "ungated",
+      "cutoff_group": "all"
+    }
+  },
+  "all|illumina": {
+    "sampletype": "all",
+    "platform": "illumina",
+    "fit_platform": "illumina",
+    "best_weights": {
+      "breadth_weight": 0.1,
+      "minhash_weight": 0.9,
+      "gini_weight": 0.0,
+      "disparity_weight": 0.0,
+      "hmp_weight": 0.0,
+      "plasmid_bonus_weight": 0.0,
+      "abundance_confidence_weight": 0.0,
+      "score_power": 0.3,
+      "ungated_minhash": true
+    },
+    "groups": {
+      "key": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      },
+      "subkey": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      },
+      "toplevelkey": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      }
+    },
+    "source": {
+      "fit_scope": "targeted capture panel (simulated)",
+      "score_set": "ungated",
+      "cutoff_group": "all"
+    }
+  },
+  "all|ont": {
+    "sampletype": "all",
+    "platform": "ont",
+    "fit_platform": "ont",
+    "best_weights": {
+      "breadth_weight": 0.1,
+      "minhash_weight": 0.9,
+      "gini_weight": 0.0,
+      "disparity_weight": 0.0,
+      "hmp_weight": 0.0,
+      "plasmid_bonus_weight": 0.0,
+      "abundance_confidence_weight": 0.0,
+      "score_power": 0.3,
+      "ungated_minhash": true
+    },
+    "groups": {
+      "key": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      },
+      "subkey": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      },
+      "toplevelkey": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      }
+    },
+    "source": {
+      "fit_scope": "targeted capture panel (simulated)",
+      "score_set": "ungated",
+      "cutoff_group": "all"
+    }
+  },
+  "unknown|all": {
+    "sampletype": "unknown",
+    "platform": "all",
+    "fit_platform": "all",
+    "best_weights": {
+      "breadth_weight": 0.1,
+      "minhash_weight": 0.9,
+      "gini_weight": 0.0,
+      "disparity_weight": 0.0,
+      "hmp_weight": 0.0,
+      "plasmid_bonus_weight": 0.0,
+      "abundance_confidence_weight": 0.0,
+      "score_power": 0.3,
+      "ungated_minhash": true
+    },
+    "groups": {
+      "key": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      },
+      "subkey": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      },
+      "toplevelkey": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      }
+    },
+    "source": {
+      "fit_scope": "targeted capture panel (simulated)",
+      "score_set": "ungated",
+      "cutoff_group": "all"
+    }
+  },
+  "unknown|illumina": {
+    "sampletype": "unknown",
+    "platform": "illumina",
+    "fit_platform": "illumina",
+    "best_weights": {
+      "breadth_weight": 0.1,
+      "minhash_weight": 0.9,
+      "gini_weight": 0.0,
+      "disparity_weight": 0.0,
+      "hmp_weight": 0.0,
+      "plasmid_bonus_weight": 0.0,
+      "abundance_confidence_weight": 0.0,
+      "score_power": 0.3,
+      "ungated_minhash": true
+    },
+    "groups": {
+      "key": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      },
+      "subkey": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      },
+      "toplevelkey": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      }
+    },
+    "source": {
+      "fit_scope": "targeted capture panel (simulated)",
+      "score_set": "ungated",
+      "cutoff_group": "all"
+    }
+  },
+  "unknown|ont": {
+    "sampletype": "unknown",
+    "platform": "ont",
+    "fit_platform": "ont",
+    "best_weights": {
+      "breadth_weight": 0.1,
+      "minhash_weight": 0.9,
+      "gini_weight": 0.0,
+      "disparity_weight": 0.0,
+      "hmp_weight": 0.0,
+      "plasmid_bonus_weight": 0.0,
+      "abundance_confidence_weight": 0.0,
+      "score_power": 0.3,
+      "ungated_minhash": true
+    },
+    "groups": {
+      "key": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      },
+      "subkey": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      },
+      "toplevelkey": {
+        "best_threshold": 75.0,
+        "best_threshold_raw": 75.0
+      }
+    },
+    "source": {
+      "fit_scope": "targeted capture panel (simulated)",
+      "score_set": "ungated",
+      "cutoff_group": "all"
+    }
+  }
+}

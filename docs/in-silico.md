@@ -30,6 +30,11 @@ Two simulators are supported and can be run either separately or together:
 
 When both are enabled, each produces a separate insilico sample per non control sample, and the report makes one metrics table per simulator.
 
+To make the datasets **without** aligning or reporting them, use `--mode insilico` ([Modes](modes.md)): the run
+stops after simulation and writes `simulation/summary/insilico_summary.html` (what was made, the simulated
+communities, the series) and `insilico_samplesheet.csv` to score them later. `--insilico_summary` adds the same
+page to a full run.
+
 ## Choosing an experiment
 
 Everything on this page is one of two questions, and it is worth being clear which

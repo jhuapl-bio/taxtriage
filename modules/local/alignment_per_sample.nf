@@ -95,8 +95,12 @@ process ALIGNMENT_PER_SAMPLE {
     def rescue_min_aln_len = params.rescue_min_aln_len != null ? " --rescue_min_aln_len ${params.rescue_min_aln_len} " : " "
     def rescue_proper_pair = params.rescue_require_proper_pair ? " --rescue_require_proper_pair " : " "
     def rescue_as_highmapq = params.rescue_counts_as_highmapq ? " --rescue_counts_as_highmapq " : " "
+    def rescue_in_cov = (params.rescue_in_coverage && params.rescue_in_coverage.toString() != 'false') ? " --rescue_in_coverage " : " "
+    def rescue_penalty = (params.rescue_penalty_strength != null ? " --rescue_penalty_strength ${params.rescue_penalty_strength} " : " ") +
+                         (params.rescue_penalty_start != null ? " --rescue_penalty_start ${params.rescue_penalty_start} " : " ")
     def rescue_args = rescue_multimapped + rescue_min_aln_phred + rescue_max_mapq + rescue_min_aln_frac +
-                      rescue_max_nm_rate + rescue_min_aln_len + rescue_proper_pair + rescue_as_highmapq
+                      rescue_max_nm_rate + rescue_min_aln_len + rescue_proper_pair + rescue_as_highmapq +
+                      rescue_in_cov + rescue_penalty
     // ── Adaptive TASS weighting (--adaptive_tass; off by default) ────────────
     // Nothing is passed unless the flag is on, and adaptive_args is appended
     // with no separator (it starts with a space), so with it off the rendered

@@ -742,6 +742,20 @@ def parse_args(argv=None):
                     help="Count rescued multimappers toward highmapq_fraction (which scales "
                          "breadth/Gini via --mapq_breadth_power / --mapq_gini_power). Off by default: "
                          "cluster-level evidence should not be scored as accession-specific evidence.")
+    parser.add_argument('--rescue_in_coverage', required=False, action='store_true', default=False,
+                    help="Let rescued multimappers build coverage, depth, Gini and mean MAPQ too (the "
+                         "v3.3.12-v3.3.13 behaviour). Off by default: rescued reads count as reads "
+                         "(read totals, abundance) but coverage-shaped evidence comes from reads the "
+                         "aligner placed uniquely, so a congener cannot borrow a relative's breadth.")
+    parser.add_argument('--rescue_penalty_strength', required=False, type=float, default=None,
+                    help="Mark down organisms whose reads are mostly rescued ties shared with a "
+                         "better-supported organism of another species (another genus at genus level): "
+                         "TASS *= 1 - strength * ramp(lost_fraction). 0 turns it off. Default: the "
+                         "--thresholds_json best_weights value, else 0.5.")
+    parser.add_argument('--rescue_penalty_start', required=False, type=float, default=None,
+                    help="Lost-tie fraction where --rescue_penalty_strength starts to apply (the "
+                         "penalty ramps linearly from here to its full strength at 1.0). Default: the "
+                         "--thresholds_json best_weights value, else 0.5.")
     parser.add_argument('--mapq_breadth_power', required=False, type=float, default=0.3,
                     help="Power exponent for MAPQ-adjusted breadth. breadth *= highmapq_fraction^power. "
                          "Higher values penalize low-MAPQ organisms more aggressively. "
@@ -1181,7 +1195,50 @@ def _resolve_rescue_params(args):
         max_mapq=int(getattr(args, "rescue_max_mapq", 0) or 0),
         require_pp=bool(getattr(args, "rescue_require_proper_pair", False)),
         as_highmapq=bool(getattr(args, "rescue_counts_as_highmapq", False)),
+        in_coverage=bool(getattr(args, "rescue_in_coverage", False)),
     )
+
+
+# Tie partners of rescued reads, filled by count_reference_hits():
+#   {accession: {(partner accession, ...): n_rescued_reads}}
+# A partner is another reference the same read aligned to equally well (minimap2 secondary
+# records, or bwa's XA tag). Used by the rescue penalty (--rescue_penalty_strength) to tell
+# "ties with a weaker relative" from "ties lost to a stronger one".
+RESCUE_PARTNERS = {}
+
+
+def _xa_partners(read):
+    """Reference names in a bwa-style XA tag ('chr,pos,CIGAR,NM;...')."""
+    try:
+        xa = read.get_tag("XA")
+    except KeyError:
+        return ()
+    return tuple(x.split(",", 1)[0] for x in str(xa).split(";") if x)
+
+
+def _shared_window_index(output_dir):
+    """{contig: [(start, end, partner contig), ...]} from determine_conflicts' shared_windows_report.csv.
+
+    Short-read presets (minimap2 -x sr) write no secondary alignments, so a tied read
+    usually carries no record of what it tied with. The shared windows say which other
+    references share the region a read sits in; start == end == 0 means the whole contig."""
+    path = os.path.join(output_dir or ".", "shared_windows_report.csv")
+    idx = defaultdict(list)
+    if not os.path.exists(path):
+        return idx
+    try:
+        with open(path, newline="") as fh:
+            for r in csv.DictReader(fh):
+                q, m = (r.get("query_contig") or "").strip(), (r.get("match_contig") or "").strip()
+                if not q or not m or q == m:
+                    continue
+                qs, qe = int(float(r.get("q_start") or 0)), int(float(r.get("q_end") or 0))
+                ms, me = int(float(r.get("m_start") or 0)), int(float(r.get("m_end") or 0))
+                idx[q].append((qs, qe, m))
+                idx[m].append((ms, me, q))
+    except Exception as e:  # noqa: BLE001
+        print(f"[rescue] could not read {path}: {e}")
+    return idx
 
 
 def _alignment_phred(read, aln_len):
@@ -1337,6 +1394,12 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
     _rescue = _resolve_rescue_params(args)
     _rescue_on = _rescue["enabled"]
     _rescue_as_hiq = _rescue["as_highmapq"]
+    # Rescued reads are cluster-level evidence: by default they count as reads but do
+    # not build coverage / depth / Gini / mean MAPQ (--rescue_in_coverage restores that).
+    _rescue_in_cov = _rescue["in_coverage"]
+    _sec_partners = defaultdict(set)   # hash(read name) -> {reference id of its secondary alignments}
+    _rescued_reads = []                # (hash(read name), reference, XA partner names)
+    RESCUE_PARTNERS.clear()
 
     with pysam.AlignmentFile(bam_file_path, "rb") as bam_file:
         # get total reads
@@ -1367,6 +1430,9 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                 sum_rescued_phred = 0.0,  # sum of alignment phreds of rescued reads
                 sum_mapq_filtered = 0,   # MAPQ sum for reads that pass the filter
                 count_mapq_filtered = 0, # count of reads that pass the filter
+                sum_mapq_cov = 0,        # MAPQ sum / count of the reads that build coverage
+                count_mapq_cov = 0,
+                total_reads_rescued_new = 0,  # read ids first seen through a rescued alignment
                 total_reads = 0,
                 # Aggregate interval endpoints as reads arrive.  Keeping two
                 # tuples per alignment can exhaust memory on deep samples.
@@ -1390,6 +1456,7 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
         total_reads = 0
         # check if the alignment was paired end or single end
         start_time = time.time()
+        _ref_names = tuple(bam_file.header.references)   # tie-partner names after the pass
 
         for read in bam_file.fetch():
 
@@ -1397,6 +1464,8 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                 unaligned += 1
                 continue
             if read.is_secondary or read.is_supplementary:
+                if _rescue_on and read.is_secondary:
+                    _sec_partners[hash(read.query_name)].add(read.reference_id)
                 continue
             ref = read.reference_name
             total_reads += 1
@@ -1434,6 +1503,7 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
             # These reads don't count toward read totals, coverage, depth, or
             # base quality.  They ARE still counted for highmapq_fraction above
             # so the fraction reflects the full alignment picture.
+            _is_rescued = False
             if not _passes_mapq:
                 # Rescue: the MAPQ is low because the reference set is ambiguous,
                 # but the alignment itself may still be near-perfect.  Only the
@@ -1446,6 +1516,8 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                 reference_stats[ref]["count_rescued"] += 1
                 reference_stats[ref]["sum_rescued_phred"] += _aln_phred
                 rescued_total += 1
+                _is_rescued = True
+                _rescued_reads.append((hash(read.query_name), ref, _xa_partners(read), read.reference_start))
                 if _rescue_as_hiq:
                     reference_stats[ref]["count_highmapq"] += 1
 
@@ -1453,6 +1525,11 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
             # (so meanmapq reflects the actual reads used for coverage/depth)
             reference_stats[ref]["sum_mapq_filtered"] += read.mapping_quality
             reference_stats[ref]["count_mapq_filtered"] += 1
+            # Does this read build coverage / depth / Gini / mean MAPQ?
+            _cov_read = _rescue_in_cov or not _is_rescued
+            if _cov_read:
+                reference_stats[ref]["sum_mapq_cov"] += read.mapping_quality
+                reference_stats[ref]["count_mapq_cov"] += 1
 
             # Create a unique key for the read based on its query name and strand
             read_id_key = f"{read.query_name}:{read.is_reverse}"
@@ -1462,10 +1539,14 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                 reference_stats[ref]["unique_read_ids"].add(read_id_key)
                 reference_stats[ref]["total_reads"] += 1
                 reference_stats[ref]["total_length"] += read.query_length
+                if not _cov_read:
+                    reference_stats[ref]["total_reads_rescued_new"] += 1
 
             # Process only mapped reads
             if not read.is_unmapped:
                 aligned_reads += 1
+                if not _cov_read:
+                    continue   # counted as a read above; adds no coverage / depth / base quality
 
                 # Accumulate base quality scores
                 if read.query_qualities:
@@ -1503,6 +1584,9 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                 reference_stats[ref]['numreads_unique'] = 0
                 reference_stats[ref]['rescued_fraction'] = 0.0
                 reference_stats[ref]['mean_rescued_aln_phred'] = 0.0
+                reference_stats[ref]['numreads_coverage'] = 0
+                reference_stats[ref]['numreads_rescued_xsp'] = 0
+                reference_stats[ref]['numreads_rescued_xgen'] = 0
             else:
 
                 # Calculate average read length
@@ -1515,6 +1599,10 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                 _smf = stats.get("sum_mapq_filtered", 0)
                 _cmf = stats.get("count_mapq_filtered", 0)
                 avg_mapq = _smf / _cmf if _cmf > 0 else 0
+                if not _rescue_in_cov:
+                    # mean MAPQ of the reads that build coverage (rescued ties are MAPQ 0)
+                    _cmc = stats.get("count_mapq_cov", 0)
+                    avg_mapq = stats.get("sum_mapq_cov", 0) / _cmc if _cmc > 0 else 0
 
 
 
@@ -1567,6 +1655,13 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                     _n_resc / _kept if _kept > 0 else 0.0)
                 reference_stats[ref]['mean_rescued_aln_phred'] = (
                     stats.get("sum_rescued_phred", 0.0) / _n_resc if _n_resc > 0 else 0.0)
+                # reads behind coverage / depth / Gini (the coverage-efficiency
+                # term compares breadth with what THESE reads should cover)
+                reference_stats[ref]['numreads_coverage'] = (
+                    stats["total_reads"] if _rescue_in_cov
+                    else max(stats["total_reads"] - stats.get("total_reads_rescued_new", 0), 0))
+                reference_stats[ref]['numreads_rescued_xsp'] = 0   # filled in main() (rescue penalty)
+                reference_stats[ref]['numreads_rescued_xgen'] = 0
 
                 # Clean up intermediate fields
                 del reference_stats[ref]["sum_baseq"]
@@ -1576,11 +1671,42 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                 del reference_stats[ref]["count_highmapq"]
                 del reference_stats[ref]["count_rescued"]
                 del reference_stats[ref]["sum_rescued_phred"]
+                for _tmpk in ("sum_mapq_cov", "count_mapq_cov", "total_reads_rescued_new"):
+                    reference_stats[ref].pop(_tmpk, None)
                 del reference_stats[ref]["depth_events"]
                 del reference_stats[ref]["unique_read_ids"]
                 del reference_stats[ref]["total_reads"]
                 del reference_stats[ref]["total_length"]
 
+    if _rescue_on and _rescued_reads:
+        _names = _ref_names
+        _with = _from_win = 0
+        _win = None
+        for _qh, _ref, _xa, _pos in _rescued_reads:
+            _p = {_names[t] for t in _sec_partners.get(_qh, ()) if 0 <= t < len(_names)}
+            _p.update(_xa)
+            _p.discard(_ref)
+            if not _p:
+                # no secondary / XA record (e.g. minimap2 -x sr): the references that share
+                # the region this read sits in, from determine_conflicts' shared windows
+                if _win is None:
+                    _win = _shared_window_index(getattr(args, "output_dir", None))
+                for _s, _e, _m in _win.get(_ref, ()):
+                    if (_s == 0 and _e == 0) or _s <= _pos < _e:
+                        _p.add(_m)
+                _p.discard(_ref)
+                if _p:
+                    _from_win += 1
+            if _p:
+                _with += 1
+            _key = tuple(sorted(_p))
+            _slot = RESCUE_PARTNERS.setdefault(_ref, {})
+            _slot[_key] = _slot.get(_key, 0) + 1
+        print(f"[rescue] {_with}/{len(_rescued_reads)} rescued reads have a tie partner "
+              f"({_with - _from_win} from secondary alignments / XA, {_from_win} from shared windows); "
+              f"{'they also build coverage (--rescue_in_coverage)' if _rescue_in_cov else 'they count as reads, not coverage'}")
+    _sec_partners.clear()
+    _rescued_reads.clear()
     if _rescue_on:
         print(f"[rescue] kept {rescued_total} multimapped alignments scored on their own "
               f"alignment phred (>= {_rescue['min_aln_phred']:.1f}, aln_frac >= "
@@ -1742,6 +1868,9 @@ def main():
         "plasmid_bonus_weight":        0.0,
         "abundance_confidence_weight": 0.0,
         "score_power":                 0.7,
+        # multimapper-rescue penalty (fitted by optimize_mce.py; read from best_weights too)
+        "rescue_penalty_strength":     0.5,
+        "rescue_penalty_start":        0.5,
     }
     # Which of these did the user pass explicitly on the CLI?
     _cli_provided = {p for p, _ in _WEIGHT_DEFAULTS.items()
@@ -1941,12 +2070,16 @@ def main():
             args.abundance_confidence_weight = _best_w["abundance_confidence_weight"]
         if "score_power" in _best_w and "score_power" not in _cli_provided:
             args.score_power = _best_w["score_power"]
+        for _rk in ("rescue_penalty_strength", "rescue_penalty_start"):
+            if _rk in _best_w and _rk not in _cli_provided and _best_w[_rk] is not None:
+                setattr(args, _rk, float(_best_w[_rk]))
         print(f"  Applied weights from JSON: breadth={args.breadth_weight:.6g}, "
               f"gini={args.gini_weight:.6g}, minhash={args.minhash_weight:.6g}, "
               f"hmp={args.hmp_weight:.6g}, disparity={disparity_w:.6g}, "
               f"plasmid_bonus={args.plasmid_bonus_weight:.6g}, "
               f"abundance_conf={args.abundance_confidence_weight:.6g}, "
-              f"score_power={args.score_power:.6g}")
+              f"score_power={args.score_power:.6g}, "
+              f"rescue_penalty strength={args.rescue_penalty_strength:.6g} start={args.rescue_penalty_start:.6g}")
 
     weights = {
         'mapq_score': args.mapq_weight,
@@ -2684,6 +2817,38 @@ def main():
         acc_to_key[acc_sub] = str(hit.get("key", acc))
         acc_to_subkey[acc_sub] = str(hit.get("subkey", acc))
         acc_to_toplevelkey[acc_sub] = str(hit.get("toplevelkey", acc))
+    # ── Rescue penalty inputs (--rescue_penalty_strength) ────────────────────
+    # A rescued read is a tie between references. When the tie is with an organism
+    # of ANOTHER species that has more uniquely placed reads than this one, the read
+    # is evidence for that relative's cluster rather than for this organism: count it
+    # as "lost" (numreads_rescued_xsp; numreads_rescued_xgen for another genus).
+    # Ties inside a species never count, so near-identical strains are not penalised.
+    if RESCUE_PARTNERS:
+        _uniq_sp, _uniq_gen = defaultdict(float), defaultdict(float)
+        for _acc, _hit in reference_hits.items():
+            _u = float(_hit.get('numreads_unique', 0) or 0)
+            _uniq_sp[acc_to_subkey.get(_acc, _acc)] += _u
+            _uniq_gen[acc_to_toplevelkey.get(_acc, _acc)] += _u
+        _n_xsp = _n_xgen = 0
+        for _acc, _sets in RESCUE_PARTNERS.items():
+            if _acc not in reference_hits:
+                continue
+            _sk, _tk = acc_to_subkey.get(_acc, _acc), acc_to_toplevelkey.get(_acc, _acc)
+            _xsp = _xgen = 0
+            for _partners, _n in _sets.items():
+                _psk = {acc_to_subkey.get(_p, _p) for _p in _partners} - {_sk}
+                _ptk = {acc_to_toplevelkey.get(_p, _p) for _p in _partners} - {_tk}
+                if any(_uniq_sp.get(_o, 0.0) > _uniq_sp.get(_sk, 0.0) for _o in _psk):
+                    _xsp += _n
+                if any(_uniq_gen.get(_o, 0.0) > _uniq_gen.get(_tk, 0.0) for _o in _ptk):
+                    _xgen += _n
+            reference_hits[_acc]['numreads_rescued_xsp'] = _xsp
+            reference_hits[_acc]['numreads_rescued_xgen'] = _xgen
+            _n_xsp += _xsp
+            _n_xgen += _xgen
+        print(f"[rescue] reads tied with a better-supported organism: {_n_xsp} of another species, "
+              f"{_n_xgen} of another genus (penalty strength {args.rescue_penalty_strength}, "
+              f"from {args.rescue_penalty_start:.0%} of an organism's reads)")
     species_to_all_accs = defaultdict(set)
     all_readscounts = [x['numreads'] for x in reference_hits.values()]
     aligned_reads_total = sum(all_readscounts)
@@ -3252,7 +3417,7 @@ def main():
         if _adaptive is not None:
             _a = _adaptive.score(data, level, _adaptive_weights or weights,
                                  compute_tass_score, standard=raw)
-            data['tass_score_adaptive'] = _scale_tass_value(_mask_adjust(data, _a))
+            data['tass_score_adaptive'] = _scale_tass_value(_rescue_adjust(data, _mask_adjust(data, _a), level))
         return raw
 
     def _mask_adjust(data, val):
@@ -3269,6 +3434,29 @@ def main():
         data['mask_read_fraction'] = _frac
         _fac = (1.0 - _frac) ** _pw if _pw > 0 else 1.0
         data['mask_penalty'] = _fac
+        try:
+            return float(val) * _fac
+        except (TypeError, ValueError):
+            return val
+
+    def _rescue_adjust(data, val, level):
+        """--rescue_penalty_strength: TASS *= 1 - strength * ramp(lost_fraction).
+
+        lost_fraction = rescued reads tied with a better-supported organism of another
+        species (another genus at genus level) / the organism's reads. The ramp is 0 up to
+        --rescue_penalty_start and 1 at a lost fraction of 1. Recorded on the organism."""
+        if val is None:
+            return val
+        _st = float(getattr(args, 'rescue_penalty_strength', 0) or 0)
+        _field = 'numreads_rescued_xgen' if level == 'genus' else 'numreads_rescued_xsp'
+        _lost = float(data.get(_field, 0) or 0)
+        _den = float(data.get('numreads_strain_sum') or data.get('numreads') or 0)
+        _frac = min(1.0, _lost / _den) if _den > 0 else 0.0
+        _start = min(max(float(getattr(args, 'rescue_penalty_start', 0.5) or 0.0), 0.0), 0.999)
+        _ramp = min(1.0, max(0.0, (_frac - _start) / (1.0 - _start)))
+        _fac = 1.0 - min(max(_st, 0.0), 1.0) * _ramp
+        data['rescued_lost_fraction'] = round(_frac, 6)
+        data['rescue_penalty'] = round(_fac, 6)
         try:
             return float(val) * _fac
         except (TypeError, ValueError):
@@ -3319,7 +3507,7 @@ def main():
             dmnd = dmnd,
             total_reads = total_reads,
         )
-        data['tass_score'] = _scale_tass_value(_mask_adjust(data, _tass_raw(data, 'strain')))
+        data['tass_score'] = _scale_tass_value(_rescue_adjust(data, _mask_adjust(data, _tass_raw(data, 'strain')), 'strain'))
     # : Define a function to calculate disparity for each organism
     i=0
 
@@ -3508,6 +3696,45 @@ def main():
             print(f"[LCA] {'pre-minmapq' if _premapq else 'MAPQ-filtered'} species/genus numreads "
                   f"from '{_sk_col}': {len(_subkey_numreads_override)} species groups")
 
+        # ── Rescued ties lost to a stronger relative do not build group breadth ──
+        # The union breadth above comes from determine_conflicts, which counts every
+        # alignment (secondary and MAPQ-0 ties included). A tie with a better-supported
+        # organism of another species is that relative's evidence, so with the rescue
+        # on (and --rescue_in_coverage off) a group's union breadth is scaled by the
+        # share of its reads that are NOT such ties. Ties within the group (near-
+        # identical strains of one species) are untouched.
+        if getattr(args, 'rescue_multimapped', True) and not getattr(args, 'rescue_in_coverage', False):
+            def _keep_share(level_map, lost_field):
+                _reads, _lost = defaultdict(float), defaultdict(float)
+                for _acc, _hit in reference_hits.items():
+                    _g = str(level_map.get(_acc, _acc))
+                    _reads[_g] += float(_hit.get('numreads', 0) or 0)
+                    _lost[_g] += float(_hit.get(lost_field, 0) or 0)
+                return {g: max(0.0, 1.0 - _lost[g] / _reads[g]) for g in _reads if _reads[g] > 0 and _lost[g] > 0}
+            _sk_keep = _keep_share(acc_to_subkey, 'numreads_rescued_xsp')
+            _tk_keep = _keep_share(acc_to_toplevelkey, 'numreads_rescued_xgen')
+            # best per-strain breadth (built from coverage reads only) is kept as a floor
+            _sk_strain, _tk_strain = defaultdict(float), defaultdict(float)
+            for _acc, _hit in strain_summary.items():
+                _c = float(_hit.get('coverage', 0) or 0)
+                _a = str(_hit.get('subkey', _hit.get('key', _acc)))
+                _t = str(_hit.get('toplevelkey', _acc))
+                _sk_strain[_a] = max(_sk_strain[_a], _c)
+                _tk_strain[_t] = max(_tk_strain[_t], _c)
+            for _g, _k in _sk_keep.items():
+                if _g in _subkey_union_cb:
+                    _subkey_union_cb[_g] *= _k
+                if _g in _subkey_cov_frac:
+                    _subkey_cov_frac[_g] = max(_subkey_cov_frac[_g] * _k, _sk_strain.get(_g, 0.0))
+            for _g, _k in _tk_keep.items():
+                if _g in _toplevelkey_union_cb:
+                    _toplevelkey_union_cb[_g] *= _k
+                if _g in _toplevelkey_cov_frac:
+                    _toplevelkey_cov_frac[_g] = max(_toplevelkey_cov_frac[_g] * _k, _tk_strain.get(_g, 0.0))
+            if _sk_keep or _tk_keep:
+                print(f"[rescue] union breadth scaled for {len(_sk_keep)} species / {len(_tk_keep)} genera "
+                      f"whose reads include ties lost to a better-supported relative")
+
         print(f"[LCA] union covered-bp: {len(_subkey_union_cb)} species, "
               f"{len(_toplevelkey_union_cb)} genera; "
               f"representative-breadth override: {len(_subkey_cov_frac)} species")
@@ -3607,7 +3834,7 @@ def main():
             group_reads=sk_group_reads,
             total_reads=total_reads,
         )
-        sk_data['tass_score'] = _scale_tass_value(_mask_adjust(sk_data, _tass_raw(sk_data, 'species')))
+        sk_data['tass_score'] = _scale_tass_value(_rescue_adjust(sk_data, _mask_adjust(sk_data, _tass_raw(sk_data, 'species')), 'species'))
 
     # ── Monotone rollup floor ──────────────────────────────────────────────
     # A parent rank is a strictly WEAKER claim than any of its children:
@@ -3694,7 +3921,7 @@ def main():
             group_reads = group_reads,
             total_reads = total_reads,
         )
-        data['tass_score'] = _scale_tass_value(_mask_adjust(data, _tass_raw(data, 'genus')))
+        data['tass_score'] = _scale_tass_value(_rescue_adjust(data, _mask_adjust(data, _tass_raw(data, 'genus')), 'genus'))
 
     # Genus-level floor.  Runs after the species floor above so the invariant
     # propagates transitively: genus >= max(species) >= max(strain).
@@ -4983,6 +5210,13 @@ def main():
         "minmapq": args.minmapq,
         "masking": _mask_summary,  # None when no --mask_bed; see docs/masking.md
         **({"ungated_minhash": True} if args.ungated_minhash else {}),  # --ungated_minhash
+        # multimapper rescue as scored (optimize_mce.py replays the penalty from these)
+        "rescue_penalty": {
+            "enabled": bool(getattr(args, "rescue_multimapped", True)),
+            "in_coverage": bool(getattr(args, "rescue_in_coverage", False)),
+            "strength": float(args.rescue_penalty_strength),
+            "start": float(args.rescue_penalty_start),
+        },
         "mapq_breadth_power": args.mapq_breadth_power,
         "weights": dict(weights),
         # --adaptive_tass only (absent otherwise, so default output is unchanged)

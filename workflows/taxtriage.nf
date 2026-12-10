@@ -45,6 +45,7 @@ include { REFERENCE_PREP } from '../subworkflows/local/reference_prep'
 include { ASSEMBLY } from '../subworkflows/local/assembly'
 include { CLASSIFIER } from '../subworkflows/local/classifier'
 include { INSILICO } from '../subworkflows/local/insilico'
+include { INSILICO_REPORT } from '../subworkflows/local/insilico_report'
 include { BACKGROUND } from '../subworkflows/local/background'
 include { SPIKEIN } from '../subworkflows/local/spikein'
 include { PROTEINS } from '../subworkflows/local/proteins'
@@ -1074,11 +1075,8 @@ workflow TAXTRIAGE {
     ch_versions = ch_versions.mix(BAM_INPUT.out.versions)
 
     ////////////////////////////// OPTIONAL: IN-SILICO READ SIMULATION //////////////////////////////
-    // Simulate reads (ISS for Illumina, NanoSim for ONT) from Kraken2 abundance profiles.
-    // Simulated reads are emitted as new samples tagged with insilico meta.  They are then
-    // injected into the normal ALIGNMENT → REPORT pipeline.  In REPORT, insilico samples are
-    // split out, processed through ALIGNMENT_PER_SAMPLE, and their JSONs are used as insilico
-    // controls for the real (non-control) samples.
+    // ISS / NanoSim reads from the Kraken2 profiles, injected as new samples (meta.insilico) into
+    // ALIGNMENT -> REPORT, where their JSONs act as insilico controls (docs/in-silico.md).
     ch_insilico_reads = Channel.empty()
     ch_insilico_manifests = Channel.empty()
     ch_insilico_truth = Channel.empty()     // simulated communities, for --tass_profile (EXPERIMENTAL)
@@ -1110,10 +1108,8 @@ workflow TAXTRIAGE {
     }
 
     // ── Natural background dilution series ───────────────────────────────────
-    // Subsample the classified background sample's cleaned reads into the same
-    // dilution series. Datasets are tagged insilico-style (parent_id = background
-    // sample id) so they reuse the injection path below and clone the background's
-    // shared references.
+    // The background sample's reads, subsampled; tagged insilico-style (parent_id =
+    // background) so they reuse the injection path below.
     if (params.background_reads && !params.spikein_sheet) {
         ch_bg_master = ch_reads.filter { it[0].background_source }
         BACKGROUND(ch_bg_master)
@@ -1123,9 +1119,7 @@ workflow TAXTRIAGE {
     }
 
     // ── Spike-in series (fixed background, varying organism load) ────────────
-    // Mutually exclusive with the depth series above for the SAME background: both
-    // would emit datasets named <background>_background_ss_..., and the second set
-    // would collide with the first. --spikein_sheet takes precedence.
+    // Takes precedence over the depth series above (same dataset names would collide).
     if (params.spikein_sheet) {
         ch_spike_bg = ch_reads.filter { it[0].background_source }
         // The pipeline's assembly_summary is the cheapest way to resolve a GCF/GCA
@@ -1180,8 +1174,8 @@ workflow TAXTRIAGE {
                 [insilico_meta, fastas]
             }
     }
-    ////////////////////////////////////////////////////////////////////////////////////////////////
-
+    // Summary page + samplesheet of the in-silico datasets (--insilico_summary; on in --mode insilico)
+    if (params.insilico_summary) { INSILICO_REPORT(ch_insilico_reads, ch_insilico_manifests, ch_insilico_truth, ch_preppedfiles) }
     ////////////////////////////////////////////////////////////////////////////////////////////////
     if (!params.skip_realignment) {
         ch_prepfiles = ch_reads.join(ch_preppedfiles.map{ meta, fastas, map, gcfids -> [meta, fastas, map] })

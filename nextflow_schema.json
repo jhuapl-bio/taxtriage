@@ -53,6 +53,14 @@
                     "description": "Output directory full of files. Report will be generated at <PATH>/multiqc/multiqc_report.html",
                     "fa_icon": "fas fa-file-signature"
                 },
+                "mode": {
+                    "type": ["string", "null"],
+                    "default": null,
+                    "enum": ["default", "targeted", "insilico", null],
+                    "description": "Parameter preset. default: Kraken2 standard DB (--db for a local one), shipped sample-type weights, no de novo / DIAMOND / annotation. targeted: default + TASS weights for targeted / capture panels (ungated MinHash). insilico: classify, make the in-silico datasets and stop (no alignment or report), with an HTML summary of them.",
+                    "help_text": "Sets parameters only (no CPU / memory). Precedence: command line > -profile > --mode > defaults. See docs/modes.md.",
+                    "fa_icon": "fas fa-sliders-h"
+                },
                 "fastq_1": {
                     "type": "string",
                     "pattern": "^(?:\\S+\\.(fastq|fq)(\\.gz)?|(SRR|ERR|DRR|SRX|ERX|DRX|SRS|ERS|DRS|SRP|ERP|DRP)[0-9]{5,}|SAM(N|EA|EG|D)[0-9]+|PRJ(NA|EB|EA|DA|DB)[0-9]+)$",
@@ -867,6 +875,28 @@
                     "description": "Count rescued multimappers toward highmapq_fraction, which scales breadth and Gini via mapq_breadth_power / mapq_gini_power. Off by default so ANI-cluster evidence is not scored as accession-specific evidence.",
                     "fa_icon": "fas fa-life-ring"
                 },
+                "rescue_in_coverage": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Let rescued multimappers build coverage, depth, Gini and mean MAPQ (the v3.3.12-v3.3.13 behaviour). Off by default: rescued reads count as reads, and coverage comes from uniquely placed reads, so a close relative cannot borrow the target's breadth.",
+                    "fa_icon": "fas fa-life-ring"
+                },
+                "rescue_penalty_strength": {
+                    "type": ["number", "null"],
+                    "default": null,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Mark down organisms whose reads are mostly rescued ties shared with a better-supported organism of another species (another genus at genus level): TASS x (1 - strength x ramp). 0 turns it off. Unset: the value in the thresholds JSON (fitted by optimize_mce.py), else 0.5.",
+                    "fa_icon": "fas fa-life-ring"
+                },
+                "rescue_penalty_start": {
+                    "type": ["number", "null"],
+                    "default": null,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Share of an organism's reads that are lost ties at which the rescue penalty starts; it reaches full strength at 1. Unset: the thresholds JSON value, else 0.5.",
+                    "fa_icon": "fas fa-life-ring"
+                },
                 "minq": {
                     "type": "number",
                     "default": 1,
@@ -1488,6 +1518,12 @@
                     "default": false,
                     "description": "EXPERIMENTAL. Write a TASS feature profile (one labelled row per organism with every TASS input) for each in-silico dataset, a suggested weight set for sample types without HMP data, and the TASS Weight Lab page to explore weights and export a --thresholds_json. Outputs only; the run's scores are unchanged.",
                     "fa_icon": "fas fa-flask"
+                },
+                "insilico_summary": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Write an HTML (and Markdown) summary of the in-silico datasets this run made, with a samplesheet of them, to <outdir>/simulation/summary. On in --mode insilico.",
+                    "fa_icon": "fas fa-file-alt"
                 },
                 "generate_nanosim": {
                     "type": "boolean",
