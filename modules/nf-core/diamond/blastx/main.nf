@@ -3,7 +3,9 @@ process DIAMOND_BLASTX {
     label 'process_high'
 
     conda "${moduleDir}/environment.yml"
-    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+    // --use_alphaevolve swaps in the AlphaEvolve DIAMOND build (params.alphaevolve_diamond_container).
+    container "${ params.use_alphaevolve ? params.alphaevolve_diamond_container :
+        workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
         'https://depot.galaxyproject.org/singularity/diamond:2.1.8--h43eeafb_0' :
         'biocontainers/diamond:2.1.8--h43eeafb_0' }"
 
@@ -61,9 +63,18 @@ process DIAMOND_BLASTX {
         --outfmt ${outfmt} ${columns} \\
         ${args} \\
         --out ${prefix}.${out_ext} \\
-        --log
+        --log \\
+        2> diamond.stderr || { rc=\$?; cat diamond.stderr >&2; exit \$rc; }
+    cat diamond.stderr >&2
 
-    mv diamond.log ${prefix}.log
+    # DIAMOND 2.1.x writes --log to diamond.log; newer builds (e.g. the AlphaEvolve
+    # 2.2.9 image) send it to stderr only. Keep whichever exists as ${prefix}.log.
+    if [ -s diamond.log ]; then
+        mv diamond.log ${prefix}.log
+        rm -f diamond.stderr
+    else
+        mv diamond.stderr ${prefix}.log
+    fi
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

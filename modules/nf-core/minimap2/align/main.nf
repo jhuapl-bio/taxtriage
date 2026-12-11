@@ -69,6 +69,12 @@ process MINIMAP2_ALIGN {
     def set_cigar_bam = cigar_bam && bam_format ? "-L" : ''
     def mmap2_window  = params.mmap2_window ? "-w ${params.mmap2_window}" : ''
     def mmap2_fraction_filter = params.mmap2_fraction_filter ? "-f ${params.mmap2_fraction_filter}" : ''
+    // --mmap2_adaptive: pass minimap2 --adaptive for LONG reads only (Oxford / PacBio,
+    // i.e. any non-Illumina sample not forced onto a short-read preset). Illumina /
+    // short-read presets never get it, for both alignment and minimap2 de-hosting.
+    def _sr_preset    = meta.minimap2_preset && (meta.minimap2_preset.toString() ==~ /(?i)(sr|splice:sr)/)
+    def is_long_read  = !(meta.platform =~ /(?i)illumina/) && !_sr_preset
+    def mmap2_adaptive = (params.mmap2_adaptive && params.mmap2_adaptive.toString() != 'false' && is_long_read) ? '--adaptive' : ''
     // --split-prefix either/or failsafe (applies to both align + dehost, since both
     // are this same module). maxRetries=3 -> attempts 1..4; the "3rd retry" is the
     // final attempt (task.attempt == 4). On that last attempt we FLIP --split-prefix
@@ -104,7 +110,7 @@ process MINIMAP2_ALIGN {
 
     minimap2 \\
         $args $mapx \\
-        -t ${threads} ${I_value} ${K_value} ${split_prefix} \\
+        -t ${threads} ${I_value} ${K_value} ${split_prefix} ${mmap2_adaptive} \\
         ${reference} \\
         ${input_reads} \\
         ${cigar_paf} ${mmap2_window} ${mmap2_fraction_filter} \\

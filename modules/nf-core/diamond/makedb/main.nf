@@ -3,7 +3,9 @@ process DIAMOND_MAKEDB {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+    // --use_alphaevolve swaps in the AlphaEvolve DIAMOND build (params.alphaevolve_diamond_container).
+    container "${ params.use_alphaevolve ? params.alphaevolve_diamond_container :
+        workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
         'https://depot.galaxyproject.org/singularity/diamond:2.1.8--h43eeafb_0' :
         'biocontainers/diamond:2.1.8--h43eeafb_0' }"
 
