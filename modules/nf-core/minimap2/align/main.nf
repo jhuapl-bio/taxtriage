@@ -2,10 +2,12 @@ process MINIMAP2_ALIGN {
     tag "$meta.id"
     label 'process_standard'
 
-    conda (params.enable_conda ? 'bioconda::minimap2=2.28 bioconda::samtools=1.20' : null)
-    container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/37/37671219cfd244eb9b33db9345d3543ffd83037419a1c57f4648aace493ec2c2/data' :
-        'community.wave.seqera.io/library/minimap2_samtools:b09096fc890429ce' }"
+    conda (params.enable_conda ? 'bioconda::minimap2=2.31 bioconda::samtools=1.24' : null)
+    // --use_alphaevolve swaps in the AlphaEvolve minimap2 build (params.alphaevolve_minimap2_container).
+    container "${ params.use_alphaevolve ? params.alphaevolve_minimap2_container :
+        workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
+        'https://depot.galaxyproject.org/singularity/mulled-v2-66534bcbb7031a148b13e2ad42583020b9cd25c4:ad4c240457048f1d3cc0bd8c8fa39bf27d222eb7-0' :
+        'biocontainers/mulled-v2-66534bcbb7031a148b13e2ad42583020b9cd25c4:ad4c240457048f1d3cc0bd8c8fa39bf27d222eb7-0' }"
 
     input:
     tuple val(meta), path(reads), path(reference)
@@ -67,6 +69,12 @@ process MINIMAP2_ALIGN {
     def set_cigar_bam = cigar_bam && bam_format ? "-L" : ''
     def mmap2_window  = params.mmap2_window ? "-w ${params.mmap2_window}" : ''
     def mmap2_fraction_filter = params.mmap2_fraction_filter ? "-f ${params.mmap2_fraction_filter}" : ''
+    // --mmap2_adaptive: pass minimap2 --adaptive for LONG reads only (Oxford / PacBio,
+    // i.e. any non-Illumina sample not forced onto a short-read preset). Illumina /
+    // short-read presets never get it, for both alignment and minimap2 de-hosting.
+    def _sr_preset    = meta.minimap2_preset && (meta.minimap2_preset.toString() ==~ /(?i)(sr|splice:sr)/)
+    def is_long_read  = !(meta.platform =~ /(?i)illumina/) && !_sr_preset
+    def mmap2_adaptive = (params.mmap2_adaptive && params.mmap2_adaptive.toString() != 'false' && is_long_read) ? '--adaptive' : ''
     // --split-prefix either/or failsafe (applies to both align + dehost, since both
     // are this same module). maxRetries=3 -> attempts 1..4; the "3rd retry" is the
     // final attempt (task.attempt == 4). On that last attempt we FLIP --split-prefix
@@ -102,7 +110,7 @@ process MINIMAP2_ALIGN {
 
     minimap2 \\
         $args $mapx \\
-        -t ${threads} ${I_value} ${K_value} ${split_prefix} \\
+        -t ${threads} ${I_value} ${K_value} ${split_prefix} ${mmap2_adaptive} \\
         ${reference} \\
         ${input_reads} \\
         ${cigar_paf} ${mmap2_window} ${mmap2_fraction_filter} \\
