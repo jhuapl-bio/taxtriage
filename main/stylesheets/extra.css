@@ -87,3 +87,168 @@
 [data-md-color-scheme="slate"] .demo-frame {
   background: #fff;
 }
+
+/* ── Walkthrough dialogs (javascripts/walkthrough.js) ─────────────────── */
+/* A button opens a <dialog class="tt-wt"> of step slides (image, video or code). */
+.md-typeset .tt-wt-open {
+  margin: 0.2rem 0 0.8rem;
+}
+
+.tt-wt {
+  width: min(62rem, 94vw);
+  height: min(46rem, 92vh);
+  max-height: 92vh;
+  padding: 0;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 10px;
+  color: var(--md-default-fg-color);
+  background: var(--md-default-bg-color);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 35%);
+}
+
+.tt-wt[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.tt-wt::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.tt-wt__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--md-default-fg-color--lightest);
+}
+
+.md-typeset .tt-wt__head h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.tt-wt__close {
+  font-size: 1.4rem;
+  line-height: 1;
+  padding: 0 0.3rem;
+  color: var(--md-default-fg-color--light);
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.tt-wt__close:hover {
+  color: var(--md-accent-fg-color);
+}
+
+.tt-wt__slides {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.9rem 1rem 0.4rem;
+}
+
+.md-typeset .tt-wt__slide {
+  margin: 0;
+  max-width: none;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.md-typeset .tt-wt__slide[hidden] {
+  display: none;
+}
+
+.md-typeset .tt-wt__slide img,
+.md-typeset .tt-wt__slide video {
+  display: block;
+  width: 100%;
+  max-height: 62vh;
+  object-fit: contain;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 6px;
+  background: #f7f7f5;
+}
+
+.md-typeset .tt-wt__slide pre {
+  margin: 0;
+  text-align: left;
+}
+
+.md-typeset .tt-wt__slide figcaption {
+  max-width: none;
+  margin: 0;
+  font-size: 0.72rem;
+  font-style: normal;
+  text-align: left;
+  color: var(--md-default-fg-color);
+}
+
+.md-typeset .tt-wt__slide figcaption strong:first-child {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-size: 0.8rem;
+}
+
+.tt-wt__nav {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--md-default-fg-color--lightest);
+}
+
+.md-typeset .tt-wt__nav .md-button {
+  margin: 0;
+  padding: 0.35em 1em;
+  font-size: 0.72rem;
+}
+
+.tt-wt__nav .md-button:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.tt-wt__dots {
+  display: flex;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.tt-wt__dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  padding: 0;
+  cursor: pointer;
+  border: 0;
+  border-radius: 50%;
+  background: var(--md-default-fg-color--lighter);
+}
+
+.tt-wt__dot[aria-selected="true"] {
+  background: var(--md-primary-fg-color);
+}
+
+.tt-wt__count {
+  margin-right: auto;
+  font-size: 0.68rem;
+  color: var(--md-default-fg-color--light);
+}
+
+/* Code-only steps sit in the middle of the fixed-height panel. */
+.tt-wt__slides {
+  display: flex;
+  flex-direction: column;
+}
+
+.md-typeset .tt-wt__slide {
+  flex: 1 0 auto;
+}
+
+.md-typeset .tt-wt__slide:not(:has(img, video)) {
+  justify-content: center;
+}
