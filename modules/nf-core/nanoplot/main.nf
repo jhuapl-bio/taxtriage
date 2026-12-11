@@ -23,14 +23,15 @@ process NANOPLOT {
 
     script:
     def args = task.ext.args ?: ''
-    def input_file = ("$ontfile".endsWith(".fastq.gz")) ? "--fastq ${ontfile}" :
-        ("$ontfile".endsWith(".txt")) ? "--summary ${ontfile}" : ''
+    def ont_name = ontfile.toString()
+    def input_file = (ont_name ==~ /(?i).*\.(fastq|fq)(\.gz)?$/) ? "--fastq \"${ontfile}\"" :
+        (ont_name ==~ /(?i).*\.txt(\.gz)?$/) ? "--summary \"${ontfile}\"" : ''
     """
     NanoPlot \\
         $args -p ${meta.id}_ \\
         -t $task.cpus \\
-        $input_file 
-    cat <<-END_VERSIONS > versions.yml
+        $input_file
+    cat <<-END_VERSIONS >| versions.yml
     "${task.process}":
         nanoplot: \$(echo \$(NanoPlot --version 2>&1) | sed 's/^.*NanoPlot //; s/ .*\$//')
     END_VERSIONS
