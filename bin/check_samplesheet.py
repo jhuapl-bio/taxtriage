@@ -531,12 +531,35 @@ def sniff_format(handle):
 
 # Columns that belong to the pipeline infrastructure, not sample metadata
 _PIPELINE_COLS = {"fastq_1", "fastq_2", "platform", "type", "molecule", "sequencing_summary", "negative", "trim", "positive", "background",
-                  "single_end", "directory", "needscompressing", "is_fasta", "is_sra", "minimap2_preset",
+                  "single_end", "directory", "needscompressing", "is_fasta", "is_sra", "minimap2_preset", "flye_preset",
                   "bam", "is_bam",
                   # per-sample reference / mask columns (see _validate_reference_columns)
                   "fasta", "mask_fasta", "mask_bed", "mask_mode", "mask_fasta_case", "mask_penalty_power",
                   # Illumina index hopping (see _validate_reference_columns)
                   "index_hopping", "index_sample_id"}
+
+VALID_FLYE_PRESETS = ("nano-raw", "nano-corr", "nano-hq", "pacbio-raw", "pacbio-corr", "pacbio-hifi")
+
+
+def normalize_flye_preset(value):
+    """Normalize an optional samplesheet flye_preset value.
+
+    Returns '' when blank, the canonical bare preset name when valid (stripping
+    optional leading '--'), or None when unrecognised.
+    """
+    if value is None:
+        return ""
+    raw = str(value).strip()
+    if not raw:
+        return ""
+    raw_l = raw.lower()
+    if raw_l.startswith("--"):
+        bare = raw_l[2:]
+    elif raw_l.startswith("-"):
+        bare = raw_l[1:]
+    else:
+        bare = raw_l
+    return bare if bare in VALID_FLYE_PRESETS else None
 
 
 def check_samplesheet(file_in, file_out, file_meta=None):
@@ -581,6 +604,7 @@ def check_samplesheet(file_in, file_out, file_meta=None):
         # Validate each row.
         checker = RowChecker()
         platform_errors = []
+        flye_preset_errors = []
         for i, row in enumerate(reader):
             # Platform is checked across ALL rows first so a sheet with several
             # bad values reports every one of them in a single error.
@@ -599,6 +623,16 @@ def check_samplesheet(file_in, file_out, file_meta=None):
                             i + 2, (raw_platform or "").strip(), canonical,
                         )
                     row["platform"] = canonical
+            if "flye_preset" in row:
+                raw_fp = row.get("flye_preset")
+                canonical_fp = normalize_flye_preset(raw_fp)
+                if canonical_fp is None:
+                    flye_preset_errors.append(
+                        f"  line {i + 2}: sample '{(row.get('sample') or '').strip()}' "
+                        f"has flye_preset '{(raw_fp or '').strip()}'"
+                    )
+                else:
+                    row["flye_preset"] = canonical_fp
             try:
                 checker.validate_and_transform(row)
             except AssertionError as error:
@@ -613,6 +647,15 @@ def check_samplesheet(file_in, file_out, file_meta=None):
                 "(case-insensitive; spaces, '-' and '_' are ignored):\n"
                 + platform_help()
                 + "\nLeave the column blank to default to ILLUMINA."
+            )
+            sys.exit(1)
+        if flye_preset_errors:
+            logger.critical(
+                "Invalid Flye preset in the samplesheet "
+                f"({len(flye_preset_errors)} row(s)):\n"
+                + "\n".join(flye_preset_errors)
+                + f"\nThe 'flye_preset' column must be one of: {', '.join(VALID_FLYE_PRESETS)} "
+                "(or left blank for automatic selection)."
             )
             sys.exit(1)
         checker.validate_unique_samples()

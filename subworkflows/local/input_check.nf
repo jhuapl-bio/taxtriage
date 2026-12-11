@@ -315,6 +315,14 @@ def create_fastq_channel(LinkedHashMap row, List resolved = null) {
     // and the main alignment step.  Leave blank to keep the existing behaviour.
     meta.minimap2_preset = (row.containsKey('minimap2_preset') && row.minimap2_preset) ? row.minimap2_preset.trim() : null
 
+    // Optional per-sample Flye read-type preset override (nano-raw, nano-corr,
+    // nano-hq, pacbio-raw, pacbio-corr, pacbio-hifi). Only populated on meta when
+    // set so existing sheets keep identical meta maps and -resume hashes.
+    def _flye_preset = sheet_col(row, 'flye_preset')
+    if (_flye_preset) {
+        meta.flye_preset = WorkflowTaxtriage.requireFlyePreset(_flye_preset, "samplesheet 'flye_preset' for sample '${meta.id}'")
+    }
+
     // ── Per-sample reference + post-alignment mask (optional columns) ───────
     // fasta              -> this row's alignment reference; REPLACES --reference_fasta
     //                       for this row only (rows without it keep --reference_fasta).

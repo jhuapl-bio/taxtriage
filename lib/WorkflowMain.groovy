@@ -61,6 +61,7 @@ class WorkflowMain {
         // Map platform aliases (ONT, Nanopore, PB, …) to ILLUMINA/OXFORD/PACBIO
         // before the schema enum check, and fail clearly on anything unrecognised.
         WorkflowTaxtriage.normalizePlatformParams(params)
+        WorkflowTaxtriage.normalizeFlyePresetParam(params)
 
         // Validate workflow parameters via the JSON schema
         if (params.validate_params) {
