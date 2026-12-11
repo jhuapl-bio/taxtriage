@@ -46,13 +46,13 @@ nextflow run jhuapl-bio/taxtriage -r main -profile docker \
 
 `results/report/insilico/tass_profile/` then holds:
 
-| File                                | What                                                                                   |
-| ----------------------------------- | -------------------------------------------------------------------------------------- |
-| `tass_profiles/*.tass_profile.tsv`  | one profile per simulated dataset                                                      |
-| `tass_profiles/*.tass_ani.tsv`      | ANI between detected organisms (needs `--adaptive_tass` and/or `--enable_matrix`)       |
-| `tass_profiles/tass_profile_summary.tsv` | per dataset: nodes, true/false species, replay check, where the labels came from |
-| `tass_profile_suggested.json`       | suggested weights for sample types without HMP data (`unknown|illumina`, `unknown|ont`) |
-| `tass_weight_lab.html`              | the Weight Lab with all profiles (and the suggestion) built in; works offline          |
+| File                                     | What                                                                              |
+| ---------------------------------------- | --------------------------------------------------------------------------------- | ------------------- | ----- |
+| `tass_profiles/*.tass_profile.tsv`       | one profile per simulated dataset                                                 |
+| `tass_profiles/*.tass_ani.tsv`           | ANI between detected organisms (needs `--adaptive_tass` and/or `--enable_matrix`) |
+| `tass_profiles/tass_profile_summary.tsv` | per dataset: nodes, true/false species, replay check, where the labels came from  |
+| `tass_profile_suggested.json`            | suggested weights for sample types without HMP data (`unknown                     | illumina`, `unknown | ont`) |
+| `tass_weight_lab.html`                   | the Weight Lab with all profiles (and the suggestion) built in; works offline     |
 
 Labels come from what was simulated: for ISS/NanoSim datasets, every organism of the simulated
 community is true and anything else detected is false; for a spike-in series the spiked organisms are
@@ -119,19 +119,19 @@ optionally an adaptive block and a `molecules` block for `--molecule`.
 
 ## Profile columns
 
-| Column                           | Meaning                                                                                       |
-| -------------------------------- | --------------------------------------------------------------------------------------------- |
-| `sample`, `node`, `parent`       | sample; node id; parent node id (strain → species → genus, for the roll-up floor)            |
-| `level`, `taxid`, `name`         | strain / species / genus                                                                      |
-| `label`                          | true, false, background, unknown                                                              |
-| `reads`, `k2_reads`              | aligned reads; Kraken2 reads assigned to the call                                             |
-| `b`, `g`, `d`, `h`, `ps`, `sps`  | breadth, Gini, disparity, HMP percentile, plasmid score, score-power scale                    |
-| `mhg`, `mhu`                     | MinHash reduction with and without the coverage gate (`--ungated_minhash`)                    |
-| `cx` … `cxs`                     | adaptive-TASS context (complexity, relative abundance, competitor/sibling pressure, ambiguity)|
-| `cong`                           | congener flag                                                                                 |
-| `tass`, `tass_adaptive`          | stored TASS (and adaptive TASS) of the run                                                     |
-| `coverage`, `meandepth`, …       | coverage, depth, covered bases, reference length                                              |
-| `max_ani`, `top_competitor`      | closest high-ANI organism in the sample (with `--adaptive_tass`)                              |
+| Column                          | Meaning                                                                                        |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `sample`, `node`, `parent`      | sample; node id; parent node id (strain → species → genus, for the roll-up floor)              |
+| `level`, `taxid`, `name`        | strain / species / genus                                                                       |
+| `label`                         | true, false, background, unknown                                                               |
+| `reads`, `k2_reads`             | aligned reads; Kraken2 reads assigned to the call                                              |
+| `b`, `g`, `d`, `h`, `ps`, `sps` | breadth, Gini, disparity, HMP percentile, plasmid score, score-power scale                     |
+| `mhg`, `mhu`                    | MinHash reduction with and without the coverage gate (`--ungated_minhash`)                     |
+| `cx` … `cxs`                    | adaptive-TASS context (complexity, relative abundance, competitor/sibling pressure, ambiguity) |
+| `cong`                          | congener flag                                                                                  |
+| `tass`, `tass_adaptive`         | stored TASS (and adaptive TASS) of the run                                                     |
+| `coverage`, `meandepth`, …      | coverage, depth, covered bases, reference length                                               |
+| `max_ani`, `top_competitor`     | closest high-ANI organism in the sample (with `--adaptive_tass`)                               |
 
 The first comment line of each profile repeats the experimental warning; the second (`# meta=`) is
 JSON with the sample type, platform, the weights it was run with and the replay check.

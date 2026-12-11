@@ -1000,7 +1000,7 @@
                     "format": "file-path",
                     "schema": "assets/schema_input.json",
                     "default": null,
-                    "description": "Path to a json file that contains the sample type and platform specific thresholds for the TASS Score. If not provided, it uses the default thresholds determined in our testing.",
+                    "description": "Path to a json file that contains the sample type and platform specific thresholds for the TASS Score. If not provided, it uses the default thresholds determined in our testing (assets/sampletype_best_thresholds.json), or, with --adaptive_tass, the optimized per-molecule / adaptive fit (assets/sampletype_best_thresholds_adaptive.json).",
                     "help_text": "",
                     "fa_icon": "fas fa-file-csv"
                 },

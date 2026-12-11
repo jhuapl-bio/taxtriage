@@ -1358,9 +1358,46 @@ def _flatten_organism(org, sample_name, sample_type, total_reads,
         "Order":               tax.get("order", ""),
         "Family":              tax.get("family", ""),
         "Genus":               tax.get("genus", ""),
+        # Inputs for the Metrics > Weight Explorer live re-scoring (hidden column)
+        "TASS Inputs":         _tass_inputs(org),
         **_mask_cols,
         **_hop_cols,
     }
+
+def _tass_inputs(org):
+    """Per-organism TASS inputs for the report's Weight Explorer (Metrics tab),
+    which re-scores every organism live from these with user-dragged weights
+    (assets/src/js/61_weight_explorer.js mirrors compute_tass_score). Compact
+    keys keep the payload small; the column is hidden from the table.
+      b breadth_log_score  m minhash_reduction (as gated)  g gini_coefficient
+      d disparity  h hmp_percentile  q mapq_score  k k2_disparity_score
+      i diamond identity  a abundance_confidence  p plasmid_score
+      s score_power_scale  mk mask_penalty  r rescue_penalty
+      c own score before the monotone rollup floor (0-100; parent levels only)"""
+    def _f(v, d=0.0):
+        try:
+            return round(float(v), 6) if v is not None else d
+        except (TypeError, ValueError):
+            return d
+    _dia = org.get("diamond") if isinstance(org.get("diamond"), dict) else {}
+    out = {
+        "b": _f(org.get("breadth_log_score")),
+        "m": _f(org.get("minhash_reduction")),
+        "g": _f(org.get("gini_coefficient")),
+        "d": _f(org.get("disparity")),
+        "h": _f(org.get("hmp_percentile")),
+        "q": _f(org.get("mapq_score")),
+        "k": _f(org.get("k2_disparity_score")),
+        "i": _f(_dia.get("identity", org.get("diamond_identity"))),
+        "a": _f(org.get("abundance_confidence")),
+        "p": _f(org.get("plasmid_score")),
+        "s": _f(org.get("score_power_scale"), 1.0),
+        "mk": _f(org.get("mask_penalty"), 1.0),
+        "r": _f(org.get("rescue_penalty"), 1.0),
+    }
+    if org.get("tass_score_computed") is not None:
+        out["c"] = _f(org.get("tass_score_computed"))
+    return out
 
 
 # Columns _flatten_organism adds only for masked samples / FCS-annotated
@@ -2448,6 +2485,15 @@ def build_insilico_suite(rows, sample_meta, params_file=None, manifest_files=Non
     # target/actual counts are in pairs, while the aligner counts each mate
     # separately (≈ 2× reads). Normalise observed read counts back to records
     # (÷2 for paired) so they are directly comparable to the target read counts.
+    # Weight Explorer (61_weight_explorer.js) re-scores the suite live from each
+    # organism's TASS inputs. At Species level the score carries the monotone
+    # rollup floor (max of its strains), so the strains' inputs ride along too.
+    _kid_inputs = defaultdict(list)   # (sample, subkey) -> [strain TASS Inputs]
+    if level_pick == "Species":
+        for r in subsample_rows:
+            if r.get("Level") == "Strain" and r.get("TASS Inputs"):
+                _kid_inputs[(r.get("Specimen ID"), str(r.get("Subkey") or ""))].append(r["TASS Inputs"])
+
     obs = defaultdict(dict)
     for r in subsample_rows:
         if level_pick is not None and r.get("Level") != level_pick:
@@ -2475,6 +2521,9 @@ def build_insilico_suite(rows, sample_meta, params_file=None, manifest_files=Non
             # series that was collapsed to Species.
             "species": str(r.get("Species Name", "") or ""),
             "genus": str(r.get("Genus Name", "") or ""),
+            "inp": (dict(r["TASS Inputs"], kids=_kid_inputs[(sn, tid)])
+                    if r.get("TASS Inputs") and _kid_inputs.get((sn, tid))
+                    else r.get("TASS Inputs")),
         }
 
     # ── Group datasets by (parent, platform) ──────────────────────────────────
@@ -2710,6 +2759,12 @@ def build_insilico_suite(rows, sample_meta, params_file=None, manifest_files=Non
                 "f1": round(_f1(precision, recall), 4),
                 "breakdown": _bd,
                 "expected_tids": _exp_tids,
+                # Weight Explorer: per-organism TASS inputs + the weights this dataset
+                # was scored with, so the tab can be re-scored with other weights.
+                "tass_inputs": {t: v["inp"] for t, v in o.items() if v.get("inp")},
+                "weights": (sample_meta.get(sname) or {}).get("weights"),
+                # the cutoff this dataset's calls were made at (its own best_cutoffs)
+                "cutoff": round(_own_thr(sname), 4),
                 "is_control": bool(is_spike and (spike_expect.get(sname) or {}).get("is_control")),
             })
             all_counts.add(d["count"])
@@ -3028,7 +3083,7 @@ def main():
     # Feature Compare view + capability detection) but are NOT human-displayable
     # table columns — 'High ANI Matches' is a nested list — so keep them out of
     # the column picker / detections table.
-    _NON_DISPLAY_COLS = {"High ANI Matches", "ANI Annotated"} | set(HMP_HIDDEN_COLUMNS)
+    _NON_DISPLAY_COLS = {"High ANI Matches", "ANI Annotated", "TASS Inputs"} | set(HMP_HIDDEN_COLUMNS)
     all_cols = [c for c in (rows[0].keys() if rows else []) if c not in _NON_DISPLAY_COLS]
     numeric_cols = []
     if rows:

@@ -22,6 +22,7 @@
     <!-- <script src="heatmap_boot.js"></script> -->
     <link rel="stylesheet" href="src/css/main.css" />
     <link rel="stylesheet" href="src/css/contrast.css" />
+    <link rel="stylesheet" href="src/css/weight_explorer.css" />
   </head>
   <body>
     <!-- ══════════════════════════════════════════════════════════════════════
@@ -80,6 +81,16 @@
         role="button"
         title="Adaptive TASS is in use for every score, cutoff check and view in this report (same cutoffs). Switch back under Adaptive TASS in the right panel. Click for the comparison."
         ><i class="fas fa-sliders" aria-hidden="true"></i><span>Adaptive TASS</span></span
+      >
+      <!-- Weight Explorer pill (61_weight_explorer.js): shown while re-weighted TASS is applied report-wide -->
+      <span
+        class="banner-wx"
+        id="banner-wx"
+        hidden
+        tabindex="0"
+        role="button"
+        title="Every score, cutoff check and view in this report uses TASS re-weighted in the Weight Explorer (same cutoffs). Click to open the explorer and revert."
+        ><i class="fas fa-weight-hanging" aria-hidden="true"></i><span>Re-weighted TASS</span></span
       >
       <button id="pipeline-info-btn" type="button" aria-label="Show pipeline run metadata">
         <i class="fas fa-circle-info"></i><span class="info-btn-label">Run info</span>
@@ -3628,6 +3639,20 @@
           </div>
           <div id="per-type-tass-rows"></div>
         </div>
+        <!-- Weight Explorer (61_weight_explorer.js): opens the docked / floating / full-screen
+             panel that re-scores every detection live as the TASS weights are dragged. -->
+        <div id="wx-open-row">
+          <button
+            type="button"
+            id="wx-open-btn"
+            title="Drag the TASS weights and re-score every detection live. Dock beside this panel, float as a window, or open full screen."
+            aria-haspopup="dialog"
+            aria-controls="wx-panel"
+          >
+            <i class="fas fa-weight-hanging" aria-hidden="true"></i> Weight Explorer
+          </button>
+          <span id="wx-open-state" hidden>applied</span>
+        </div>
         <div class="row" style="margin-top: 0.4em">
           <input type="checkbox" id="filter-hc" />
           <label for="filter-hc">High Consequence only</label>
@@ -4789,6 +4814,7 @@
     <script src="src/js/58_tab_reorder.js"></script>
     <script src="src/js/59_contamination.js"></script>
     <script src="src/js/60_version_compat.js"></script>
+    <script src="src/js/61_weight_explorer.js"></script>
     <!-- Novelty floating cell tooltip — referenced by _novCellTip() -->
     <div id="nov-cell-tip"></div>
   </body>

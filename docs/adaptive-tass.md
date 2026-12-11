@@ -56,15 +56,15 @@ The shifts and penalty are ported from the `adaptive_tass_weighting` prototype (
 
 ## Parameters
 
-| Parameter                     | Default      | Meaning                                                                                                                                                                                                         |
-| ----------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--adaptive_tass`             | `false`      | Also compute the adaptive score.                                                                                                                                                                                |
-| `--adaptive_tass_strength`    | `1.0`        | Scale of every shift and the penalty, 0–1. `0` makes the adaptive score equal the standard score.                                                                                                               |
-| `--adaptive_tass_terms`       | `all`        | Comma-separated subset of `complexity,ani,sibling,low_abundance,rollup`, or `all` / `none`.                                                                                                                     |
-| `--adaptive_tass_base`        | `sampletype` | Starting weights for the adaptive score from the thresholds JSON: `sampletype` (same `type\|platform` entry as the standard score), `platform` (`all\|<platform>`), `global` (`all\|all`, as in the prototype). |
-| `--adaptive_tass_high_ani`    | `null`       | ANI fraction for competitors; `null` = `--ani_threshold`. Needs `--enable_matrix`.                                                                                                                              |
-| `--adaptive_tass_max_penalty` | `0.35`       | Largest multiplicative mark-down at strength 1 (max 0.9).
-| `--adaptive_tass_minhash_relief` | `1`       | How much MinHash support offsets the penalty, 0-1 (1 = original formula, 0 = ambiguity alone).                                                                                                                                                       |
+| Parameter                        | Default      | Meaning                                                                                                                                                                                                         |
+| -------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--adaptive_tass`                | `false`      | Also compute the adaptive score.                                                                                                                                                                                |
+| `--adaptive_tass_strength`       | `1.0`        | Scale of every shift and the penalty, 0–1. `0` makes the adaptive score equal the standard score.                                                                                                               |
+| `--adaptive_tass_terms`          | `all`        | Comma-separated subset of `complexity,ani,sibling,low_abundance,rollup`, or `all` / `none`.                                                                                                                     |
+| `--adaptive_tass_base`           | `sampletype` | Starting weights for the adaptive score from the thresholds JSON: `sampletype` (same `type\|platform` entry as the standard score), `platform` (`all\|<platform>`), `global` (`all\|all`, as in the prototype). |
+| `--adaptive_tass_high_ani`       | `null`       | ANI fraction for competitors; `null` = `--ani_threshold`. Needs `--enable_matrix`.                                                                                                                              |
+| `--adaptive_tass_max_penalty`    | `0.35`       | Largest multiplicative mark-down at strength 1 (max 0.9).                                                                                                                                                       |
+| `--adaptive_tass_minhash_relief` | `1`          | How much MinHash support offsets the penalty, 0-1 (1 = original formula, 0 = ambiguity alone).                                                                                                                  |
 
 Out-of-range values stop the run immediately with a message (they are never silently clamped).
 
@@ -137,8 +137,11 @@ The magnitudes are heuristics. Before relying on adaptive scores (or applying th
 
 ### Fitted settings in the thresholds JSON
 
-`assets/sampletype_best_thresholds.json` can carry an adaptive fit per `sampletype|platform` entry (written by the
-`optimize_mce.py` weight optimizer as `sampletype_best_thresholds.taxtriage.json`):
+A thresholds JSON can carry an adaptive fit per `sampletype|platform` entry (written by the
+`optimize_mce.py` weight optimizer as `sampletype_best_thresholds.taxtriage.json`). The shipped one is
+`assets/sampletype_best_thresholds_adaptive.json`: with `--adaptive_tass` and no `--thresholds_json`, the pipeline uses
+it in place of the default `assets/sampletype_best_thresholds.json` (which has no `molecules` or `adaptive` blocks), so
+its top-level weights and cutoffs also drive the standard `tass_score` in that run.
 
 ```json
 "stool|illumina": {

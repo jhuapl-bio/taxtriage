@@ -193,6 +193,9 @@
       if (typeof ttAdaptCaptureConfig === "function") app.adaptiveTass = ttAdaptCaptureConfig();
     } catch (e) {}
     try {
+      if (typeof wxCaptureConfig === "function") app.weightExplorer = wxCaptureConfig();
+    } catch (e) {}
+    try {
       app.sortCol = sortCol;
       app.sortAsc = sortAsc;
     } catch (e) {}
@@ -264,6 +267,10 @@
     try {
       // Sessions saved before the report-wide switch have no block: TASS (default).
       if (typeof ttAdaptLoadConfig === "function") ttAdaptLoadConfig(app.adaptiveTass || { score: "default" });
+    } catch (e) {}
+    try {
+      // Sessions saved before the Weight Explorer have no block: pipeline TASS.
+      if (typeof wxLoadConfig === "function") wxLoadConfig(app.weightExplorer || null);
     } catch (e) {}
     try {
       if (typeof ttOFlagLoadConfig === "function") {
@@ -367,6 +374,8 @@
     // Records are always saved with TASS (default); the adaptive choice travels
     // in app.adaptiveTass and is re-applied on load (56_adaptive_tass.js).
     var _adSuspended = typeof ttAdaptSuspend === "function" && ttAdaptSuspend();
+    // Same for Weight Explorer re-weighting (app.weightExplorer re-applies it).
+    var _wxSuspended = typeof wxSuspend === "function" && wxSuspend();
     try {
       var boot = {
         records: Array.isArray(DATA) ? DATA : [],
@@ -427,6 +436,7 @@
         json = JSON.stringify(state);
       } finally {
         if (_adSuspended && typeof ttAdaptResume === "function") ttAdaptResume();
+        if (_wxSuspended && typeof wxResume === "function") wxResume();
       }
       var blob = new Blob([json], { type: "application/json" });
       var url = URL.createObjectURL(blob);

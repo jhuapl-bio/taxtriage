@@ -42,22 +42,22 @@ You don't need to know how TASS works inside. If you want that, see
 
 **Software**
 
-| What                                         | Needed for                    | Check it with                                        |
-| -------------------------------------------- | ----------------------------- | ---------------------------------------------------- |
-| The TaxTriage code (this repository)         | everything                    | `ls scripts/tass_profile.py`                         |
-| Python 3.9 or newer, with `numpy` and `scipy` | the scripts                   | `python3 -c "import numpy, scipy; print('ok')"`      |
-| A web browser (Chrome, Firefox, Edge, Safari) | the Weight Lab                | —                                                    |
-| Nextflow and Docker (or Singularity)          | only route A (in-silico run)  | `nextflow -version` and `docker --version`           |
+| What                                          | Needed for                   | Check it with                                   |
+| --------------------------------------------- | ---------------------------- | ----------------------------------------------- |
+| The TaxTriage code (this repository)          | everything                   | `ls scripts/tass_profile.py`                    |
+| Python 3.9 or newer, with `numpy` and `scipy` | the scripts                  | `python3 -c "import numpy, scipy; print('ok')"` |
+| A web browser (Chrome, Firefox, Edge, Safari) | the Weight Lab               | —                                               |
+| Nextflow and Docker (or Singularity)          | only route A (in-silico run) | `nextflow -version` and `docker --version`      |
 
 Missing `numpy`/`scipy`? `pip install numpy scipy`.
 
 **Data: you need samples where you know the answer.** Pick the route that matches what you have:
 
-| Route | You have…                                                                 | Truth comes from                               | Best for                                   |
-| ----- | ------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------ |
-| **A** | real samples (or a background matrix) and time for a TaxTriage run         | TaxTriage simulates reads, so it knows the answer | most users; no truth file to write          |
-| **B** | finished TaxTriage runs of samples you know (mock communities, spike-ins)  | a truth file you write (taxids or accessions)  | validation panels, ring trials, MCE-style sets |
-| **C** | finished runs and only a Kraken2 report as a reference                     | the Kraken2 report (species above N reads)     | a rough first look only (see the caution)  |
+| Route | You have…                                                                 | Truth comes from                                  | Best for                                       |
+| ----- | ------------------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------- |
+| **A** | real samples (or a background matrix) and time for a TaxTriage run        | TaxTriage simulates reads, so it knows the answer | most users; no truth file to write             |
+| **B** | finished TaxTriage runs of samples you know (mock communities, spike-ins) | a truth file you write (taxids or accessions)     | validation panels, ring trials, MCE-style sets |
+| **C** | finished runs and only a Kraken2 report as a reference                    | the Kraken2 report (species above N reads)        | a rough first look only (see the caution)      |
 
 **Also decide two things up front**
 
@@ -93,14 +93,14 @@ nextflow run jhuapl-bio/taxtriage -r main -profile docker \
 
 What the extra options do:
 
-| Option                     | Meaning                                                                           |
-| -------------------------- | --------------------------------------------------------------------------------- |
-| `--generate_iss`           | simulate Illumina reads (use `--generate_nanosim` + `--nanosim_training` for ONT) |
-| `--sim_subsample …`        | make several datasets at different depths (100, 1,000, 10,000 reads), 2 copies each |
-| `--tass_profile`           | write the profiles, a suggested weight set, and the Weight Lab page              |
-| `--sim_abundance file.tsv` | *(optional)* simulate a community you define (`taxid<TAB>abundance`) instead     |
-| `--spikein_sheet file.csv` | *(optional)* spike organisms into a real background (limit-of-detection style)    |
-| `--adaptive_tass --enable_matrix` | *(optional)* also record the adaptive score and close relatives (ANI)      |
+| Option                            | Meaning                                                                             |
+| --------------------------------- | ----------------------------------------------------------------------------------- |
+| `--generate_iss`                  | simulate Illumina reads (use `--generate_nanosim` + `--nanosim_training` for ONT)   |
+| `--sim_subsample …`               | make several datasets at different depths (100, 1,000, 10,000 reads), 2 copies each |
+| `--tass_profile`                  | write the profiles, a suggested weight set, and the Weight Lab page                 |
+| `--sim_abundance file.tsv`        | _(optional)_ simulate a community you define (`taxid<TAB>abundance`) instead        |
+| `--spikein_sheet file.csv`        | _(optional)_ spike organisms into a real background (limit-of-detection style)      |
+| `--adaptive_tass --enable_matrix` | _(optional)_ also record the adaptive score and close relatives (ANI)               |
 
 **Step A2 — find the outputs**
 
@@ -128,7 +128,7 @@ You need two things per sample:
 
 **Step B1 — write a truth file** (plain text, tab-separated). Any of these work:
 
-*Just the organisms that are present* (taxid or accession, one per line):
+_Just the organisms that are present_ (taxid or accession, one per line):
 
 ```
 562
@@ -136,7 +136,7 @@ You need two things per sample:
 NC_045512.2
 ```
 
-*With a label column* (lets you mark known absent organisms or background explicitly):
+_With a label column_ (lets you mark known absent organisms or background explicitly):
 
 ```
 taxid	label
@@ -146,7 +146,7 @@ taxid	label
 1423	background
 ```
 
-*With an abundance column* (anything above 0 counts as present, 0 counts as absent):
+_With an abundance column_ (anything above 0 counts as present, 0 counts as absent):
 
 ```
 accession	abundance
@@ -155,18 +155,18 @@ NC_007795.1	0.10
 NC_003310.1	0
 ```
 
-*Route C — a Kraken2 report* (`*.kraken2.report`): species with at least `--k2-min-reads` reads
+_Route C — a Kraken2 report_ (`*.kraken2.report`): species with at least `--k2-min-reads` reads
 are treated as present. **Caution:** Kraken2 can be wrong too, so this checks TASS against Kraken2,
 not against the truth. Use it for a first look only.
 
 Labels mean:
 
-| Label        | Meaning                                                                 |
-| ------------ | ----------------------------------------------------------------------- |
-| `true`       | really in the sample                                                    |
-| `false`      | not in the sample (a false call if it passes)                           |
+| Label        | Meaning                                                                                       |
+| ------------ | --------------------------------------------------------------------------------------------- |
+| `true`       | really in the sample                                                                          |
+| `false`      | not in the sample (a false call if it passes)                                                 |
 | `background` | in the sample but not what you are testing (e.g. the matrix's own flora); left out by default |
-| `unknown`    | no information; never used                                              |
+| `unknown`    | no information; never used                                                                    |
 
 You only list what is present: every other organism TaxTriage reports becomes `false`. Strains
 of a listed species, and the genus above it, are handled for you.
@@ -223,11 +223,11 @@ Each `extract` prints one line per sample, for example:
 
 Read it like this:
 
-| Part                          | What you want                    | If not                                                                     |
-| ----------------------------- | -------------------------------- | -------------------------------------------------------------------------- |
-| `species true/false = 43/70`  | both numbers above 0             | `0/…`: the truth file matched nothing. Check the IDs are taxids or accessions TaxTriage uses (look in the report's taxid column). |
-| `replay \|diff\| = 0.0000`    | 0 (anything under 0.05 is fine)  | the JSON came from a TaxTriage version that scores differently: don't use that profile for tuning |
-| `truth: …`                    | the file you meant               | `none (all unknown)`: no truth was found for this sample                   |
+| Part                         | What you want                   | If not                                                                                                                            |
+| ---------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `species true/false = 43/70` | both numbers above 0            | `0/…`: the truth file matched nothing. Check the IDs are taxids or accessions TaxTriage uses (look in the report's taxid column). |
+| `replay \|diff\| = 0.0000`   | 0 (anything under 0.05 is fine) | the JSON came from a TaxTriage version that scores differently: don't use that profile for tuning                                 |
+| `truth: …`                   | the file you meant              | `none (all unknown)`: no truth was found for this sample                                                                          |
 
 The same information for all samples is in `profiles/tass_profile_summary.tsv`.
 
@@ -253,13 +253,13 @@ The last lines tell you how it did, and compare with the weights the samples wer
 [fit] as-run weights for comparison: J=0.957 (TP 98.1%, FP 2.3%) AUC=0.9945
 ```
 
-| Term   | Plain meaning                                                                        |
-| ------ | ------------------------------------------------------------------------------------ |
-| **TP** | share of true organisms that pass the cutoff (higher is better)                      |
-| **FP** | share of false organisms that pass the cutoff (lower is better)                      |
-| **J**  | TP − FP, one number for "how well separated" (1.0 is perfect)                        |
-| **AUC**| how well the score ranks true above false at *any* cutoff (1.0 is perfect)          |
-| **cut**| the cutoff the numbers are measured at (best J by default)                           |
+| Term    | Plain meaning                                                              |
+| ------- | -------------------------------------------------------------------------- |
+| **TP**  | share of true organisms that pass the cutoff (higher is better)            |
+| **FP**  | share of false organisms that pass the cutoff (lower is better)            |
+| **J**   | TP − FP, one number for "how well separated" (1.0 is perfect)              |
+| **AUC** | how well the score ranks true above false at _any_ cutoff (1.0 is perfect) |
+| **cut** | the cutoff the numbers are measured at (best J by default)                 |
 
 If the suggestion is only a hair better than "as-run", the current weights are already fine for
 this data.
@@ -286,11 +286,11 @@ reports, or any thresholds JSON (each becomes a preset).
    - Tuning for a sample type without HMP data? Tick **no HMP data (unknown type)**.
 3. **Weights** — move a slider. The numbers on the right update at once.
 4. Read the **tiles** at the top: cutoff, true calls kept, false calls kept, J, AUC, and
-   *congener false calls kept* (false relatives of real organisms, e.g. *Shigella* next to *E. coli*,
+   _congener false calls kept_ (false relatives of real organisms, e.g. _Shigella_ next to _E. coli_,
    the hardest kind).
 5. Look at **Which slider matters here**: green bars show which direction helps.
 6. Look at **Calls that change**: which organisms your change gained or lost. Click
-   *true lost* to see what you would miss.
+   _true lost_ to see what you would miss.
 7. **Suggest weights** runs a quick search in the page starting from your sliders.
 8. **Export for TaxTriage** — type the sample type and platform, then **Download thresholds JSON**.
    **Download summary (.md)** saves a record of what you chose and why.
@@ -397,7 +397,7 @@ Then confirm the calls:
 2. **Do the calls look right?** Open `results_new/report/all.odr.html`. Expected organisms should
    pass, known absent ones should not.
 3. **Count it** (if you have truth for these samples): make profiles from the new run and open them
-   in the lab. The **as run** preset now *is* your weights. Set **Cutoff → manual** to the
+   in the lab. The **as run** preset now _is_ your weights. Set **Cutoff → manual** to the
    `best_threshold` in your file to see exactly what TaxTriage called:
 
    ```bash
@@ -407,44 +407,44 @@ Then confirm the calls:
 
 ### 7c. Red flags
 
-| You see                                                        | It usually means                                                    |
-| -------------------------------------------------------------- | ------------------------------------------------------------------- |
-| J = 1.000 and 0% false calls                                   | too few or too easy samples; add harder ones                        |
-| one weight at 1.0, the rest 0                                  | the data can be separated by one signal; check on held-out samples  |
-| great on route C (Kraken2 truth), worse on real truth          | the weights learned to agree with Kraken2, not with reality         |
-| held-out samples much worse than the fit                       | overfitting: more samples, or keep the current weights              |
-| a cutoff below 20 or above 75                                  | allowed, but unusual; double-check with the "Calls that change" list |
-| many *congener* false calls pass                               | look at the adaptive layer (`--adaptive_tass`) and MinHash relief in the lab |
+| You see                                               | It usually means                                                             |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------- |
+| J = 1.000 and 0% false calls                          | too few or too easy samples; add harder ones                                 |
+| one weight at 1.0, the rest 0                         | the data can be separated by one signal; check on held-out samples           |
+| great on route C (Kraken2 truth), worse on real truth | the weights learned to agree with Kraken2, not with reality                  |
+| held-out samples much worse than the fit              | overfitting: more samples, or keep the current weights                       |
+| a cutoff below 20 or above 75                         | allowed, but unusual; double-check with the "Calls that change" list         |
+| many _congener_ false calls pass                      | look at the adaptive layer (`--adaptive_tass`) and MinHash relief in the lab |
 
 ---
 
 ## 8. Troubleshooting
 
-| Problem                                              | Fix                                                                                             |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `species true/false = 0/0`                           | no truth matched: check IDs (taxid vs accession, version suffix like `.1` is ignored)           |
-| `need labelled true and false calls`                 | the selection has only true or only false organisms; add samples or a different truth file      |
-| `No module named numpy` / `scipy`                    | `pip install numpy scipy`                                                                       |
-| The lab page is blank                                | load at least one `*.tass_profile.tsv`; check the "Data" box says how many rows were read         |
-| TaxTriage ignores my file                            | key mismatch: the key must be `<sampletype>|<platform>`; use `all|all` as a catch-all            |
-| I used `--ungated` when fitting                      | also run TaxTriage with `--ungated_minhash` (the file records it but TaxTriage does not apply it) |
-| I turned on the adaptive layer in the lab            | also run TaxTriage with `--adaptive_tass` (and `--enable_matrix` for the ANI term)                |
+| Problem                                   | Fix                                                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------- | ------------------- |
+| `species true/false = 0/0`                | no truth matched: check IDs (taxid vs accession, version suffix like `.1` is ignored)             |
+| `need labelled true and false calls`      | the selection has only true or only false organisms; add samples or a different truth file        |
+| `No module named numpy` / `scipy`         | `pip install numpy scipy`                                                                         |
+| The lab page is blank                     | load at least one `*.tass_profile.tsv`; check the "Data" box says how many rows were read         |
+| TaxTriage ignores my file                 | key mismatch: the key must be `<sampletype>                                                       | <platform>`; use `all | all` as a catch-all |
+| I used `--ungated` when fitting           | also run TaxTriage with `--ungated_minhash` (the file records it but TaxTriage does not apply it) |
+| I turned on the adaptive layer in the lab | also run TaxTriage with `--adaptive_tass` (and `--enable_matrix` for the ANI term)                |
 
 ---
 
 ## 9. Words used on this page
 
-| Word            | Meaning                                                                                   |
-| --------------- | ----------------------------------------------------------------------------------------- |
-| TASS            | TaxTriage's confidence score per organism, 0–100                                          |
-| weights         | how much each signal (breadth, MinHash, Gini, disparity, HMP) counts in TASS              |
-| cutoff          | the TASS value at or above which a call passes                                            |
-| profile         | a table of one TaxTriage run, one row per organism, with its signals and true/false label |
-| true / false call | an organism that is / is not really in the sample                                       |
-| congener        | a false call that is a close relative of a true organism (same genus or very similar genome) |
-| HMP             | healthy-body reference data; only available for some sample types (stool, nasal, skin, oral, vaginal, throat) |
-| `unknown` sample type | a sample type without HMP data; its weights leave HMP out                           |
-| thresholds JSON | the file of weights and cutoffs TaxTriage reads with `--thresholds_json`                  |
-| held-out samples | samples kept aside from fitting, used only to check                                      |
+| Word                  | Meaning                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------- |
+| TASS                  | TaxTriage's confidence score per organism, 0–100                                                              |
+| weights               | how much each signal (breadth, MinHash, Gini, disparity, HMP) counts in TASS                                  |
+| cutoff                | the TASS value at or above which a call passes                                                                |
+| profile               | a table of one TaxTriage run, one row per organism, with its signals and true/false label                     |
+| true / false call     | an organism that is / is not really in the sample                                                             |
+| congener              | a false call that is a close relative of a true organism (same genus or very similar genome)                  |
+| HMP                   | healthy-body reference data; only available for some sample types (stool, nasal, skin, oral, vaginal, throat) |
+| `unknown` sample type | a sample type without HMP data; its weights leave HMP out                                                     |
+| thresholds JSON       | the file of weights and cutoffs TaxTriage reads with `--thresholds_json`                                      |
+| held-out samples      | samples kept aside from fitting, used only to check                                                           |
 
 More detail on every file and column: [TASS profiles & Weight Lab](tass-profile.md).

@@ -187,7 +187,9 @@ function _ttNoveltyRows(kind) {
 }
 
 function _ttInsilicoRows(kind) {
-  const suite = typeof INSILICO_SUITE !== "undefined" ? INSILICO_SUITE : null;
+  let suite = typeof INSILICO_SUITE !== "undefined" ? INSILICO_SUITE : null;
+  // re-scored while Weight Explorer re-weighting is applied (61_weight_explorer.js)
+  if (typeof wxInsilSuite === "function") suite = wxInsilSuite(suite);
   if (!suite || !Array.isArray(suite.groups)) return [];
   const rows = [];
   suite.groups.forEach((g) => {

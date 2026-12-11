@@ -1914,6 +1914,11 @@ def main():
         with open(args.thresholds_json, 'r') as _tf:
             thresholds_config = _json.load(_tf)
 
+        # Keys starting with '_' are notes (e.g. '_note'), not entries.
+        thresholds_config = {k: v for k, v in thresholds_config.items()
+                             if not str(k).startswith("_") and isinstance(v, dict)}
+        if not thresholds_config:
+            _ARG_PARSER.error(f"--thresholds_json {args.thresholds_json} has no sampletype|platform entries")
         # Detect key format from the first key
         _is_3key_thresholds = any(k.count('|') == 2 for k in thresholds_config)
 
@@ -1971,7 +1976,7 @@ def main():
             # Global weights: use the domain=all entry for the resolved st/plat.
             _st_key = _find_threshold_key(_norm_st, _norm_plat, "|all")
             if _st_key is None:
-                _st_key = next(iter(thresholds_config))
+                _st_key = next(k for k in thresholds_config if not str(k).startswith("_"))
                 print(f"WARNING: No matching thresholds key found; falling back to '{_st_key}'")
 
             # Build per-domain map: norm_domain → config entry
@@ -1989,7 +1994,7 @@ def main():
             # ── 2-key mode (original behaviour) ────────────────────────────
             _st_key = _find_threshold_key(_norm_st, _norm_plat)
             if _st_key is None:
-                _st_key = next(iter(thresholds_config))
+                _st_key = next(k for k in thresholds_config if not str(k).startswith("_"))
                 print(f"WARNING: No matching thresholds key found; falling back to '{_st_key}'")
             print(f"Thresholds JSON (2-key) loaded. Sample type '{args.sampletype}' → '{_norm_st}', "
                   f"platform '{args.platform}' → '{_norm_plat}', "
@@ -4952,14 +4957,16 @@ def main():
     def _extract_groups_cutoffs(config_entry):
         """Return {gran: {best_threshold, fp_le_0_1pct, tp_ge_99_5pct}} from a
         thresholds config entry, or {} if the entry has no 'groups' block."""
-        _gb = (config_entry or {}).get("groups", {})
+        # Null-safe: older / hand-made JSONs may have an empty group ({}), or a null
+        # fp_le_0_1pct / tp_ge_99_5pct block when no cutoff met that target.
+        _gb = (config_entry or {}).get("groups") or {}
         return {
             _gname: {
                 "best_threshold": _scale_tass_value(_gdata.get("best_threshold")),
-                "fp_le_0_1pct":  _scale_tass_value(_gdata.get("fp_le_0_1pct", {}).get("threshold")),
-                "tp_ge_99_5pct": _scale_tass_value(_gdata.get("tp_ge_99_5pct", {}).get("threshold")),
+                "fp_le_0_1pct":  _scale_tass_value((_gdata.get("fp_le_0_1pct") or {}).get("threshold")),
+                "tp_ge_99_5pct": _scale_tass_value((_gdata.get("tp_ge_99_5pct") or {}).get("threshold")),
             }
-            for _gname, _gdata in _gb.items()
+            for _gname, _gdata in _gb.items() if isinstance(_gdata, dict)
         }
 
     _best_cutoffs = None

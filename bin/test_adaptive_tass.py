@@ -38,7 +38,8 @@ except Exception:  # pragma: no cover - no pandas/scipy: minimal stand-in (addit
         return s ** p if p > 0 else s
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-THRESHOLDS = os.path.join(HERE, "..", "assets", "sampletype_best_thresholds.json")
+THRESHOLDS = os.path.join(HERE, "..", "assets", "sampletype_best_thresholds_adaptive.json")
+THRESHOLDS_DEFAULT = os.path.join(HERE, "..", "assets", "sampletype_best_thresholds.json")
 
 
 # Fixed weights for the scenarios below (the all|all entry of assets/sampletype_best_thresholds.json when
@@ -308,8 +309,8 @@ def test_minhash_relief():
 
 # ── the shipped thresholds JSON ───────────────────────────────────────────
 def test_asset_adaptive_blocks_valid():
-    """Every 'adaptive' block (and its per-molecule blocks) in assets/sampletype_best_thresholds.json
-    holds settings AdaptiveConfig accepts, plus weights and cutoffs match_paths can read."""
+    """Every 'adaptive' block (and its per-molecule blocks) in assets/sampletype_best_thresholds_adaptive.json
+    (the file --adaptive_tass uses when no --thresholds_json is given) holds settings AdaptiveConfig accepts, plus weights and cutoffs match_paths can read."""
     with open(THRESHOLDS) as fh:
         cfg = json.load(fh)
     n = 0
@@ -330,6 +331,19 @@ def test_asset_adaptive_blocks_valid():
                                   terms=at.parse_terms(st.get("terms"))).validate()
                 n += 1
         assert set(ent.get("molecules") or {}) <= {"dna", "rna"}, key
+    assert "all|all" in cfg
+
+
+def test_asset_default_thresholds_readable():
+    """The default assets/sampletype_best_thresholds.json (no 'molecules' / 'adaptive' blocks) has
+    weights for every entry and only dict groups (an empty group = no cutoff fitted at that level)."""
+    with open(THRESHOLDS_DEFAULT) as fh:
+        cfg = json.load(fh)
+    for key, ent in cfg.items():
+        if key.startswith("_") or not isinstance(ent, dict):
+            continue
+        assert {"breadth_weight", "minhash_weight", "gini_weight"} <= set(ent["best_weights"]), key
+        assert all(isinstance(g, dict) for g in (ent.get("groups") or {}).values()), key
     assert "all|all" in cfg
 
 

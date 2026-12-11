@@ -45,11 +45,11 @@ So at the default `--minmapq 5`, an ambiguous read aligning at 2% divergence sco
 
 A rescued read is evidence for the **cluster**, so by default it counts as a read and nothing more:
 
-| Metric                                                    | Rescued reads count?                                  |
-| --------------------------------------------------------- | ----------------------------------------------------- |
-| Read totals, abundance, RPM, disparity                    | yes                                                   |
-| Coverage / breadth, depth, Gini, mean MAPQ, base quality  | no (only with `--rescue_in_coverage`)                 |
-| Species / genus union breadth                             | scaled down by the share of ties lost to a stronger relative (below) |
+| Metric                                                   | Rescued reads count?                                                 |
+| -------------------------------------------------------- | -------------------------------------------------------------------- |
+| Read totals, abundance, RPM, disparity                   | yes                                                                  |
+| Coverage / breadth, depth, Gini, mean MAPQ, base quality | no (only with `--rescue_in_coverage`)                                |
+| Species / genus union breadth                            | scaled down by the share of ties lost to a stronger relative (below) |
 
 Why: the aligner places each tied read on one of the tied genomes at random. In v3.3.12-v3.3.13 those reads
 also built coverage, so an absent relative (_Shigella_ next to _E. coli_, vaccinia next to monkeypox) received
@@ -88,7 +88,7 @@ mix (4:1), a real _Shigella_ scored 54.7 before the rescue, 73.7 in v3.3.13, 54.
 coverage", and 38.6 with the penalty as well. Lower the strength, or raise the start, if minority relatives
 matter more than congener false positives for your samples.
 
-| Synthetic test (TASS, genus row)       | no rescue (v3)  | v3.3.13 | reads, not coverage | + penalty (default) |
+| Synthetic test (TASS, genus row)       | no rescue (v3) | v3.3.13 | reads, not coverage | + penalty (default) |
 | -------------------------------------- | -------------- | ------- | ------------------- | ------------------- |
 | _E. coli_ only: _E. coli_ (target)     | 92.9           | 92.9    | 93.0                | 93.2                |
 | _E. coli_ only: _Shigella_ (absent)    | not reported   | 27.6    | 12.1                | 6.0                 |
@@ -134,13 +134,13 @@ Every reference in `*.paths.json` now reports the two kinds of evidence separate
 
 Rescued reads deliberately do **not** count toward `highmapq_fraction`, coverage, depth or Gini, so cluster-level evidence cannot masquerade as accession-specific evidence in the [TASS score](tass-scoring.md) (see [Reads, not coverage](#reads-not-coverage)). `--rescue_counts_as_highmapq` and `--rescue_in_coverage` flip those if you want breadth and Gini computed over the rescued set too.
 
-| Field                    | Meaning                                                                  |
-| ------------------------ | ------------------------------------------------------------------------ |
-| `numreads_coverage`      | Reads that built coverage / depth / Gini                                 |
-| `numreads_rescued_xsp`   | Rescued reads tied with a better-supported organism of another species   |
-| `numreads_rescued_xgen`  | The same, for another genus                                              |
-| `rescued_lost_fraction`  | Lost ties / reads, as used by the rescue penalty                         |
-| `rescue_penalty`         | Factor applied to TASS (1 = none)                                        |
+| Field                   | Meaning                                                                |
+| ----------------------- | ---------------------------------------------------------------------- |
+| `numreads_coverage`     | Reads that built coverage / depth / Gini                               |
+| `numreads_rescued_xsp`  | Rescued reads tied with a better-supported organism of another species |
+| `numreads_rescued_xgen` | The same, for another genus                                            |
+| `rescued_lost_fraction` | Lost ties / reads, as used by the rescue penalty                       |
+| `rescue_penalty`        | Factor applied to TASS (1 = none)                                      |
 
 A defensible reading of a high-ANI cluster:
 
@@ -157,18 +157,18 @@ A reference whose reads are almost entirely rescued is a cluster-level call. Rep
 
 ## Parameters
 
-| Parameter                        | Default | Description                                                                                     |
-| -------------------------------- | ------- | ----------------------------------------------------------------------------------------------- |
-| `--rescue_multimapped`           | `true`  | Enable the rescue. Use `--rescue_multimapped false` for a hard `--minmapq` cut on every read.   |
-| `--rescue_min_aln_phred <float>` | `null`  | Phred bar for the alignment itself. Null uses `--minmapq`, so one threshold governs both cases. |
-| `--rescue_max_mapq <int>`        | `0`     | Only alignments at or below this MAPQ are eligible. `0` = true ties only.                       |
-| `--rescue_min_aln_frac <float>`  | `null`  | Minimum unclipped fraction of the read. Null uses the platform preset above.                    |
-| `--rescue_max_nm_rate <float>`   | `null`  | Optional extra ceiling on NM per aligned base (e.g. `0.02`).                                    |
-| `--rescue_min_aln_len <int>`     | `50`    | Minimum aligned query length in bp.                                                             |
-| `--rescue_require_proper_pair`   | `false` | Paired-end only: restrict rescues to reads flagged `0x2`.                                       |
-| `--rescue_counts_as_highmapq`    | `false` | Count rescued reads toward `highmapq_fraction` (breadth/Gini scaling).                          |
-| `--rescue_in_coverage`           | `false` | Let rescued reads build coverage, depth, Gini and mean MAPQ (v3.3.12-v3.3.13 behaviour).        |
-| `--rescue_penalty_strength`      | `0.5`   | Rescue penalty strength (0 = off). A `--thresholds_json` `best_weights` value is used when not set. |
+| Parameter                        | Default | Description                                                                                                  |
+| -------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------ |
+| `--rescue_multimapped`           | `true`  | Enable the rescue. Use `--rescue_multimapped false` for a hard `--minmapq` cut on every read.                |
+| `--rescue_min_aln_phred <float>` | `null`  | Phred bar for the alignment itself. Null uses `--minmapq`, so one threshold governs both cases.              |
+| `--rescue_max_mapq <int>`        | `0`     | Only alignments at or below this MAPQ are eligible. `0` = true ties only.                                    |
+| `--rescue_min_aln_frac <float>`  | `null`  | Minimum unclipped fraction of the read. Null uses the platform preset above.                                 |
+| `--rescue_max_nm_rate <float>`   | `null`  | Optional extra ceiling on NM per aligned base (e.g. `0.02`).                                                 |
+| `--rescue_min_aln_len <int>`     | `50`    | Minimum aligned query length in bp.                                                                          |
+| `--rescue_require_proper_pair`   | `false` | Paired-end only: restrict rescues to reads flagged `0x2`.                                                    |
+| `--rescue_counts_as_highmapq`    | `false` | Count rescued reads toward `highmapq_fraction` (breadth/Gini scaling).                                       |
+| `--rescue_in_coverage`           | `false` | Let rescued reads build coverage, depth, Gini and mean MAPQ (v3.3.12-v3.3.13 behaviour).                     |
+| `--rescue_penalty_strength`      | `0.5`   | Rescue penalty strength (0 = off). A `--thresholds_json` `best_weights` value is used when not set.          |
 | `--rescue_penalty_start`         | `0.5`   | Lost-tie fraction where the penalty starts. A `--thresholds_json` `best_weights` value is used when not set. |
 
 ### Examples

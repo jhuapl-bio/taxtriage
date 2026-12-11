@@ -918,6 +918,16 @@
       tips: ["Per-sample-type cutoffs can be set independently."],
     },
     {
+      sel: ["#wx-open-btn"],
+      icon: "fa-weight-hanging",
+      title: "Weight Explorer",
+      desc: "Drag the TASS weights (breadth, MinHash, gini, disparity, HMP …) and every detection is re-scored live. Core weights always sum to 1, so raising one lowers the rest. Dock it beside this panel, float it as a window, or open it full screen.",
+      tips: [
+        "Turn on 'Apply to whole report' to push the new scores into every tab, filter and cutoff check.",
+        "'Copy weights JSON' gives a best_weights block for --thresholds_json.",
+      ],
+    },
+    {
       sel: ["#filter-kingdom-wrap", "#filter-mc", "#filter-mt-dna"],
       icon: "fa-filter",
       title: "More filters",

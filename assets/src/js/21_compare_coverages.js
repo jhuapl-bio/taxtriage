@@ -4180,6 +4180,9 @@ function _drawTab(tab) {
   _scheduleExportEnhance();
 }
 function redraw() {
+  // Weight Explorer (61_weight_explorer.js): put re-weighted TASS into (or back
+  // out of) DATA. Runs first: it steps aside when adaptive TASS is chosen.
+  if (typeof wxEnsure === "function") wxEnsure();
   // Adaptive TASS (56_adaptive_tass.js): make every row carry the TASS the
   // report is set to use before anything reads it.
   if (typeof ttAdaptEnsure === "function") ttAdaptEnsure();
@@ -4228,4 +4231,6 @@ function redraw() {
   if (typeof ttOFlagRenderSummary === "function") ttOFlagRenderSummary();
   // Crossover pill counts follow the view level too (59_contamination.js).
   if (typeof ttCtSyncUi === "function") ttCtSyncUi();
+  // Weight Explorer panel (if open) follows the filters / cutoffs.
+  if (typeof wxOnRedraw === "function") wxOnRedraw();
 }

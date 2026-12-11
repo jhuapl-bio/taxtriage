@@ -64,6 +64,9 @@ function ttAdaptShowInTables() {
 /** TASS (default) of a row, whichever score the report is using. */
 function ttTassDefault(r) {
   if (!r) return 0;
+  // Weight Explorer re-weighting (61_weight_explorer.js) keeps the pipeline value aside too.
+  const wx = r.__wxOrig;
+  if (wx && "TASS Score" in wx) return num(wx["TASS Score"]);
   const saved = r[_AD_SWAP];
   return saved && "TASS Score" in saved ? num(saved["TASS Score"]) : num(r["TASS Score"]);
 }
@@ -150,6 +153,9 @@ let _adAppliedLen = -1;
  *  follows the switch too. */
 function ttAdaptEnsure() {
   if (typeof DATA === "undefined") return;
+  // Weight Explorer re-weighting (61_weight_explorer.js) steps aside first when
+  // adaptive TASS is chosen, so the default values saved below are the pipeline's.
+  if (typeof wxEnsure === "function") wxEnsure();
   const want = ttAdaptScoreActive() ? "adaptive" : "default";
   if (want === _adAppliedMode && DATA === _adAppliedRef && DATA.length === _adAppliedLen) return;
   _adApplyRows(DATA, want === "adaptive");

@@ -430,6 +430,59 @@ with fewer than 3 samples has no test.
 
 Settings and sets persist per report file in the browser (`localStorage`).
 
+## Weight Explorer
+
+The **Weight Explorer** button in the right panel (under the TASS cutoff sliders) opens a panel that re-scores every
+detection as you drag the TASS weights, so you can see which calls a different weighting would gain or lose before
+re-running anything.
+
+- **Three views** (buttons in the panel header): **docked** beside the right panel (drag its left edge to resize), a
+  **floating window** (drag the header to move it, the corner to resize it) and **full screen** (Esc closes). The view
+  and size are remembered.
+- The weight sliders sit in a compact bar pinned to the top of the panel, so the plots and tables stay in view as you
+  scroll and drag; ▴ folds the bar down to one line. Docked, the panel takes its own space beside the right panel
+  instead of covering the report.
+- **Core weights** (breadth, MinHash, gini, disparity, HMP; MapQ / K2 / DIAMOND behind _Show_) always sum to 1: moving one
+  rescales the others in proportion. Lock (🔒) a weight to hold it while you move the rest.
+- **Added on top**: abundance-confidence weight, plasmid bonus and score power, as in `--thresholds_json` `best_weights`.
+- **Start from**: _As run_ scores each sample with the weights it was run with (its sample type × platform entry).
+  Dragging a slider, or picking one of the listed weight sets, scores every sample with one shared set.
+- The scatter plots the pipeline's TASS against the new one (blue: newly passes the cutoff, red: newly fails); the KPI
+  cards and the **Biggest movers** table update with it. Cutoffs are the right panel's per-sample-type TASS cutoffs.
+- **Apply to whole report** is **on by default**: as soon as the weights differ from _as run_, the re-weighted TASS
+  (and the roll-up Species / Genus TASS) is used in every tab, table, filter, cutoff check and export, live as you
+  drag (about twice a second while a slider is held — less often on large reports, paced to how long the report takes
+  to redraw — and once more on release). The panel itself updates every frame. The report keeps its scroll position
+  and height while you drag, so tables update in place instead of jumping; the held height is let go when the panel
+  closes or a filter / tab changes. The cutoffs stay as they are, and a **Re-weighted TASS** pill in the banner shows while it is in effect (click
+  it to reopen the panel). Closing the panel keeps it; **Reset to as run** or unticking the box puts the pipeline's
+  scores back. While adaptive TASS is the report's score the weights are a preview only; ticking Apply switches the
+  report back to TASS (default). Saved sessions keep the weights and the choice; their records always hold the
+  pipeline's scores.
+- **In-Silico tab**: while re-weighting is in effect, every simulated dataset is re-scored too: detections, TP / FP /
+  FN, precision / recall / F1 (pipeline value on hover, change beside F1), limits of detection and the spike-in
+  recommended cutoff, with a note at the top of the tab. Each dataset keeps the cutoff it was called at, and the truth
+  sets stay as built (dilution: organisms passing at full depth; spike-in: what was spiked).
+- **In-silico truth** (in the panel, when the report has an in-silico suite): F1 / TP / FP / FN across all simulated
+  datasets before → after, a histogram of the F1 change per dataset, a histogram of the TASS change for true
+  (expected) vs false (not expected) organisms, and a table of the F1 / TP / FP / FN change per series level. It
+  previews the slider weights even when they are not applied. Re-scoring with the as-run weights reproduces the
+  build's calls exactly.
+- **SVG export**: the scatter and both histograms each have an **SVG** download button.
+- **Organisms…** (under the scatter) opens a picker for this panel's cards, scatter, movers table and scatter SVG:
+  every organism under the current filters, searchable, with **Show all** / **Hide all** (or _Show / Hide listed_
+  while searching), and click any entry to show or hide it. **Group by** Species, Genus, Family, Order, Class or
+  Phylum lists whole groups instead, so one click shows every _Escherichia_ or every _Orthopoxvirus_ (hover a group
+  for its members). Hide all, then click what you want to compare. The report itself and the in-silico section are
+  not filtered; the choice is saved with the session.
+- A **check** line reports how many rows the as-run weights reproduce (±0.5).
+- **Copy weights JSON** gives a `best_weights` block to put in a `--thresholds_json` file.
+
+Scores are recomputed from each organism's saved inputs (the hidden `TASS Inputs` column: breadth, MinHash, gini,
+disparity, HMP percentile, plasmid score, score-power scale, mask and multimapper-rescue factors), with the same formula
+and species / genus roll-up floor as `match_paths.py`. Reports built before these inputs were saved show a note
+instead; rebuild the report (or drop the `.paths.json` files onto it) to use it.
+
 ## TASS Cutoff (per sample type)
 
 The TASS cutoff is **per sample type**, not a single global value. The cutoff slider is pre-populated from the `best_cutoffs` recorded in the input data (the most conservative recommended threshold across loaded samples), drawn from `assets/sampletype_best_thresholds.json` (matched on platform and body site). Moving the slider re-filters every tab live. See [CLI Parameters → `--thresholds_json`](cli-parameters.md#reference-selection-and-assemblies).

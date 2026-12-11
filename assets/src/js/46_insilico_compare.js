@@ -35,6 +35,8 @@
 
   function suite() {
     var s = typeof INSILICO_SUITE !== "undefined" ? INSILICO_SUITE : (window.HEATMAP_BOOT || {}).insilico_suite;
+    // re-scored while Weight Explorer re-weighting is applied (61_weight_explorer.js)
+    if (typeof wxInsilSuite === "function") s = wxInsilSuite(s);
     return s && s.enabled && s.groups && s.groups.length ? s : null;
   }
 

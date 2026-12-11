@@ -44,18 +44,24 @@
       d.className = "tt-wt__dot";
       d.setAttribute("role", "tab");
       d.setAttribute("aria-label", "Step " + (i + 1));
-      d.addEventListener("click", function () { show(i); });
+      d.addEventListener("click", function () {
+        show(i);
+      });
       dots.appendChild(d);
     });
 
     function pauseVideos() {
-      dialog.querySelectorAll("video").forEach(function (v) { v.pause(); });
+      dialog.querySelectorAll("video").forEach(function (v) {
+        v.pause();
+      });
     }
 
     function show(i) {
       current = Math.max(0, Math.min(slides.length - 1, i));
       pauseVideos();
-      slides.forEach(function (s, k) { s.hidden = k !== current; });
+      slides.forEach(function (s, k) {
+        s.hidden = k !== current;
+      });
       Array.from(dots.children).forEach(function (d, k) {
         d.setAttribute("aria-selected", k === current ? "true" : "false");
       });
@@ -65,18 +71,28 @@
       next.textContent = last ? "Done" : "Next →";
     }
 
-    prev.addEventListener("click", function () { show(current - 1); });
+    prev.addEventListener("click", function () {
+      show(current - 1);
+    });
     next.addEventListener("click", function () {
       if (current === slides.length - 1) dialog.close();
       else show(current + 1);
     });
     dialog.querySelectorAll(".tt-wt__close").forEach(function (b) {
-      b.addEventListener("click", function () { dialog.close(); });
+      b.addEventListener("click", function () {
+        dialog.close();
+      });
     });
     dialog.addEventListener("keydown", function (e) {
       if (e.target.closest("input, textarea, select")) return;
-      if (e.key === "ArrowRight") { e.preventDefault(); show(current + 1); }
-      if (e.key === "ArrowLeft") { e.preventDefault(); show(current - 1); }
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        show(current + 1);
+      }
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        show(current - 1);
+      }
     });
     // Click on the dimmed backdrop (outside the panel) closes.
     dialog.addEventListener("click", function (e) {

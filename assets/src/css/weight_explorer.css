@@ -1,0 +1,848 @@
+/* ── Weight Explorer (61_weight_explorer.js) ───────────────────────────────
+   Right-panel button → #wx-panel: docked beside the right panel, a floating
+   window (drag header, resize from the corner) or full screen.             */
+
+/* right-panel button */
+#wx-open-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin: 0.45em 0 0.2em;
+}
+#wx-open-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  padding: 0.3em 0.6em;
+  font-size: 0.82em;
+  font-weight: 600;
+  color: #1565c0;
+  background: #eef5fd;
+  border: 1px solid #bcd6f2;
+  border-radius: 5px;
+  cursor: pointer;
+}
+#wx-open-btn:hover,
+#wx-open-btn.on {
+  background: #dbeafb;
+  border-color: #90caf9;
+}
+#wx-open-state {
+  font-size: 0.7em;
+  font-weight: 700;
+  color: #fff;
+  background: #7048e8;
+  border-radius: 999px;
+  padding: 0.1em 0.55em;
+}
+#wx-open-state[hidden] {
+  display: none;
+}
+/* banner pill while re-weighted TASS is applied */
+#banner .banner-wx {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.2em 0.65em;
+  border-radius: 999px;
+  background: rgba(132, 94, 247, 0.4);
+  border: 1px solid #b197fc;
+  color: #f3f0ff;
+  font-size: 0.7em;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+#banner .banner-wx[hidden] {
+  display: none;
+}
+#banner .banner-wx:hover,
+#banner .banner-wx:focus-visible {
+  background: rgba(112, 72, 232, 0.6);
+  outline: none;
+}
+
+/* panel shell */
+#wx-panel {
+  position: fixed;
+  z-index: 1350;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid #cfd8e3;
+  box-shadow: 0 8px 28px rgba(16, 24, 40, 0.18);
+  font-size: 15px;
+  min-width: 320px;
+}
+#wx-panel[hidden] {
+  display: none;
+}
+#wx-panel.wx-view-dock {
+  border-radius: 8px 0 0 8px;
+  border-right: none;
+}
+#wx-panel.wx-view-float {
+  border-radius: 8px;
+  resize: both;
+  overflow: hidden;
+  min-height: 260px;
+}
+#wx-panel.wx-view-full {
+  inset: 3vh 3vw;
+  border-radius: 10px;
+  z-index: 10040;
+}
+#wx-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 28, 40, 0.42);
+  z-index: 10030;
+}
+#wx-backdrop[hidden] {
+  display: none;
+}
+/* the shared tooltip sits above the panel while it is open */
+body.wx-open #tooltip {
+  z-index: 10060;
+}
+body.wx-dragging,
+body.wx-dragging * {
+  user-select: none !important;
+  cursor: grabbing;
+}
+.wx-dock-grip {
+  display: none;
+  position: absolute;
+  left: -3px;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: ew-resize;
+  z-index: 2;
+}
+#wx-panel.wx-view-dock .wx-dock-grip {
+  display: block;
+}
+.wx-dock-grip:hover {
+  background: linear-gradient(90deg, transparent 2px, #90caf9 2px, #90caf9 4px, transparent 4px);
+}
+.wx-head {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.45em 0.6em 0.45em 0.9em;
+  background: linear-gradient(90deg, #1565c0, #0288d1);
+  color: #fff;
+  flex-shrink: 0;
+}
+#wx-panel.wx-view-dock .wx-head {
+  border-radius: 8px 0 0 0;
+}
+#wx-panel.wx-view-float .wx-head,
+#wx-panel.wx-view-full .wx-head {
+  border-radius: 8px 8px 0 0;
+}
+#wx-panel.wx-view-float .wx-head {
+  cursor: grab;
+}
+.wx-title {
+  font-weight: 700;
+  font-size: 0.92em;
+  white-space: nowrap;
+}
+.wx-apply {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  font-size: 0.78em;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 0.15em 0.65em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#wx-panel.wx-is-applied .wx-apply {
+  background: #7048e8;
+  border-color: #b197fc;
+}
+.wx-views {
+  margin-left: auto;
+  display: flex;
+  gap: 0.2em;
+}
+.wx-views button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #fff;
+  border-radius: 4px;
+  width: 1.9em;
+  height: 1.8em;
+  cursor: pointer;
+  font-size: 0.8em;
+}
+.wx-views button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+.wx-views button.on {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.12);
+}
+.wx-views .wx-x {
+  font-size: 1.15em;
+  line-height: 1;
+}
+.wx-apply-note {
+  font-size: 0.74em;
+  color: #5f3dc4;
+  background: #f3f0ff;
+  border-bottom: 1px solid #e5dbff;
+  padding: 0.35em 0.9em;
+}
+.wx-apply-note[hidden] {
+  display: none;
+}
+.wx-body {
+  flex: 1;
+  overflow: auto;
+  padding: 0.8em;
+}
+/* One column: the weight bar sits on top and stays there (sticky) while the
+   plots and tables scroll underneath it. */
+.wx-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.7em;
+  align-items: start;
+}
+/* grid children may shrink below their content (canvas, slider rows) */
+.wx-layout > * {
+  min-width: 0;
+}
+.wx-plot-wrap canvas {
+  max-width: 100%;
+}
+/* docked: the report makes room for the panel instead of sitting under it */
+body.wx-docked #content {
+  margin-right: var(--wx-dock-w, 0px);
+}
+.wx-controls {
+  background: #f8fafc;
+  border: 1px solid #e3e9f1;
+  border-radius: 6px;
+  padding: 0.7em 0.8em;
+  font-size: 0.82em;
+}
+.wx-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-bottom: 0.5em;
+}
+.wx-row select {
+  flex: 1;
+  min-width: 0;
+  padding: 0.2em 0.3em;
+  font-size: 0.95em;
+}
+.wx-mode {
+  background: #fff;
+  border-left: 3px solid #4e79a7;
+  padding: 0.4em 0.6em;
+  margin: 0.2em 0 0.7em;
+  color: #495057;
+  line-height: 1.4;
+}
+.wx-group-title {
+  font-weight: 600;
+  color: #343a40;
+  margin: 0.6em 0 0.3em;
+}
+.wx-group-title span {
+  font-weight: 400;
+  color: #868e96;
+  font-size: 0.92em;
+}
+.wx-slider {
+  display: grid;
+  grid-template-columns: 7.6em 1fr 4.4em 1.8em;
+  align-items: center;
+  gap: 0.4em;
+  margin: 0.15em 0;
+}
+.wx-slider label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #343a40;
+}
+.wx-slider input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  accent-color: #4e79a7;
+}
+.wx-slider input[type="number"] {
+  width: 100%;
+  padding: 0.1em 0.2em;
+  font-size: 0.95em;
+  font-variant-numeric: tabular-nums;
+}
+.wx-lock,
+.wx-lock-spacer {
+  width: 1.8em;
+}
+.wx-lock {
+  border: 1px solid transparent;
+  background: none;
+  cursor: pointer;
+  font-size: 0.95em;
+  padding: 0;
+  border-radius: 4px;
+  opacity: 0.55;
+}
+.wx-lock.on {
+  opacity: 1;
+  border-color: #f08c00;
+  background: #fff4e6;
+}
+.wx-link {
+  background: none;
+  border: none;
+  color: #1c7ed6;
+  cursor: pointer;
+  padding: 0.2em 0;
+  font-size: 0.95em;
+}
+.wx-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  margin-top: 0.8em;
+}
+.wx-buttons button {
+  font-size: 0.95em;
+  padding: 0.25em 0.6em;
+  border: 1px solid #ced4da;
+  background: #fff;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.wx-buttons button:hover {
+  background: #f1f3f5;
+}
+#wx-json {
+  width: 100%;
+  height: 9em;
+  margin-top: 0.5em;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.85em;
+}
+.wx-share {
+  margin-top: 0.8em;
+}
+.wx-share-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #e9ecef;
+}
+.wx-share-bar span {
+  display: block;
+  height: 100%;
+  transition: width 0.08s linear;
+}
+.wx-share-legend,
+.wx-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em 0.9em;
+  margin-top: 0.35em;
+  color: #495057;
+  font-size: 0.9em;
+}
+.wx-share-legend i,
+.wx-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 0.3em;
+  vertical-align: middle;
+}
+.wx-legend {
+  font-size: 0.8em;
+}
+.wx-legend i.line {
+  border-radius: 0;
+  height: 0;
+  width: 14px;
+  border-top: 2px dashed #f08c00;
+}
+.wx-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.5em;
+  margin-bottom: 0.5em;
+}
+.wx-kpi {
+  border: 1px solid #e3e9f1;
+  border-radius: 6px;
+  padding: 0.4em 0.6em;
+  background: #fff;
+}
+.wx-kpi-l {
+  font-size: 0.72em;
+  color: #6c757d;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.wx-kpi-v {
+  font-size: 1.15em;
+  font-weight: 600;
+  color: #212529;
+  font-variant-numeric: tabular-nums;
+}
+.wx-kpi-n {
+  font-size: 0.72em;
+  color: #868e96;
+}
+.wx-kpi.up .wx-kpi-v {
+  color: #1c7ed6;
+}
+.wx-kpi.down .wx-kpi-v {
+  color: #e03131;
+}
+.wx-note {
+  font-size: 0.75em;
+  color: #6c757d;
+  margin-bottom: 0.4em;
+  line-height: 1.4;
+}
+.wx-note.warn {
+  color: #9c5700;
+}
+.wx-plot-wrap {
+  width: 100%;
+  position: relative;
+}
+.wx-plot-wrap canvas {
+  display: block;
+  cursor: crosshair;
+}
+.wx-table-wrap {
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid #e9ecef;
+  border-radius: 4px;
+}
+.wx-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78em;
+}
+.wx-table th {
+  position: sticky;
+  top: 0;
+  background: #f4f7fb;
+  text-align: left;
+  padding: 0.35em 0.5em;
+  cursor: pointer;
+  white-space: nowrap;
+  border-bottom: 1px solid #dee2e6;
+}
+.wx-table th.sort-asc::after {
+  content: " ▲";
+  font-size: 0.8em;
+}
+.wx-table th.sort-desc::after {
+  content: " ▼";
+  font-size: 0.8em;
+}
+.wx-table td {
+  padding: 0.25em 0.5em;
+  border-bottom: 1px solid #f1f3f5;
+}
+.wx-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.wx-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 0.35em;
+}
+
+/* scatter legend row + SVG buttons */
+.wx-legend-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6em;
+}
+.wx-legend-row .wx-legend {
+  flex: 1;
+}
+.wx-svg-btn {
+  font-size: 0.72em;
+  padding: 0.15em 0.55em;
+  border: 1px solid #ced4da;
+  background: #fff;
+  border-radius: 4px;
+  cursor: pointer;
+  color: #495057;
+  white-space: nowrap;
+  margin-top: 0.3em;
+}
+.wx-svg-btn:hover {
+  background: #f1f3f5;
+}
+/* in-silico truth section */
+.wx-insil-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.6em;
+  margin: 0.4em 0 0.6em;
+}
+.wx-insil-chart {
+  border: 1px solid #e9ecef;
+  border-radius: 6px;
+  padding: 0.35em;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.wx-insil-chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.wx-table tr.wx-insil-head td {
+  background: #f3f0ff;
+  font-weight: 600;
+  color: #4527a0;
+}
+.wx-table tr.wx-insil-head td span {
+  font-weight: 400;
+  color: #6c757d;
+}
+.wx-table td.num.up {
+  color: #1c7ed6;
+}
+.wx-table td.num.down {
+  color: #e03131;
+}
+.wx-muted {
+  color: #868e96;
+  font-size: 0.9em;
+}
+/* In-Silico tab note while the suite is re-scored */
+#insilico-wx-note {
+  font-size: 0.82em;
+  color: #4527a0;
+  background: #f3f0ff;
+  border: 1px solid #d0bfff;
+  border-radius: 6px;
+  padding: 0.45em 0.7em;
+  margin: 0.4em 0 0.8em;
+}
+
+/* ── compact sticky weight bar ── */
+.wx-body {
+  padding-top: 0;
+}
+.wx-controls {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  isolation: isolate;
+  padding: 0.45em 0.6em 0.35em;
+  margin: 0 -0.8em;
+  border-radius: 0;
+  border-width: 0 0 1px;
+  box-shadow: 0 4px 10px -6px rgba(16, 24, 40, 0.25);
+  font-size: 0.78em;
+}
+.wx-ctl-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em 0.6em;
+}
+.wx-ctl-top select {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 340px;
+  padding: 0.15em 0.3em;
+  font-size: 0.98em;
+}
+.wx-controls .wx-mode {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.wx-pill {
+  display: inline-block;
+  font-size: 0.88em;
+  font-weight: 600;
+  padding: 0.08em 0.55em;
+  border-radius: 999px;
+  background: #e9ecef;
+  color: #495057;
+  white-space: nowrap;
+}
+.wx-pill.on {
+  background: #e5dbff;
+  color: #5f3dc4;
+}
+.wx-ctl-btns {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 0.3em;
+}
+.wx-ctl-btns button {
+  font-size: 0.95em;
+  padding: 0.12em 0.5em;
+  border: 1px solid #ced4da;
+  background: #fff;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wx-ctl-btns button:hover {
+  background: #f1f3f5;
+}
+.wx-controls.collapsed .wx-ctl-body {
+  display: none;
+}
+.wx-ctl-body .wx-share {
+  margin: 0.35em 0 0.1em;
+}
+.wx-ctl-body .wx-share-bar {
+  height: 6px;
+}
+.wx-controls .wx-group-title {
+  margin: 0.3em 0 0.1em;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+}
+.wx-controls .wx-group-title .wx-link {
+  margin-left: auto;
+  font-size: 0.9em;
+  padding: 0;
+}
+.wx-slider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  column-gap: 1.1em;
+}
+.wx-controls .wx-slider {
+  grid-template-columns: 7.2em minmax(60px, 1fr) 4.8em 1.5em;
+  gap: 0.3em;
+  margin: 0;
+  height: 1.75em;
+}
+.wx-controls .wx-slider.hidden {
+  display: none;
+}
+.wx-controls .wx-slider input[type="number"] {
+  padding: 0 0.15em;
+  height: 1.55em;
+}
+.wx-controls .wx-lock,
+.wx-controls .wx-lock-spacer {
+  width: 1.5em;
+}
+.wx-sw {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 0.35em;
+  vertical-align: middle;
+}
+#wx-panel .wx-kpis {
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 0.35em;
+}
+#wx-panel .wx-kpi {
+  padding: 0.25em 0.5em;
+}
+#wx-panel .wx-kpi-v {
+  font-size: 1em;
+}
+.wx-table th {
+  z-index: 1;
+}
+/* organism picker (Weight Explorer plots only) */
+.wx-results {
+  position: relative;
+}
+.wx-org-btn.on {
+  border-color: #845ef7;
+  color: #5f3dc4;
+  background: #f3f0ff;
+}
+#wx-org-count:not(:empty) {
+  font-weight: 700;
+  margin-left: 0.15em;
+}
+.wx-org-pop {
+  position: absolute;
+  right: 0;
+  z-index: 25;
+  width: min(380px, 100%);
+  background: #fff;
+  border: 1px solid #cfd8e3;
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(16, 24, 40, 0.2);
+  font-size: 0.8em;
+  display: flex;
+  flex-direction: column;
+  max-height: 440px;
+}
+.wx-org-pop[hidden] {
+  display: none;
+}
+.wx-org-head {
+  display: flex;
+  align-items: center;
+  padding: 0.45em 0.6em;
+  border-bottom: 1px solid #eef0f3;
+}
+.wx-org-x {
+  margin-left: auto;
+  border: none;
+  background: none;
+  font-size: 1.3em;
+  line-height: 1;
+  cursor: pointer;
+  color: #868e96;
+}
+.wx-org-ctl {
+  display: flex;
+  gap: 0.4em;
+  padding: 0.4em 0.6em 0.2em;
+  align-items: center;
+}
+.wx-org-ctl label {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  white-space: nowrap;
+  color: #495057;
+}
+.wx-org-ctl select {
+  font-size: 1em;
+  padding: 0.1em 0.2em;
+}
+.wx-org-q {
+  flex: 1;
+  min-width: 0;
+  padding: 0.2em 0.4em;
+  font-size: 1em;
+}
+.wx-org-btns {
+  display: flex;
+  gap: 0.35em;
+  align-items: center;
+  padding: 0.25em 0.6em 0.35em;
+}
+.wx-org-btns button {
+  font-size: 0.95em;
+  padding: 0.1em 0.55em;
+  border: 1px solid #ced4da;
+  background: #fff;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.wx-org-btns button:hover {
+  background: #f1f3f5;
+}
+.wx-org-sum {
+  margin-left: auto;
+  color: #868e96;
+  font-size: 0.92em;
+}
+.wx-org-list {
+  overflow: auto;
+  flex: 1;
+  min-height: 80px;
+  border-top: 1px solid #eef0f3;
+  border-bottom: 1px solid #eef0f3;
+}
+.wx-org-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.22em 0.6em;
+  cursor: pointer;
+  user-select: none;
+}
+.wx-org-item:hover {
+  background: #f1f3f5;
+}
+.wx-org-item.none .wx-org-nm {
+  color: #adb5bd;
+}
+.wx-org-box {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid #adb5bd;
+  border-radius: 3px;
+  flex-shrink: 0;
+  position: relative;
+}
+.wx-org-item.all .wx-org-box {
+  background: #4e79a7;
+  border-color: #4e79a7;
+}
+.wx-org-item.all .wx-org-box::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0px;
+  width: 3px;
+  height: 7px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.wx-org-item.some .wx-org-box::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 4px;
+  height: 2px;
+  background: #4e79a7;
+}
+.wx-org-nm {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wx-org-ct {
+  color: #868e96;
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+.wx-org-more {
+  padding: 0.4em 0.6em;
+  color: #868e96;
+  font-style: italic;
+}
+.wx-org-foot {
+  padding: 0.35em 0.6em 0.45em;
+  color: #868e96;
+  font-size: 0.9em;
+}

@@ -62,16 +62,30 @@ workflow REPORT {
         ch_report_microbert = Channel.empty()
         ch_empty_file3 = Channel.fromPath("$projectDir/assets/NO_FILE3", checkIfExists: true)
 
+        // Thresholds JSON (weights + cutoffs per sample type x platform):
+        //   --thresholds_json given      -> that file, always
+        //   --disable_auto_weights       -> none (built-in default weights)
+        //   --adaptive_tass, no JSON     -> assets/sampletype_best_thresholds_adaptive.json (the optimized
+        //                                   fit with per-molecule and 'adaptive' blocks); falls back to the
+        //                                   default file if it is missing
+        //   otherwise                    -> assets/sampletype_best_thresholds.json (default)
+        def _adaptive_on = params.adaptive_tass && params.adaptive_tass.toString() != 'false'
+        def _default_thresholds = "$projectDir/assets/sampletype_best_thresholds.json"
+        def _adaptive_thresholds = "$projectDir/assets/sampletype_best_thresholds_adaptive.json"
         if (params.thresholds_json){
             ch_sampletype_thresholds = Channel.fromPath(params.thresholds_json, checkIfExists: true)
+        } else if (params.disable_auto_weights) {
+            ch_sampletype_thresholds = Channel.value(file("$projectDir/assets/NO_FILE_thresholds"))
         } else {
-            ch_sampletype_thresholds = params.disable_auto_weights
-                ? Channel.value(file("$projectDir/assets/NO_FILE_thresholds"))
-                : Channel.fromPath("$projectDir/assets/sampletype_best_thresholds.json", checkIfExists: false)
-                    .ifEmpty { Channel.value(file("$projectDir/assets/NO_FILE_thresholds")) }
+            def _thr_path = (_adaptive_on && file(_adaptive_thresholds).exists()) ? _adaptive_thresholds : _default_thresholds
+            if (_adaptive_on) {
+                log.info "--adaptive_tass with no --thresholds_json: using ${file(_thr_path).name}"
+            }
+            ch_sampletype_thresholds = Channel.fromPath(_thr_path, checkIfExists: false)
+                .ifEmpty { Channel.value(file("$projectDir/assets/NO_FILE_thresholds")) }
         }
         // --adaptive_tass (opt-in): say up front which parts cannot work in this run
-        if (params.adaptive_tass && params.adaptive_tass.toString() != 'false') {
+        if (_adaptive_on) {
             def _at_terms = (params.adaptive_tass_terms ?: 'all').toString()
             if ((_at_terms == 'all' || _at_terms.contains('ani')) &&
                     !(params.enable_matrix && params.enable_matrix.toString() != 'false')) {

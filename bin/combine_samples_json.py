@@ -75,6 +75,7 @@ import argparse
 import csv
 import glob
 import json
+import math
 import os
 import sys
 
@@ -281,6 +282,25 @@ def load_novelty(path):
         "classifier": data.get("classifier", "") or "",
         "gene_mode": data.get("gene_mode"),
     }
+
+
+def _json_safe(obj, counter):
+    """Non-finite floats (NaN / ±Infinity) -> None, as make_report._sanitize does.
+
+    match_paths.py writes them on purpose: a TASS or read fold over a control whose
+    value is 0 is float('inf') (optimize_weights compute_control_comparison), and
+    json.dump writes that as the non-standard token Infinity. The combined JSON is
+    read by browsers (JSON.parse rejects Infinity/NaN) and written with
+    allow_nan=False, so they become null here; create_report / the report already
+    treat a missing fold as "not available"."""
+    if isinstance(obj, dict):
+        return {k: _json_safe(v, counter) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_json_safe(v, counter) for v in obj]
+    if isinstance(obj, float) and not math.isfinite(obj):
+        counter[0] += 1
+        return None
+    return obj
 
 
 def parse_args(argv=None):
@@ -528,6 +548,11 @@ def main():
 
     # Blank, unrecognised or legacy ("Unknown") categories -> "Uncategorized".
     canonicalize_categories(combined)
+    _n_bad = [0]
+    combined = _json_safe(combined, _n_bad)
+    if _n_bad[0]:
+        print(f"[combine_samples_json] {_n_bad[0]} non-finite value(s) (NaN / Infinity, e.g. a fold "
+              f"over a control scored 0) written as null")
     with open(args.output, "w", encoding="utf-8") as fh:
         json.dump(combined, fh, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
 
