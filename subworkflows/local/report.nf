@@ -25,6 +25,7 @@ include { ORGANISM_MERGE_REPORT } from '../../modules/local/report_merge'
 include { ORGANISM_MERGE_REPORT as SINGLE_REPORT } from '../../modules/local/report_merge'
 include { ORGANISM_MERGE_REPORT as SINGLE_REPORT_INSILICO } from '../../modules/local/report_merge'
 include { CREATE_COMPARISON_REPORT } from '../../modules/local/create_comparison_report'
+include { TASS_PROFILE } from '../../modules/local/tass_profile'
 include { COMBINE_SAMPLES_JSON } from '../../modules/local/combine_samples_json'
 include { ALIGNMENT_TRENDS } from '../../modules/local/alignment_trends'
 include { NOVELTY_COLLECT } from '../../modules/local/novelty_collect'
@@ -53,6 +54,7 @@ workflow REPORT {
         ch_insilico_manifests  // [*_subsample_manifest.tsv]       (empty unless --sim_subsample)
         ch_versions_in         // versions.yml files from upstream processes (report Admin dialog)
         ch_products            // [meta, <sample>.products.bed] (empty unless --mask_products)
+        ch_insilico_truth      // [<sample>.sim_truth.tsv] simulated communities (empty unless --generate_iss/nanosim)
     main:
         ch_pathogens_report = Channel.empty()
         ch_pathognes_list = Channel.empty()
@@ -60,13 +62,36 @@ workflow REPORT {
         ch_report_microbert = Channel.empty()
         ch_empty_file3 = Channel.fromPath("$projectDir/assets/NO_FILE3", checkIfExists: true)
 
+        // Thresholds JSON (weights + cutoffs per sample type x platform):
+        //   --thresholds_json given      -> that file, always
+        //   --disable_auto_weights       -> none (built-in default weights)
+        //   --adaptive_tass, no JSON     -> assets/sampletype_best_thresholds_adaptive.json (the optimized
+        //                                   fit with per-molecule and 'adaptive' blocks); falls back to the
+        //                                   default file if it is missing
+        //   otherwise                    -> assets/sampletype_best_thresholds.json (default)
+        def _adaptive_on = params.adaptive_tass && params.adaptive_tass.toString() != 'false'
+        def _default_thresholds = "$projectDir/assets/sampletype_best_thresholds.json"
+        def _adaptive_thresholds = "$projectDir/assets/sampletype_best_thresholds_adaptive.json"
         if (params.thresholds_json){
             ch_sampletype_thresholds = Channel.fromPath(params.thresholds_json, checkIfExists: true)
+        } else if (params.disable_auto_weights) {
+            ch_sampletype_thresholds = Channel.value(file("$projectDir/assets/NO_FILE_thresholds"))
         } else {
-            ch_sampletype_thresholds = params.disable_auto_weights
-                ? Channel.value(file("$projectDir/assets/NO_FILE_thresholds"))
-                : Channel.fromPath("$projectDir/assets/sampletype_best_thresholds.json", checkIfExists: false)
-                    .ifEmpty { Channel.value(file("$projectDir/assets/NO_FILE_thresholds")) }
+            def _thr_path = (_adaptive_on && file(_adaptive_thresholds).exists()) ? _adaptive_thresholds : _default_thresholds
+            if (_adaptive_on) {
+                log.info "--adaptive_tass with no --thresholds_json: using ${file(_thr_path).name}"
+            }
+            ch_sampletype_thresholds = Channel.fromPath(_thr_path, checkIfExists: false)
+                .ifEmpty { Channel.value(file("$projectDir/assets/NO_FILE_thresholds")) }
+        }
+        // --adaptive_tass (opt-in): say up front which parts cannot work in this run
+        if (_adaptive_on) {
+            def _at_terms = (params.adaptive_tass_terms ?: 'all').toString()
+            if ((_at_terms == 'all' || _at_terms.contains('ani')) &&
+                    !(params.enable_matrix && params.enable_matrix.toString() != 'false')) {
+                log.warn "--adaptive_tass without --enable_matrix: no ANI matrix, so the 'ani' term " +
+                         "(high-ANI organisms of other species) is inactive. Add --enable_matrix to use it."
+            }
         }
         // Placeholder files for when no control JSONs are available
         ch_no_neg_ctrl = Channel.value(file("$projectDir/assets/NO_FILE_neg_ctrl"))
@@ -614,6 +639,23 @@ workflow REPORT {
             ch_insilico_manifest_files = ch_insilico_manifests
                 .collect()
                 .ifEmpty { [file("$projectDir/assets/NO_FILE_insilico_manifest")] }
+
+            // ── EXPERIMENTAL: TASS feature profiles of the in-silico datasets (--tass_profile) ──
+            // Labelled profiles (simulated community / spike-in sheet), a suggested 'unknown|<platform>'
+            // weight set and the TASS Weight Lab page. Outputs only; nothing feeds back into the run.
+            if (params.tass_profile && params.tass_profile.toString() != 'false') {
+                def _d3 = file("$projectDir/assets/offline_report_libs/d3.min.js")
+                TASS_PROFILE(
+                    ALIGNMENT_PER_SAMPLE_INSILICO.out.txt
+                        .flatMap { _meta, jsons -> [jsons].flatten() }
+                        .collect()
+                        .ifEmpty { [file("$projectDir/assets/NO_FILE_insilico_json")] },
+                    ch_insilico_manifest_files,
+                    ch_insilico_truth.collect().ifEmpty { [file("$projectDir/assets/NO_FILE_insilico_truth")] },
+                    file("$projectDir/assets/tass_weight_lab.html", checkIfExists: true),
+                    _d3.exists() ? _d3 : file("$projectDir/assets/NO_FILE_d3")
+                )
+            }
 
             ch_insilico_params_file = params.sim_subsample
                 ? Channel.value(

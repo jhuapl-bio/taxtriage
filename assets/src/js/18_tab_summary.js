@@ -928,6 +928,13 @@ const _SUM_COLS = [
     tip: "<b>Organism</b><br>Detected organism name for this row at the current view level (Strain/Species/Genus).<br><br><span style='color:#ccc'>Includes badges for risk/level/rescue context. Click row to pin for comparison.</span>",
   },
   {
+    key: "TASS Score",
+    label: "TASS",
+    align: "right",
+    num: true,
+    tip: "<b>TASS Score</b><br>Taxonomic Assignment Scoring System confidence score for the row (higher is stronger evidence).<br><br><span style='color:#ccc'>This is the primary score used by the cutoff filter. Rows below cutoff are hidden unless rescued by rollup logic or VF/AMR exceptions. For region-masked samples this is the masked score; hover a value to see the TASS before masking.</span>",
+  },
+  {
     key: "_spark",
     label: "Breadth of Coverage",
     align: "center",
@@ -945,13 +952,6 @@ const _SUM_COLS = [
     label: "Category",
     align: "left",
     tip: "<b>Category</b><br>Microbial category assigned to the detection (for triage/risk grouping).<br><br><span style='color:#ccc'>Useful for narrowing views to clinically relevant classes.</span>",
-  },
-  {
-    key: "TASS Score",
-    label: "TASS",
-    align: "right",
-    num: true,
-    tip: "<b>TASS Score</b><br>Taxonomic Assignment Scoring System confidence score for the row (higher is stronger evidence).<br><br><span style='color:#ccc'>This is the primary score used by the cutoff filter. Rows below cutoff are hidden unless rescued by rollup logic or VF/AMR exceptions. For region-masked samples this is the masked score; hover a value to see the TASS before masking.</span>",
   },
   {
     key: "_rescue",
@@ -1435,6 +1435,24 @@ function _renderSummaryTable(fd) {
             })()
           : ""
       }<span class="row-pin-hint"></span></span></td>` +
+      // TASS right after the organism, so it stays in view however narrow the
+      // content area is (e.g. with the Weight Explorer docked).
+      (function () {
+        // Region masking before/after (53_mask_compare.js) and adaptive TASS
+        // (56_adaptive_tass.js): hover always, inline value on toggle
+        const _mt = [
+          typeof ttMaskCmpTitle === "function" ? ttMaskCmpTitle(r) : "",
+          typeof ttAdaptTitle === "function" ? ttAdaptTitle(r) : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+        return (
+          `<td style="text-align:right;white-space:nowrap"${_mt ? ` title="${_esc(_mt)}"` : ""}>` +
+          `${num(r["TASS Score"]).toFixed(1)}${
+            typeof ttMaskCmpInlineHTML === "function" ? ttMaskCmpInlineHTML(r) : ""
+          }${typeof ttAdaptInlineHTML === "function" ? ttAdaptInlineHTML(r) : ""}</td>`
+        );
+      })() +
       (_visSumCols.some((c) => c.key === "_spark")
         ? `<td style="text-align:center">${
             hist
@@ -1446,16 +1464,6 @@ function _renderSummaryTable(fd) {
         typeof _mergedSampleBadgeHTML === "function" ? _mergedSampleBadgeHTML(r) : ""
       }</td>` +
       `<td><span style="color:${cc};font-weight:600">${cat}</span></td>` +
-      (function () {
-        // Region masking before/after (53_mask_compare.js): hover always, arrow on toggle
-        const _mt = typeof ttMaskCmpTitle === "function" ? ttMaskCmpTitle(r) : "";
-        return (
-          `<td style="text-align:right;white-space:nowrap"${_mt ? ` title="${_esc(_mt)}"` : ""}>` +
-          `${num(r["TASS Score"]).toFixed(1)}${
-            typeof ttMaskCmpInlineHTML === "function" ? ttMaskCmpInlineHTML(r) : ""
-          }</td>`
-        );
-      })() +
       `<td style="text-align:center">${_summaryRescueCellHTML(r, key)}</td>` +
       (HAS_PROT ? `<td style="text-align:center">${_vfamrCellHTML(r)}</td>` : "") +
       (HAS_NOVELTY ? `<td style="text-align:center">${_noveltyCellHTML(r)}</td>` : "") +

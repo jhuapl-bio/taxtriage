@@ -742,6 +742,20 @@ def parse_args(argv=None):
                     help="Count rescued multimappers toward highmapq_fraction (which scales "
                          "breadth/Gini via --mapq_breadth_power / --mapq_gini_power). Off by default: "
                          "cluster-level evidence should not be scored as accession-specific evidence.")
+    parser.add_argument('--rescue_in_coverage', required=False, action='store_true', default=False,
+                    help="Let rescued multimappers build coverage, depth, Gini and mean MAPQ too (the "
+                         "v3.3.12-v3.3.13 behaviour). Off by default: rescued reads count as reads "
+                         "(read totals, abundance) but coverage-shaped evidence comes from reads the "
+                         "aligner placed uniquely, so a congener cannot borrow a relative's breadth.")
+    parser.add_argument('--rescue_penalty_strength', required=False, type=float, default=None,
+                    help="Mark down organisms whose reads are mostly rescued ties shared with a "
+                         "better-supported organism of another species (another genus at genus level): "
+                         "TASS *= 1 - strength * ramp(lost_fraction). 0 turns it off. Default: the "
+                         "--thresholds_json best_weights value, else 0.5.")
+    parser.add_argument('--rescue_penalty_start', required=False, type=float, default=None,
+                    help="Lost-tie fraction where --rescue_penalty_strength starts to apply (the "
+                         "penalty ramps linearly from here to its full strength at 1.0). Default: the "
+                         "--thresholds_json best_weights value, else 0.5.")
     parser.add_argument('--mapq_breadth_power', required=False, type=float, default=0.3,
                     help="Power exponent for MAPQ-adjusted breadth. breadth *= highmapq_fraction^power. "
                          "Higher values penalize low-MAPQ organisms more aggressively. "
@@ -790,6 +804,39 @@ def parse_args(argv=None):
                          "'this species is present' is a strictly weaker claim than "
                          "'this strain is present' and so can never be less certain. "
                          "Use this flag to reproduce pre-fix scores.")
+    # ── Adaptive TASS weighting (opt-in; see bin/adaptive_tass.py, docs/adaptive-tass.md) ──
+    parser.add_argument('--adaptive_tass', action='store_true', default=False,
+                    help="Opt-in: ALSO compute an adaptive TASS per organism, with the "
+                         "weights shifted by its context in the sample (community complexity, "
+                         "high-ANI organisms of other species, same-genus species, low "
+                         "abundance, roll-ups) and ambiguous calls with weak MinHash support "
+                         "marked down. Off by default. The standard TASS is always computed "
+                         "and stays 'tass_score' (cutoffs, filtering, report); the adaptive "
+                         "score is written beside it as 'tass_score_adaptive' with an "
+                         "'adaptive_tass' audit block.")
+    parser.add_argument('--adaptive_tass_strength', type=float, default=1.0,
+                    help="Scale of every adaptive shift and penalty, 0-1 (default 1). "
+                         "0 reproduces the static scores exactly.")
+    parser.add_argument('--adaptive_tass_terms', type=str, default=None,
+                    help="Comma-separated context terms to use: complexity, ani, sibling, "
+                         "low_abundance, rollup; 'all' (default) or 'none'.")
+    parser.add_argument('--adaptive_tass_base', type=str, default='sampletype',
+                    choices=['sampletype', 'platform', 'global'],
+                    help="Starting weights for the ADAPTIVE score, taken from "
+                         "--thresholds_json: 'sampletype' = the same sample type|platform "
+                         "entry as the standard score (default), 'platform' = all|<platform>, "
+                         "'global' = all|all. Explicit weight flags still win. The standard "
+                         "score and its cutoffs are never affected.")
+    parser.add_argument('--adaptive_tass_high_ani', type=float, default=None,
+                    help="ANI fraction at/above which organisms of different species "
+                         "compete (default: --ani_threshold). Needs --enable_matrix.")
+    parser.add_argument('--adaptive_tass_max_penalty', type=float, default=0.35,
+                    help="Largest multiplicative ambiguity mark-down at strength 1 "
+                         "(default 0.35, max 0.9).")
+    parser.add_argument('--adaptive_tass_minhash_relief', type=float, default=1.0,
+                    help="How much an organism's own MinHash support offsets its ambiguity penalty, 0-1 "
+                         "(default 1 = the original penalty). Lower it to mark down congeners whose reads "
+                         "also carry the relative's k-mers (Shigella beside E. coli) by ambiguity alone.")
     parser.add_argument('--premapq_group_reads', action='store_true', default=False,
                     help="Restore the old species/genus read totals: count every alignment "
                          "that survives species/genus-LCA removal regardless of MAPQ. By "
@@ -860,6 +907,15 @@ def parse_args(argv=None):
              "If provided, the weights (breadth_weight, gini_weight, minhash_weight, hmp_weight, "
              "disparity_weight) are automatically set based on the normalized sample type. "
              "Falls back to the 'all' category if the sample type is not found in the JSON.",
+    )
+    parser.add_argument(
+        "--molecule",
+        type=str,
+        default=None,
+        help="Nucleic acid the sample was sequenced from: dna or rna (cdna/mrna count as rna). With "
+             "--thresholds_json, a matched entry's 'molecules' block for it (sample type x molecule fit) "
+             "replaces the entry's weights and cutoffs, and the same inside its 'adaptive' block. "
+             "Unset / unknown / tna = the entry as is.",
     )
     parser.add_argument(
         "--report_confusion_xlsx",
@@ -1139,7 +1195,50 @@ def _resolve_rescue_params(args):
         max_mapq=int(getattr(args, "rescue_max_mapq", 0) or 0),
         require_pp=bool(getattr(args, "rescue_require_proper_pair", False)),
         as_highmapq=bool(getattr(args, "rescue_counts_as_highmapq", False)),
+        in_coverage=bool(getattr(args, "rescue_in_coverage", False)),
     )
+
+
+# Tie partners of rescued reads, filled by count_reference_hits():
+#   {accession: {(partner accession, ...): n_rescued_reads}}
+# A partner is another reference the same read aligned to equally well (minimap2 secondary
+# records, or bwa's XA tag). Used by the rescue penalty (--rescue_penalty_strength) to tell
+# "ties with a weaker relative" from "ties lost to a stronger one".
+RESCUE_PARTNERS = {}
+
+
+def _xa_partners(read):
+    """Reference names in a bwa-style XA tag ('chr,pos,CIGAR,NM;...')."""
+    try:
+        xa = read.get_tag("XA")
+    except KeyError:
+        return ()
+    return tuple(x.split(",", 1)[0] for x in str(xa).split(";") if x)
+
+
+def _shared_window_index(output_dir):
+    """{contig: [(start, end, partner contig), ...]} from determine_conflicts' shared_windows_report.csv.
+
+    Short-read presets (minimap2 -x sr) write no secondary alignments, so a tied read
+    usually carries no record of what it tied with. The shared windows say which other
+    references share the region a read sits in; start == end == 0 means the whole contig."""
+    path = os.path.join(output_dir or ".", "shared_windows_report.csv")
+    idx = defaultdict(list)
+    if not os.path.exists(path):
+        return idx
+    try:
+        with open(path, newline="") as fh:
+            for r in csv.DictReader(fh):
+                q, m = (r.get("query_contig") or "").strip(), (r.get("match_contig") or "").strip()
+                if not q or not m or q == m:
+                    continue
+                qs, qe = int(float(r.get("q_start") or 0)), int(float(r.get("q_end") or 0))
+                ms, me = int(float(r.get("m_start") or 0)), int(float(r.get("m_end") or 0))
+                idx[q].append((qs, qe, m))
+                idx[m].append((ms, me, q))
+    except Exception as e:  # noqa: BLE001
+        print(f"[rescue] could not read {path}: {e}")
+    return idx
 
 
 def _alignment_phred(read, aln_len):
@@ -1295,6 +1394,12 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
     _rescue = _resolve_rescue_params(args)
     _rescue_on = _rescue["enabled"]
     _rescue_as_hiq = _rescue["as_highmapq"]
+    # Rescued reads are cluster-level evidence: by default they count as reads but do
+    # not build coverage / depth / Gini / mean MAPQ (--rescue_in_coverage restores that).
+    _rescue_in_cov = _rescue["in_coverage"]
+    _sec_partners = defaultdict(set)   # hash(read name) -> {reference id of its secondary alignments}
+    _rescued_reads = []                # (hash(read name), reference, XA partner names)
+    RESCUE_PARTNERS.clear()
 
     with pysam.AlignmentFile(bam_file_path, "rb") as bam_file:
         # get total reads
@@ -1325,6 +1430,9 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                 sum_rescued_phred = 0.0,  # sum of alignment phreds of rescued reads
                 sum_mapq_filtered = 0,   # MAPQ sum for reads that pass the filter
                 count_mapq_filtered = 0, # count of reads that pass the filter
+                sum_mapq_cov = 0,        # MAPQ sum / count of the reads that build coverage
+                count_mapq_cov = 0,
+                total_reads_rescued_new = 0,  # read ids first seen through a rescued alignment
                 total_reads = 0,
                 # Aggregate interval endpoints as reads arrive.  Keeping two
                 # tuples per alignment can exhaust memory on deep samples.
@@ -1348,6 +1456,7 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
         total_reads = 0
         # check if the alignment was paired end or single end
         start_time = time.time()
+        _ref_names = tuple(bam_file.header.references)   # tie-partner names after the pass
 
         for read in bam_file.fetch():
 
@@ -1355,6 +1464,8 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                 unaligned += 1
                 continue
             if read.is_secondary or read.is_supplementary:
+                if _rescue_on and read.is_secondary:
+                    _sec_partners[hash(read.query_name)].add(read.reference_id)
                 continue
             ref = read.reference_name
             total_reads += 1
@@ -1392,6 +1503,7 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
             # These reads don't count toward read totals, coverage, depth, or
             # base quality.  They ARE still counted for highmapq_fraction above
             # so the fraction reflects the full alignment picture.
+            _is_rescued = False
             if not _passes_mapq:
                 # Rescue: the MAPQ is low because the reference set is ambiguous,
                 # but the alignment itself may still be near-perfect.  Only the
@@ -1404,6 +1516,8 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                 reference_stats[ref]["count_rescued"] += 1
                 reference_stats[ref]["sum_rescued_phred"] += _aln_phred
                 rescued_total += 1
+                _is_rescued = True
+                _rescued_reads.append((hash(read.query_name), ref, _xa_partners(read), read.reference_start))
                 if _rescue_as_hiq:
                     reference_stats[ref]["count_highmapq"] += 1
 
@@ -1411,6 +1525,11 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
             # (so meanmapq reflects the actual reads used for coverage/depth)
             reference_stats[ref]["sum_mapq_filtered"] += read.mapping_quality
             reference_stats[ref]["count_mapq_filtered"] += 1
+            # Does this read build coverage / depth / Gini / mean MAPQ?
+            _cov_read = _rescue_in_cov or not _is_rescued
+            if _cov_read:
+                reference_stats[ref]["sum_mapq_cov"] += read.mapping_quality
+                reference_stats[ref]["count_mapq_cov"] += 1
 
             # Create a unique key for the read based on its query name and strand
             read_id_key = f"{read.query_name}:{read.is_reverse}"
@@ -1420,10 +1539,14 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                 reference_stats[ref]["unique_read_ids"].add(read_id_key)
                 reference_stats[ref]["total_reads"] += 1
                 reference_stats[ref]["total_length"] += read.query_length
+                if not _cov_read:
+                    reference_stats[ref]["total_reads_rescued_new"] += 1
 
             # Process only mapped reads
             if not read.is_unmapped:
                 aligned_reads += 1
+                if not _cov_read:
+                    continue   # counted as a read above; adds no coverage / depth / base quality
 
                 # Accumulate base quality scores
                 if read.query_qualities:
@@ -1461,6 +1584,9 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                 reference_stats[ref]['numreads_unique'] = 0
                 reference_stats[ref]['rescued_fraction'] = 0.0
                 reference_stats[ref]['mean_rescued_aln_phred'] = 0.0
+                reference_stats[ref]['numreads_coverage'] = 0
+                reference_stats[ref]['numreads_rescued_xsp'] = 0
+                reference_stats[ref]['numreads_rescued_xgen'] = 0
             else:
 
                 # Calculate average read length
@@ -1473,6 +1599,10 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                 _smf = stats.get("sum_mapq_filtered", 0)
                 _cmf = stats.get("count_mapq_filtered", 0)
                 avg_mapq = _smf / _cmf if _cmf > 0 else 0
+                if not _rescue_in_cov:
+                    # mean MAPQ of the reads that build coverage (rescued ties are MAPQ 0)
+                    _cmc = stats.get("count_mapq_cov", 0)
+                    avg_mapq = stats.get("sum_mapq_cov", 0) / _cmc if _cmc > 0 else 0
 
 
 
@@ -1525,6 +1655,13 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                     _n_resc / _kept if _kept > 0 else 0.0)
                 reference_stats[ref]['mean_rescued_aln_phred'] = (
                     stats.get("sum_rescued_phred", 0.0) / _n_resc if _n_resc > 0 else 0.0)
+                # reads behind coverage / depth / Gini (the coverage-efficiency
+                # term compares breadth with what THESE reads should cover)
+                reference_stats[ref]['numreads_coverage'] = (
+                    stats["total_reads"] if _rescue_in_cov
+                    else max(stats["total_reads"] - stats.get("total_reads_rescued_new", 0), 0))
+                reference_stats[ref]['numreads_rescued_xsp'] = 0   # filled in main() (rescue penalty)
+                reference_stats[ref]['numreads_rescued_xgen'] = 0
 
                 # Clean up intermediate fields
                 del reference_stats[ref]["sum_baseq"]
@@ -1534,11 +1671,42 @@ def count_reference_hits(bam_file_path,alignments_to_remove=None, reference_leng
                 del reference_stats[ref]["count_highmapq"]
                 del reference_stats[ref]["count_rescued"]
                 del reference_stats[ref]["sum_rescued_phred"]
+                for _tmpk in ("sum_mapq_cov", "count_mapq_cov", "total_reads_rescued_new"):
+                    reference_stats[ref].pop(_tmpk, None)
                 del reference_stats[ref]["depth_events"]
                 del reference_stats[ref]["unique_read_ids"]
                 del reference_stats[ref]["total_reads"]
                 del reference_stats[ref]["total_length"]
 
+    if _rescue_on and _rescued_reads:
+        _names = _ref_names
+        _with = _from_win = 0
+        _win = None
+        for _qh, _ref, _xa, _pos in _rescued_reads:
+            _p = {_names[t] for t in _sec_partners.get(_qh, ()) if 0 <= t < len(_names)}
+            _p.update(_xa)
+            _p.discard(_ref)
+            if not _p:
+                # no secondary / XA record (e.g. minimap2 -x sr): the references that share
+                # the region this read sits in, from determine_conflicts' shared windows
+                if _win is None:
+                    _win = _shared_window_index(getattr(args, "output_dir", None))
+                for _s, _e, _m in _win.get(_ref, ()):
+                    if (_s == 0 and _e == 0) or _s <= _pos < _e:
+                        _p.add(_m)
+                _p.discard(_ref)
+                if _p:
+                    _from_win += 1
+            if _p:
+                _with += 1
+            _key = tuple(sorted(_p))
+            _slot = RESCUE_PARTNERS.setdefault(_ref, {})
+            _slot[_key] = _slot.get(_key, 0) + 1
+        print(f"[rescue] {_with}/{len(_rescued_reads)} rescued reads have a tie partner "
+              f"({_with - _from_win} from secondary alignments / XA, {_from_win} from shared windows); "
+              f"{'they also build coverage (--rescue_in_coverage)' if _rescue_in_cov else 'they count as reads, not coverage'}")
+    _sec_partners.clear()
+    _rescued_reads.clear()
     if _rescue_on:
         print(f"[rescue] kept {rescued_total} multimapped alignments scored on their own "
               f"alignment phred (>= {_rescue['min_aln_phred']:.1f}, aln_frac >= "
@@ -1603,8 +1771,66 @@ def describe_reference_db(bam_path, fasta_paths=None):
     return out
 
 
+_HMP_SITES_CACHE = {}
+
+
+def _hmp_has_site(hmp_path, site):
+    """Does the HMP abundance table (--hmp) hold the body site HMP scoring uses for this sample? Without it
+    every organism gets the same hmp_percentile (zscore 3), so HMP carries no information."""
+    if not hmp_path or not site or str(site).lower() == "unknown" or not os.path.exists(str(hmp_path)):
+        return False
+    if hmp_path not in _HMP_SITES_CACHE:
+        try:
+            col = pd.read_csv(hmp_path, sep="\t", usecols=["body_site"])["body_site"].dropna().unique()
+            _HMP_SITES_CACHE[hmp_path] = {body_site_map(str(x)) for x in col}
+        except Exception as _e:  # can't tell: behave as before (no 'unknown' fallback)
+            print(f"WARNING: could not read body sites from --hmp {hmp_path}: {_e}")
+            _HMP_SITES_CACHE[hmp_path] = None
+    sites = _HMP_SITES_CACHE[hmp_path]
+    return True if sites is None else site in sites
+
+
+def _norm_molecule(value):
+    """--molecule -> 'dna' / 'rna' / None."""
+    v = str(value or "").strip().lower().replace("_", "").replace("-", "").replace(" ", "")
+    if v in ("dna", "gdna", "genomicdna"):
+        return "dna"
+    if v in ("rna", "cdna", "mrna", "totalrna", "rnaseq"):
+        return "rna"
+    return None
+
+
+def _molecule_entry(entry, molecule):
+    """A thresholds entry with its molecules[<molecule>] block applied (best_weights, groups,
+    adaptive_tass replace the entry's), recursively inside an 'adaptive' block. Entries without a
+    'molecules' block, or with no block for this molecule, come back unchanged."""
+    if not isinstance(entry, dict):
+        return entry
+    out = dict(entry)
+    mols = entry.get("molecules") or {}
+    if molecule and isinstance(mols.get(molecule), dict):
+        out.update(mols[molecule])
+        out["molecule_applied"] = molecule
+    if isinstance(entry.get("adaptive"), dict):
+        out["adaptive"] = _molecule_entry(entry["adaptive"], molecule)
+    return out
+
+
 def main():
     args = parse_args()
+    # ── --adaptive_tass: validate the configuration before any work is done ──
+    # (bad values stop the run here rather than being silently ignored)
+    _adaptive_cfg = None
+    if args.adaptive_tass:
+        from adaptive_tass import AdaptiveConfig
+        try:
+            _adaptive_cfg = AdaptiveConfig.from_args(args)
+        except ValueError as _e:
+            _ARG_PARSER.error(str(_e))
+        print(f"[adaptive_tass] enabled: strength={_adaptive_cfg.strength} "
+              f"terms={','.join(_adaptive_cfg.terms) or 'none'} base={_adaptive_cfg.base} "
+              f"high_ani={_adaptive_cfg.high_ani} max_penalty={_adaptive_cfg.max_penalty} "
+              f"minhash_relief={_adaptive_cfg.minhash_relief}")
     # ── Before/after TASS for region masking (--mask_compare) ────────────────
     # Start the unmasked re-score now so it runs alongside this (masked) one;
     # it is collected and merged just before the JSON is written.
@@ -1642,6 +1868,9 @@ def main():
         "plasmid_bonus_weight":        0.0,
         "abundance_confidence_weight": 0.0,
         "score_power":                 0.7,
+        # multimapper-rescue penalty (fitted by optimize_mce.py; read from best_weights too)
+        "rescue_penalty_strength":     0.5,
+        "rescue_penalty_start":        0.5,
     }
     # Which of these did the user pass explicitly on the CLI?
     _cli_provided = {p for p, _ in _WEIGHT_DEFAULTS.items()
@@ -1650,6 +1879,11 @@ def main():
     for _p, _v in _WEIGHT_DEFAULTS.items():
         if getattr(args, _p, None) is None:
             setattr(args, _p, _v)
+    # --adaptive_tass_base platform|global starts the adaptive score from another
+    # thresholds entry: snapshot the values before the sample-type entry is applied.
+    _pre_json_weight_vals = {_p: getattr(args, _p) for _p in _WEIGHT_DEFAULTS}
+    _pre_json_disparity_w = disparity_w
+    _adaptive_base_bw = None   # best_weights of the adaptive base entry (None = standard weights)
 
     # ── Load per-sample-type thresholds JSON if provided ─────────────────────
     # Two key formats are supported, auto-detected from the JSON content:
@@ -1670,12 +1904,21 @@ def main():
     # Platform normalisation: pacbio → ont; default platform is "illumina".
 
     thresholds_config = None
+    _st_entry = None                     # matched entry, with its --molecule block applied
+    _molecule = _norm_molecule(args.molecule)
+    if args.molecule and _molecule is None and str(args.molecule).strip().lower() not in ("unknown", "none", "tna", "both", ""):
+        print(f"WARNING: --molecule '{args.molecule}' is not dna or rna; thresholds entries are used without a molecule block")
     _is_3key_thresholds = False          # True when JSON uses sampletype|platform|domain keys
     _domain_thresholds_map = {}          # norm_domain → matching config entry  (3-key only)
     if args.thresholds_json:
         with open(args.thresholds_json, 'r') as _tf:
             thresholds_config = _json.load(_tf)
 
+        # Keys starting with '_' are notes (e.g. '_note'), not entries.
+        thresholds_config = {k: v for k, v in thresholds_config.items()
+                             if not str(k).startswith("_") and isinstance(v, dict)}
+        if not thresholds_config:
+            _ARG_PARSER.error(f"--thresholds_json {args.thresholds_json} has no sampletype|platform entries")
         # Detect key format from the first key
         _is_3key_thresholds = any(k.count('|') == 2 for k in thresholds_config)
 
@@ -1704,6 +1947,11 @@ def main():
         else:
             _norm_plat = _raw_plat            # pass through as-is
 
+        # A sample type without HMP data (not in --hmp, or no --hmp) and without an entry of its own falls back
+        # to the 'unknown' entry (fitted with hmp_weight 0) before the all|... entries, whose weights lean on HMP.
+        _hmp_site = body_site_map(args.sampletype.lower()) if args.sampletype else None
+        _hmp_ok = _hmp_has_site(args.hmp, _hmp_site)
+
         def _find_threshold_key(norm_st, norm_plat, domain_suffix=""):
             """Return the first matching key in thresholds_config for the given
             sampletype/platform combination.  domain_suffix is either '' (2-key
@@ -1711,6 +1959,10 @@ def main():
             candidates = [
                 f"{norm_st}|{norm_plat}{domain_suffix}",
                 f"{norm_st}|all{domain_suffix}",
+            ] + ([] if _hmp_ok else [
+                f"unknown|{norm_plat}{domain_suffix}",
+                f"unknown|all{domain_suffix}",
+            ]) + [
                 f"all|{norm_plat}{domain_suffix}",
                 f"all|all{domain_suffix}",
             ]
@@ -1724,7 +1976,7 @@ def main():
             # Global weights: use the domain=all entry for the resolved st/plat.
             _st_key = _find_threshold_key(_norm_st, _norm_plat, "|all")
             if _st_key is None:
-                _st_key = next(iter(thresholds_config))
+                _st_key = next(k for k in thresholds_config if not str(k).startswith("_"))
                 print(f"WARNING: No matching thresholds key found; falling back to '{_st_key}'")
 
             # Build per-domain map: norm_domain → config entry
@@ -1733,7 +1985,7 @@ def main():
             for _dom in _known_domains:
                 _dom_key = _find_threshold_key(_norm_st, _norm_plat, f"|{_dom}")
                 if _dom_key:
-                    _domain_thresholds_map[_dom] = thresholds_config[_dom_key]
+                    _domain_thresholds_map[_dom] = _molecule_entry(thresholds_config[_dom_key], _molecule)
             print(f"Thresholds JSON (3-key) loaded. Sample type '{args.sampletype}' → '{_norm_st}', "
                   f"platform '{args.platform}' → '{_norm_plat}', "
                   f"global weights key: '{_st_key}', "
@@ -1742,13 +1994,68 @@ def main():
             # ── 2-key mode (original behaviour) ────────────────────────────
             _st_key = _find_threshold_key(_norm_st, _norm_plat)
             if _st_key is None:
-                _st_key = next(iter(thresholds_config))
+                _st_key = next(k for k in thresholds_config if not str(k).startswith("_"))
                 print(f"WARNING: No matching thresholds key found; falling back to '{_st_key}'")
             print(f"Thresholds JSON (2-key) loaded. Sample type '{args.sampletype}' → '{_norm_st}', "
                   f"platform '{args.platform}' → '{_norm_plat}', "
                   f"using thresholds key: '{_st_key}'")
+        if _st_key and _st_key.startswith("unknown|") and _norm_st != "unknown":
+            print(f"  Sample type '{args.sampletype}' has no HMP data and no entry of its own: using '{_st_key}' "
+                  f"(fitted for sample types without HMP, hmp_weight 0)")
 
-        _best_w = thresholds_config[_st_key].get("best_weights", {})
+        # --adaptive_tass_base platform|global: the ADAPTIVE score starts from the
+        # all|<platform> or all|all entry; the standard score keeps _st_key.
+        if _adaptive_cfg is not None and _adaptive_cfg.base != "sampletype":
+            _ad_plat = "all" if _adaptive_cfg.base == "global" else _norm_plat
+            _ad_key = _find_threshold_key("all", _ad_plat, "|all" if _is_3key_thresholds else "")
+            if _ad_key is None:
+                print(f"[adaptive_tass] base={_adaptive_cfg.base}: no 'all|{_ad_plat}' entry in "
+                      f"the thresholds JSON; adaptive starts from the standard weights")
+            else:
+                _adaptive_base_bw = dict(thresholds_config[_ad_key].get("best_weights", {}) or {})
+                print(f"[adaptive_tass] base={_adaptive_cfg.base}: adaptive weights start from "
+                      f"'{_ad_key}' (standard score keeps '{_st_key}')")
+
+        _st_entry = _molecule_entry(thresholds_config[_st_key], _molecule)
+        if _molecule:
+            if _st_entry.get("molecule_applied"):
+                _src = (_st_entry.get("source") or {}).get("fit_scope")
+                print(f"  --molecule {_molecule}: using the '{_st_key}' entry's {_molecule} weights/cutoffs"
+                      + (f" (fit scope {_src})" if _src else ""))
+            else:
+                print(f"  --molecule {_molecule}: '{_st_key}' has no {_molecule} block; using the entry as is")
+        # --adaptive_tass with base=sampletype: the entry's 'adaptive' block (an adaptive-specific fit)
+        # gives the adaptive base weights, and its strength / max_penalty / terms unless set on the CLI.
+        _ad_block = _st_entry.get("adaptive") if isinstance(_st_entry.get("adaptive"), dict) else None
+        if _adaptive_cfg is not None and _adaptive_cfg.base == "sampletype" and _ad_block:
+            _adaptive_base_bw = dict(_ad_block.get("best_weights", {}) or {})
+            _ad_set = _ad_block.get("adaptive_tass") or {}
+            _argv_flags = {a.split("=", 1)[0] for a in sys.argv[1:] if a.startswith("--")}
+            _upd = {}
+            if "strength" in _ad_set and "--adaptive_tass_strength" not in _argv_flags:
+                _upd["strength"] = float(_ad_set["strength"])
+            if "max_penalty" in _ad_set and "--adaptive_tass_max_penalty" not in _argv_flags:
+                _upd["max_penalty"] = float(_ad_set["max_penalty"])
+            if "minhash_relief" in _ad_set and "--adaptive_tass_minhash_relief" not in _argv_flags:
+                _upd["minhash_relief"] = float(_ad_set["minhash_relief"])
+            if _ad_set.get("terms") and "--adaptive_tass_terms" not in _argv_flags:
+                from adaptive_tass import parse_terms
+                _upd["terms"] = parse_terms(_ad_set["terms"])
+            if _upd:
+                import dataclasses as _dc
+                try:
+                    _adaptive_cfg = _dc.replace(_adaptive_cfg, **_upd).validate()
+                except ValueError as _e:
+                    _ARG_PARSER.error(f"{_e} (from the 'adaptive' block of '{_st_key}' in --thresholds_json)")
+            print(f"[adaptive_tass] '{_st_key}' has an adaptive fit"
+                  + (f" ({_molecule})" if _ad_block.get("molecule_applied") else "")
+                  + f": adaptive base weights from it; strength={_adaptive_cfg.strength} "
+                  f"max_penalty={_adaptive_cfg.max_penalty} minhash_relief={_adaptive_cfg.minhash_relief} terms={','.join(_adaptive_cfg.terms) or 'none'}")
+            if bool((_ad_block.get("best_weights") or {}).get("ungated_minhash", False)) != bool(args.ungated_minhash):
+                print("[adaptive_tass] note: the adaptive fit used "
+                      f"{'ungated' if (_ad_block.get('best_weights') or {}).get('ungated_minhash') else 'gated'} MinHash; "
+                      f"this run uses {'ungated' if args.ungated_minhash else 'gated'} (--ungated_minhash)")
+        _best_w = _st_entry.get("best_weights", {})
         # Override defaults with JSON best weights — but never overwrite a param
         # the user explicitly passed on the CLI (tracked in _cli_provided).
         if "breadth_weight" in _best_w and "breadth_weight" not in _cli_provided:
@@ -1768,12 +2075,16 @@ def main():
             args.abundance_confidence_weight = _best_w["abundance_confidence_weight"]
         if "score_power" in _best_w and "score_power" not in _cli_provided:
             args.score_power = _best_w["score_power"]
+        for _rk in ("rescue_penalty_strength", "rescue_penalty_start"):
+            if _rk in _best_w and _rk not in _cli_provided and _best_w[_rk] is not None:
+                setattr(args, _rk, float(_best_w[_rk]))
         print(f"  Applied weights from JSON: breadth={args.breadth_weight:.6g}, "
               f"gini={args.gini_weight:.6g}, minhash={args.minhash_weight:.6g}, "
               f"hmp={args.hmp_weight:.6g}, disparity={disparity_w:.6g}, "
               f"plasmid_bonus={args.plasmid_bonus_weight:.6g}, "
               f"abundance_conf={args.abundance_confidence_weight:.6g}, "
-              f"score_power={args.score_power:.6g}")
+              f"score_power={args.score_power:.6g}, "
+              f"rescue_penalty strength={args.rescue_penalty_strength:.6g} start={args.rescue_penalty_start:.6g}")
 
     weights = {
         'mapq_score': args.mapq_weight,
@@ -1801,6 +2112,34 @@ def main():
     # Score power transform: applied to TASS scores to lift compressed values.
     # score_power < 1 expands the low-score range (0.09^0.5 = 0.30).
     weights['score_power'] = args.score_power
+
+    # Starting weights for the adaptive score: the standard weights, or (with
+    # --adaptive_tass_base platform|global) the same construction from that
+    # thresholds entry. Explicit CLI weight flags win either way.
+    _adaptive_weights = None
+    if _adaptive_base_bw is not None:
+        _av = dict(_pre_json_weight_vals)
+        _adisp = _pre_json_disparity_w
+        for _k, _v in _adaptive_base_bw.items():
+            if _k in _av and _k not in _cli_provided:
+                _av[_k] = _v
+        if "disparity_weight" in _adaptive_base_bw and "disparity_weight" not in _cli_provided:
+            _adisp = _adaptive_base_bw["disparity_weight"]
+        _adaptive_weights = normalize_weights({
+            'mapq_score': args.mapq_weight,
+            'disparity_weight': _adisp,
+            'hmp_weight': _av['hmp_weight'],
+            'gini_weight': _av['gini_weight'],
+            "breadth_weight": _av['breadth_weight'],
+            "minhash_weight": _av['minhash_weight'],
+            'siblings_score': 0,
+            'diamond_identity': args.diamond_identity_weight,
+            "k2_disparity_score_weight": args.k2_disparity_weight,
+        })
+        _adaptive_weights['plasmid_bonus_weight'] = _av['plasmid_bonus_weight']
+        _adaptive_weights['abundance_confidence_weight'] = _av['abundance_confidence_weight']
+        _adaptive_weights['abundance_gate'] = args.abundance_gate
+        _adaptive_weights['score_power'] = _av['score_power']
     """
     # Final Score Calculation
 
@@ -2483,6 +2822,38 @@ def main():
         acc_to_key[acc_sub] = str(hit.get("key", acc))
         acc_to_subkey[acc_sub] = str(hit.get("subkey", acc))
         acc_to_toplevelkey[acc_sub] = str(hit.get("toplevelkey", acc))
+    # ── Rescue penalty inputs (--rescue_penalty_strength) ────────────────────
+    # A rescued read is a tie between references. When the tie is with an organism
+    # of ANOTHER species that has more uniquely placed reads than this one, the read
+    # is evidence for that relative's cluster rather than for this organism: count it
+    # as "lost" (numreads_rescued_xsp; numreads_rescued_xgen for another genus).
+    # Ties inside a species never count, so near-identical strains are not penalised.
+    if RESCUE_PARTNERS:
+        _uniq_sp, _uniq_gen = defaultdict(float), defaultdict(float)
+        for _acc, _hit in reference_hits.items():
+            _u = float(_hit.get('numreads_unique', 0) or 0)
+            _uniq_sp[acc_to_subkey.get(_acc, _acc)] += _u
+            _uniq_gen[acc_to_toplevelkey.get(_acc, _acc)] += _u
+        _n_xsp = _n_xgen = 0
+        for _acc, _sets in RESCUE_PARTNERS.items():
+            if _acc not in reference_hits:
+                continue
+            _sk, _tk = acc_to_subkey.get(_acc, _acc), acc_to_toplevelkey.get(_acc, _acc)
+            _xsp = _xgen = 0
+            for _partners, _n in _sets.items():
+                _psk = {acc_to_subkey.get(_p, _p) for _p in _partners} - {_sk}
+                _ptk = {acc_to_toplevelkey.get(_p, _p) for _p in _partners} - {_tk}
+                if any(_uniq_sp.get(_o, 0.0) > _uniq_sp.get(_sk, 0.0) for _o in _psk):
+                    _xsp += _n
+                if any(_uniq_gen.get(_o, 0.0) > _uniq_gen.get(_tk, 0.0) for _o in _ptk):
+                    _xgen += _n
+            reference_hits[_acc]['numreads_rescued_xsp'] = _xsp
+            reference_hits[_acc]['numreads_rescued_xgen'] = _xgen
+            _n_xsp += _xsp
+            _n_xgen += _xgen
+        print(f"[rescue] reads tied with a better-supported organism: {_n_xsp} of another species, "
+              f"{_n_xgen} of another genus (penalty strength {args.rescue_penalty_strength}, "
+              f"from {args.rescue_penalty_start:.0%} of an organism's reads)")
     species_to_all_accs = defaultdict(set)
     all_readscounts = [x['numreads'] for x in reference_hits.values()]
     aligned_reads_total = sum(all_readscounts)
@@ -3020,6 +3391,40 @@ def main():
 
         _d['score_power_scale'] = (_reads / _group_total) if _group_total > 0 else 1.0
 
+    # ── Adaptive TASS (--adaptive_tass; off by default) ────────────────────
+    # None unless the flag is given: every _tass_raw() call below is then the
+    # exact compute_tass_score(data, weights) call it replaced.
+    _adaptive = None
+    if _adaptive_cfg is not None:
+        from adaptive_tass import AdaptiveTass
+        if args.optimize:
+            print("[adaptive_tass] WARNING: --optimize fitted the global weights on STATIC "
+                  "scores; the adaptive layer is applied on top of them")
+        if _adaptive_cfg.base != "sampletype" and not args.thresholds_json:
+            print(f"[adaptive_tass] base={_adaptive_cfg.base} has no effect without --thresholds_json")
+        if _adaptive_cfg.on("ani") and not ani_data:
+            print("[adaptive_tass] no ANI matrix (--enable_matrix off or empty): "
+                  "the 'ani' term is inactive")
+        from adaptive_tass import species_fields_for_rank
+        _sp_field, _g_field, _note = species_fields_for_rank(args.rank, getattr(args, 'subrank', 'species'))
+        if _note:
+            print(f"[adaptive_tass] {_note}")
+        _adaptive = AdaptiveTass(_adaptive_cfg, ani_data=ani_data,
+                                 species_field=_sp_field, genus_field=_g_field)
+
+    def _tass_raw(data, level):
+        """Raw (0-1) STANDARD TASS -- always the score the run reports.
+
+        With --adaptive_tass the adaptive score is computed as well and stored
+        beside it (tass_score_adaptive, same masking / 0-100 scaling); it never
+        replaces the standard score."""
+        raw = compute_tass_score(data=data, weights=weights)
+        if _adaptive is not None:
+            _a = _adaptive.score(data, level, _adaptive_weights or weights,
+                                 compute_tass_score, standard=raw)
+            data['tass_score_adaptive'] = _scale_tass_value(_rescue_adjust(data, _mask_adjust(data, _a), level))
+        return raw
+
     def _mask_adjust(data, val):
         """--mask_penalty_power: TASS *= (1 - masked_read_fraction) ^ power.
 
@@ -3039,6 +3444,29 @@ def main():
         except (TypeError, ValueError):
             return val
 
+    def _rescue_adjust(data, val, level):
+        """--rescue_penalty_strength: TASS *= 1 - strength * ramp(lost_fraction).
+
+        lost_fraction = rescued reads tied with a better-supported organism of another
+        species (another genus at genus level) / the organism's reads. The ramp is 0 up to
+        --rescue_penalty_start and 1 at a lost fraction of 1. Recorded on the organism."""
+        if val is None:
+            return val
+        _st = float(getattr(args, 'rescue_penalty_strength', 0) or 0)
+        _field = 'numreads_rescued_xgen' if level == 'genus' else 'numreads_rescued_xsp'
+        _lost = float(data.get(_field, 0) or 0)
+        _den = float(data.get('numreads_strain_sum') or data.get('numreads') or 0)
+        _frac = min(1.0, _lost / _den) if _den > 0 else 0.0
+        _start = min(max(float(getattr(args, 'rescue_penalty_start', 0.5) or 0.0), 0.0), 0.999)
+        _ramp = min(1.0, max(0.0, (_frac - _start) / (1.0 - _start)))
+        _fac = 1.0 - min(max(_st, 0.0), 1.0) * _ramp
+        data['rescued_lost_fraction'] = round(_frac, 6)
+        data['rescue_penalty'] = round(_fac, 6)
+        try:
+            return float(val) * _fac
+        except (TypeError, ValueError):
+            return val
+
     def _scale_tass_value(val):
         if val is None:
             return None
@@ -3048,6 +3476,11 @@ def main():
             return val
         return round(fv * 100, 4) if fv <= 1.0 else fv
 
+    if _adaptive is not None:
+        # the MinHash comparison marker lives on the per-accession hits
+        _adaptive.prepare('strain', strain_summary, strain_summary,
+                          minhash_available=any('minhash_read_retention' in _h
+                                                for _h in reference_hits.values()))
     # Add sample_name and pathogen annotations to each strain
     for k, data in strain_summary.items():
         data['sample_name'] = args.samplename
@@ -3079,10 +3512,7 @@ def main():
             dmnd = dmnd,
             total_reads = total_reads,
         )
-        data['tass_score'] = _scale_tass_value(_mask_adjust(data, compute_tass_score(
-            data=data,
-            weights=weights,
-        )))
+        data['tass_score'] = _scale_tass_value(_rescue_adjust(data, _mask_adjust(data, _tass_raw(data, 'strain')), 'strain'))
     # : Define a function to calculate disparity for each organism
     i=0
 
@@ -3271,6 +3701,45 @@ def main():
             print(f"[LCA] {'pre-minmapq' if _premapq else 'MAPQ-filtered'} species/genus numreads "
                   f"from '{_sk_col}': {len(_subkey_numreads_override)} species groups")
 
+        # ── Rescued ties lost to a stronger relative do not build group breadth ──
+        # The union breadth above comes from determine_conflicts, which counts every
+        # alignment (secondary and MAPQ-0 ties included). A tie with a better-supported
+        # organism of another species is that relative's evidence, so with the rescue
+        # on (and --rescue_in_coverage off) a group's union breadth is scaled by the
+        # share of its reads that are NOT such ties. Ties within the group (near-
+        # identical strains of one species) are untouched.
+        if getattr(args, 'rescue_multimapped', True) and not getattr(args, 'rescue_in_coverage', False):
+            def _keep_share(level_map, lost_field):
+                _reads, _lost = defaultdict(float), defaultdict(float)
+                for _acc, _hit in reference_hits.items():
+                    _g = str(level_map.get(_acc, _acc))
+                    _reads[_g] += float(_hit.get('numreads', 0) or 0)
+                    _lost[_g] += float(_hit.get(lost_field, 0) or 0)
+                return {g: max(0.0, 1.0 - _lost[g] / _reads[g]) for g in _reads if _reads[g] > 0 and _lost[g] > 0}
+            _sk_keep = _keep_share(acc_to_subkey, 'numreads_rescued_xsp')
+            _tk_keep = _keep_share(acc_to_toplevelkey, 'numreads_rescued_xgen')
+            # best per-strain breadth (built from coverage reads only) is kept as a floor
+            _sk_strain, _tk_strain = defaultdict(float), defaultdict(float)
+            for _acc, _hit in strain_summary.items():
+                _c = float(_hit.get('coverage', 0) or 0)
+                _a = str(_hit.get('subkey', _hit.get('key', _acc)))
+                _t = str(_hit.get('toplevelkey', _acc))
+                _sk_strain[_a] = max(_sk_strain[_a], _c)
+                _tk_strain[_t] = max(_tk_strain[_t], _c)
+            for _g, _k in _sk_keep.items():
+                if _g in _subkey_union_cb:
+                    _subkey_union_cb[_g] *= _k
+                if _g in _subkey_cov_frac:
+                    _subkey_cov_frac[_g] = max(_subkey_cov_frac[_g] * _k, _sk_strain.get(_g, 0.0))
+            for _g, _k in _tk_keep.items():
+                if _g in _toplevelkey_union_cb:
+                    _toplevelkey_union_cb[_g] *= _k
+                if _g in _toplevelkey_cov_frac:
+                    _toplevelkey_cov_frac[_g] = max(_toplevelkey_cov_frac[_g] * _k, _tk_strain.get(_g, 0.0))
+            if _sk_keep or _tk_keep:
+                print(f"[rescue] union breadth scaled for {len(_sk_keep)} species / {len(_tk_keep)} genera "
+                      f"whose reads include ties lost to a better-supported relative")
+
         print(f"[LCA] union covered-bp: {len(_subkey_union_cb)} species, "
               f"{len(_toplevelkey_union_cb)} genera; "
               f"representative-breadth override: {len(_subkey_cov_frac)} species")
@@ -3352,6 +3821,8 @@ def main():
             _d['score_power_scale'] = 1.0  # no ANI info at species level, no penalty
 
     # ── Compute TASS scores for subkey (species) groups ────────────────────
+    if _adaptive is not None:
+        _adaptive.prepare('species', subkey_summary, strain_summary)
     for _, sk_data in subkey_summary.items():
         sk_data['sample_name'] = args.samplename
         sk_group_reads = [
@@ -3368,10 +3839,7 @@ def main():
             group_reads=sk_group_reads,
             total_reads=total_reads,
         )
-        sk_data['tass_score'] = _scale_tass_value(_mask_adjust(sk_data, compute_tass_score(
-            data=sk_data,
-            weights=weights,
-        )))
+        sk_data['tass_score'] = _scale_tass_value(_rescue_adjust(sk_data, _mask_adjust(sk_data, _tass_raw(sk_data, 'species')), 'species'))
 
     # ── Monotone rollup floor ──────────────────────────────────────────────
     # A parent rank is a strictly WEAKER claim than any of its children:
@@ -3408,6 +3876,9 @@ def main():
                 print(f"[rollup] species floored: {sk_data.get('name')} "
                       f"{_before:.2f} -> {sk_data['tass_score']:.2f}")
         print(f"[rollup] monotone floor applied to {_n_floored}/{len(subkey_summary)} species")
+        if _adaptive is not None:
+            for _, sk_data in subkey_summary.items():
+                _adaptive.floor_adaptive(sk_data)
 
     # ── Presence vs assignment ─────────────────────────────────────────────
     # Scoring N conspecific assemblies independently yields N high scores, and
@@ -3425,6 +3896,8 @@ def main():
     print(f"[rollup] strain assignment status across {len(subkey_summary)} species: "
           + ", ".join(f"{k}={v}" for k, v in sorted(_status_counts.items()) if k))
 
+    if _adaptive is not None:
+        _adaptive.prepare('genus', aggregate_dict, strain_summary)
     for _, data in aggregate_dict.items():
         # Nest subkey groups as members of the toplevelkey group.
         # Each subkey group already contains its own 'members' list of strains.
@@ -3453,10 +3926,7 @@ def main():
             group_reads = group_reads,
             total_reads = total_reads,
         )
-        data['tass_score'] = _scale_tass_value(_mask_adjust(data, compute_tass_score(
-            data=data,
-            weights=weights,
-        )))
+        data['tass_score'] = _scale_tass_value(_rescue_adjust(data, _mask_adjust(data, _tass_raw(data, 'genus')), 'genus'))
 
     # Genus-level floor.  Runs after the species floor above so the invariant
     # propagates transitively: genus >= max(species) >= max(strain).
@@ -3470,6 +3940,9 @@ def main():
                 print(f"[rollup] genus floored: {data.get('name')} "
                       f"{_before:.2f} -> {data['tass_score']:.2f}")
         print(f"[rollup] monotone floor applied to {_n_floored}/{len(aggregate_dict)} genera")
+        if _adaptive is not None:
+            for _, data in aggregate_dict.items():
+                _adaptive.floor_adaptive(data)
 
     # Species-within-genus assignment, same partition one rank up.
     for _, data in aggregate_dict.items():
@@ -3507,6 +3980,15 @@ def main():
     print("Final weights used for scoring: ")
     for k, v in weights.items():
         print(f"\t{k}: {v}")
+    if _adaptive is not None:
+        _as = _adaptive.summary()
+        print(f"[adaptive_tass] applied={_as['applied']} complexity="
+              f"{(_as['sample'] or {}).get('complexity')} ani={_as['ani_available']} "
+              f"errors={_as['errors']}")
+        for _lvl, _st in _as['levels'].items():
+            print(f"[adaptive_tass]   {_lvl}: {_st['changed']}/{_st['organisms']} changed "
+                  f"(raised {_st['raised']}, lowered {_st['lowered']}), mean "
+                  f"{_st['mean_delta']:+.2f}, max |change| {_st['max_abs_delta']:.2f} TASS points")
     # ── ANI annotation ────────────────────────────────────────────────────────
     # For each member in every species group, attach a 'high_ani_matches' list
     # containing dicts {key, name, ani_pct} for all other taxa whose ANI with
@@ -4475,21 +4957,26 @@ def main():
     def _extract_groups_cutoffs(config_entry):
         """Return {gran: {best_threshold, fp_le_0_1pct, tp_ge_99_5pct}} from a
         thresholds config entry, or {} if the entry has no 'groups' block."""
-        _gb = (config_entry or {}).get("groups", {})
+        # Null-safe: older / hand-made JSONs may have an empty group ({}), or a null
+        # fp_le_0_1pct / tp_ge_99_5pct block when no cutoff met that target.
+        _gb = (config_entry or {}).get("groups") or {}
         return {
             _gname: {
                 "best_threshold": _scale_tass_value(_gdata.get("best_threshold")),
-                "fp_le_0_1pct":  _scale_tass_value(_gdata.get("fp_le_0_1pct", {}).get("threshold")),
-                "tp_ge_99_5pct": _scale_tass_value(_gdata.get("tp_ge_99_5pct", {}).get("threshold")),
+                "fp_le_0_1pct":  _scale_tass_value((_gdata.get("fp_le_0_1pct") or {}).get("threshold")),
+                "tp_ge_99_5pct": _scale_tass_value((_gdata.get("tp_ge_99_5pct") or {}).get("threshold")),
             }
-            for _gname, _gdata in _gb.items()
+            for _gname, _gdata in _gb.items() if isinstance(_gdata, dict)
         }
 
     _best_cutoffs = None
     _best_cutoffs_by_domain = {}   # norm_domain → {gran → cutoffs}  (3-key only)
 
-    if thresholds_config and _st_key in thresholds_config:
-        _best_cutoffs = _extract_groups_cutoffs(thresholds_config[_st_key]) or None
+    _adaptive_cutoffs = None   # cutoffs on tass_score_adaptive from the entry's 'adaptive' block (reported only)
+    if thresholds_config and _st_entry is not None:
+        _best_cutoffs = _extract_groups_cutoffs(_st_entry) or None
+        if isinstance(_st_entry.get("adaptive"), dict):
+            _adaptive_cutoffs = _extract_groups_cutoffs(_st_entry["adaptive"]) or None
         if _best_cutoffs:
             print(f"  Best cutoffs from thresholds JSON ({_st_key}):")
             for _gn, _gc in _best_cutoffs.items():
@@ -4730,11 +5217,23 @@ def main():
         "minmapq": args.minmapq,
         "masking": _mask_summary,  # None when no --mask_bed; see docs/masking.md
         **({"ungated_minhash": True} if args.ungated_minhash else {}),  # --ungated_minhash
+        # multimapper rescue as scored (optimize_mce.py replays the penalty from these)
+        "rescue_penalty": {
+            "enabled": bool(getattr(args, "rescue_multimapped", True)),
+            "in_coverage": bool(getattr(args, "rescue_in_coverage", False)),
+            "strength": float(args.rescue_penalty_strength),
+            "start": float(args.rescue_penalty_start),
+        },
         "mapq_breadth_power": args.mapq_breadth_power,
         "weights": dict(weights),
+        # --adaptive_tass only (absent otherwise, so default output is unchanged)
+        **({"adaptive_tass": {**_adaptive.summary(),
+                              **({"cutoffs": _adaptive_cutoffs, "cutoffs_source": _st_key} if _adaptive_cutoffs else {})}}
+           if _adaptive is not None else {}),
+        **({"molecule": _molecule} if _molecule else {}),  # --molecule
         "min_conf_applied": None,  # populated by create_report per-sample
         "best_cutoffs": _best_cutoffs,  # from thresholds JSON; None if not available
-        "best_cutoffs_source": _st_key if _best_cutoffs else None,
+        "best_cutoffs_source": (_st_key + (f" ({_molecule})" if (_st_entry or {}).get("molecule_applied") else "")) if _best_cutoffs else None,
         "best_cutoffs_by_domain": _best_cutoffs_by_domain if _best_cutoffs_by_domain else None,
         "preferred_granularity": args.optimize_granularity,
         "control_type": args.control_type,  # "positive", "negative", or None

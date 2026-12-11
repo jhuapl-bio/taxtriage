@@ -53,6 +53,14 @@
                     "description": "Output directory full of files. Report will be generated at <PATH>/multiqc/multiqc_report.html",
                     "fa_icon": "fas fa-file-signature"
                 },
+                "mode": {
+                    "type": ["string", "null"],
+                    "default": null,
+                    "enum": ["default", "targeted", "insilico", null],
+                    "description": "Parameter preset. default: Kraken2 standard DB (--db for a local one), shipped sample-type weights, no de novo / DIAMOND / annotation. targeted: default + TASS weights for targeted / capture panels (ungated MinHash). insilico: classify, make the in-silico datasets and stop (no alignment or report), with an HTML summary of them.",
+                    "help_text": "Sets parameters only (no CPU / memory). Precedence: command line > -profile > --mode > defaults. See docs/modes.md.",
+                    "fa_icon": "fas fa-sliders-h"
+                },
                 "fastq_1": {
                     "type": "string",
                     "pattern": "^(?:\\S+\\.(fastq|fq)(\\.gz)?|(SRR|ERR|DRR|SRX|ERX|DRX|SRS|ERS|DRS|SRP|ERP|DRP)[0-9]{5,}|SAM(N|EA|EG|D)[0-9]+|PRJ(NA|EB|EA|DA|DB)[0-9]+)$",
@@ -161,6 +169,12 @@
                     "description": "1",
                     "fa_icon": "fas fa-file-signature",
                     "enum": ["blood", "skin", "stool", "nasal", "unknown", "sterile"]
+                },
+                "molecule": {
+                    "type": "string",
+                    "description": "Nucleic acid of the sample(s): dna or rna. Picks the sample type x molecule weights and cutoffs in the thresholds JSON (a samplesheet 'molecule' column overrides it per sample).",
+                    "fa_icon": "fas fa-dna",
+                    "enum": ["dna", "rna", "DNA", "RNA"]
                 },
                 "platform": {
                     "type": "string",
@@ -619,6 +633,58 @@
                     "description": "Disable the automatic setting of TASS Score weights based on sample type and platform. If set to true, it uses the default weights for all sample types rather than adjusting them based on the sample type-specific thresholds determined in our testing.",
                     "fa_icon": "fas fa-file-signature"
                 },
+                "adaptive_tass": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Opt-in: also compute an adaptive TASS per organism, with the score weights shifted by its context in the sample (community complexity, high-ANI organisms of other species, same-genus species, low abundance, roll-ups) and ambiguous calls with weak MinHash support marked down. Off by default. The standard TASS is always computed and stays the score used for cutoffs, filtering and the report.",
+                    "help_text": "Starts from the sample type/platform weights. Each organism keeps its standard tass_score and gains tass_score_adaptive plus an adaptive_tass audit block in the JSON; the HTML report adds an Adaptive TASS panel (standard vs adaptive heatmap, hover details, comparison table) and TASS (adaptive) / TASS Change (adaptive) columns. The ani term needs --enable_matrix. See docs/adaptive-tass.md.",
+                    "fa_icon": "fas fa-sliders-h"
+                },
+                "adaptive_tass_strength": {
+                    "type": "number",
+                    "default": 1.0,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Scale of every adaptive shift and penalty (0-1). 0 makes the adaptive score equal the standard score.",
+                    "fa_icon": "fas fa-sliders-h"
+                },
+                "adaptive_tass_terms": {
+                    "type": "string",
+                    "default": "all",
+                    "pattern": "^(all|none|(complexity|ani|sibling|low_abundance|rollup)(\\s*,\\s*(complexity|ani|sibling|low_abundance|rollup))*)$",
+                    "description": "Comma-separated adaptive context terms: complexity, ani, sibling, low_abundance, rollup; or all / none.",
+                    "fa_icon": "fas fa-sliders-h"
+                },
+                "adaptive_tass_base": {
+                    "type": "string",
+                    "default": "sampletype",
+                    "enum": ["sampletype", "platform", "global"],
+                    "description": "Starting weights for the adaptive score from the thresholds JSON: sampletype (same sample type|platform entry as the standard score), platform (all|<platform>) or global (all|all). The standard score and its cutoffs are never affected.",
+                    "fa_icon": "fas fa-sliders-h"
+                },
+                "adaptive_tass_high_ani": {
+                    "type": ["number", "null"],
+                    "default": null,
+                    "minimum": 0.5,
+                    "exclusiveMaximum": 1,
+                    "description": "ANI fraction at/above which organisms of different species compete under --adaptive_tass. Default: --ani_threshold. Needs --enable_matrix.",
+                    "fa_icon": "fas fa-sliders-h"
+                },
+                "adaptive_tass_max_penalty": {
+                    "type": "number",
+                    "default": 0.35,
+                    "minimum": 0,
+                    "maximum": 0.9,
+                    "description": "Largest multiplicative ambiguity mark-down under --adaptive_tass (at strength 1).",
+                    "fa_icon": "fas fa-sliders-h"
+                },
+                "adaptive_tass_minhash_relief": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "How much an organism's MinHash support offsets its --adaptive_tass ambiguity penalty: 1 (default) = original formula, 0 = congeners are marked down by ambiguity alone.",
+                    "fa_icon": "fas fa-sliders-h"
+                },
                 "gini_weight": {
                     "type": ["number", "null"],
                     "description": "Gini Weight to the TASS Score. This is the measure of how spread out the depths/coverages are in an alignment to an organism. The more spread out or evenly distributed the regions, the higher the score.",
@@ -809,6 +875,28 @@
                     "description": "Count rescued multimappers toward highmapq_fraction, which scales breadth and Gini via mapq_breadth_power / mapq_gini_power. Off by default so ANI-cluster evidence is not scored as accession-specific evidence.",
                     "fa_icon": "fas fa-life-ring"
                 },
+                "rescue_in_coverage": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Let rescued multimappers build coverage, depth, Gini and mean MAPQ (the v3.3.12-v3.3.13 behaviour). Off by default: rescued reads count as reads, and coverage comes from uniquely placed reads, so a close relative cannot borrow the target's breadth.",
+                    "fa_icon": "fas fa-life-ring"
+                },
+                "rescue_penalty_strength": {
+                    "type": ["number", "null"],
+                    "default": null,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Mark down organisms whose reads are mostly rescued ties shared with a better-supported organism of another species (another genus at genus level): TASS x (1 - strength x ramp). 0 turns it off. Unset: the value in the thresholds JSON (fitted by optimize_mce.py), else 0.5.",
+                    "fa_icon": "fas fa-life-ring"
+                },
+                "rescue_penalty_start": {
+                    "type": ["number", "null"],
+                    "default": null,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Share of an organism's reads that are lost ties at which the rescue penalty starts; it reaches full strength at 1. Unset: the thresholds JSON value, else 0.5.",
+                    "fa_icon": "fas fa-life-ring"
+                },
                 "minq": {
                     "type": "number",
                     "default": 1,
@@ -931,7 +1019,7 @@
                     "format": "file-path",
                     "schema": "assets/schema_input.json",
                     "default": null,
-                    "description": "Path to a json file that contains the sample type and platform specific thresholds for the TASS Score. If not provided, it uses the default thresholds determined in our testing.",
+                    "description": "Path to a json file that contains the sample type and platform specific thresholds for the TASS Score. If not provided, it uses the default thresholds determined in our testing (assets/sampletype_best_thresholds.json), or, with --adaptive_tass, the optimized per-molecule / adaptive fit (assets/sampletype_best_thresholds_adaptive.json).",
                     "help_text": "",
                     "fa_icon": "fas fa-file-csv"
                 },
@@ -1443,6 +1531,18 @@
                     "default": false,
                     "description": "Generate InSilicoSeq (Illumina) simulated reads for benchmarking.",
                     "fa_icon": "fas fa-dna"
+                },
+                "tass_profile": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "EXPERIMENTAL. Write a TASS feature profile (one labelled row per organism with every TASS input) for each in-silico dataset, a suggested weight set for sample types without HMP data, and the TASS Weight Lab page to explore weights and export a --thresholds_json. Outputs only; the run's scores are unchanged.",
+                    "fa_icon": "fas fa-flask"
+                },
+                "insilico_summary": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Write an HTML (and Markdown) summary of the in-silico datasets this run made, with a samplesheet of them, to <outdir>/simulation/summary. On in --mode insilico.",
+                    "fa_icon": "fas fa-file-alt"
                 },
                 "generate_nanosim": {
                     "type": "boolean",

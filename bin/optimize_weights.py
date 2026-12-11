@@ -567,6 +567,11 @@ def calculate_normalized_groups(
 
         agg["numreads"] = sums.get("numreads", 0.0)
         agg["length"] = sums.get("length", 0.0)
+        # Read-provenance counts (multimapper rescue) are carried up as sums.
+        for _rf in ("numreads_unique", "numreads_rescued", "numreads_coverage",
+                    "numreads_rescued_xsp", "numreads_rescued_xgen"):
+            if any(_rf in e for e in entries):
+                agg[_rf] = sum(_to_float(e.get(_rf, 0)) for e in entries)
         agg["covered_bases"] = sums.get("covered_bases", 0.0)
         agg["k2_reads"] = sums.get("k2_reads", 0.0)
 
@@ -847,6 +852,11 @@ def calculate_normalized_groups(
         _depth_conc_penalty = 1.0
         if depth_concentration_power > 0:
             _total_numreads = float(agg.get('numreads', 0))
+            # Breadth is built only from the reads that build coverage (rescued
+            # multimappers count as reads but not as coverage unless
+            # --rescue_in_coverage), so expect breadth from that share of the reads.
+            if 'numreads_coverage' in agg and sums.get('numreads', 0) > 0:
+                _total_numreads *= min(1.0, agg['numreads_coverage'] / sums['numreads'])
             _genome_len = float(agg.get('length', 1))
             _actual_cov = float(agg.get('coverage', 0))
 

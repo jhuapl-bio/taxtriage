@@ -222,8 +222,13 @@ workflow INSILICO {
         ch_subsample_manifests = SUBSAMPLE_INSILICO.out.manifest
     }
 
+    // Simulated community per parent sample (accession <tab> abundance), for --tass_profile truth labels.
+    // collectFile concatenates when one parent has several simulated samples (--sim_nsamples > 1).
+    ch_sim_truth = ch_samples.collectFile { meta, abu, ref -> ["${meta.id}.sim_truth.tsv", abu.text] }
+
     emit:
     insilico_reads = ch_insilico_reads          // tuple(insilico_meta, reads) — new samples for ALIGNMENT
+    sim_truth      = ch_sim_truth               // <sample>.sim_truth.tsv — what was simulated (--tass_profile)
     subsample_manifests = ch_subsample_manifests // *_subsample_manifest.tsv — authoritative counts for report
     versions       = ch_versions
 }

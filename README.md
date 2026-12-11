@@ -193,6 +193,23 @@ nextflow run https://github.com/jhuapl-bio/taxtriage \
 
 For current options, use the [CLI parameter reference](https://jhuapl-bio.github.io/taxtriage/latest/cli-parameters/).
 
+### Modes
+
+`--mode` is a parameter preset for a kind of run (it sets no CPU or memory, so it combines with any profile):
+
+- `--mode default`: Kraken2 standard DB (downloaded, or `--db <path>`), alignment, TASS with the shipped
+  per-sample-type weights, report. No de novo assembly, DIAMOND or annotation.
+- `--mode targeted`: as `default`, with TASS weights for targeted / amplicon / capture panels.
+- `--mode insilico`: classify, make the simulated datasets, and stop: no alignment or report, just the reads
+  and an HTML summary of them.
+
+```bash
+nextflow run https://github.com/jhuapl-bio/taxtriage -profile docker --mode insilico \
+  --input examples/Samplesheet.csv --db /absolute/path/to/k2_database --outdir output_sim
+```
+
+Command-line parameters override the mode. See [docs/modes.md](docs/modes.md).
+
 ## Pre-aligned (BAM/CRAM) input
 
 If alignments already exist, TaxTriage can start from them. Pre-aligned samples skip every upstream

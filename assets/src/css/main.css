@@ -8666,6 +8666,98 @@ body.report-pdf-printing #tt-admin-overlay {
 #mcmp-section[hidden] {
   display: none;
 }
+
+/* ── Adaptive TASS vs standard TASS (56_adaptive_tass.js) ──────────────────
+   Reuses the masking panel / modal styles (.mcmp-*); only the extras here. */
+/* Adaptive TASS pill in the banner (56_adaptive_tass.js) */
+#banner .banner-adt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.2em 0.65em;
+  border-radius: 999px;
+  background: rgba(179, 157, 219, 0.35);
+  border: 1px solid #d1c4e9;
+  color: #ede7f6;
+  font-size: 0.7em;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+#banner .banner-adt[hidden] {
+  display: none;
+}
+#banner .banner-adt:hover,
+#banner .banner-adt:focus-visible {
+  background: rgba(149, 117, 205, 0.55);
+  outline: none;
+}
+#adt-section {
+  margin-bottom: 0.7em;
+}
+#adt-section[hidden] {
+  display: none;
+}
+.adt-inline {
+  font-size: 0.78em;
+  margin-left: 3px;
+  white-space: nowrap;
+}
+#adt-modal .adt-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+.adt-explain {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 1px solid #e2e8f2;
+  border-radius: 5px;
+  background: #f7f9fc;
+  font-size: 12px;
+  color: #3e4c59;
+  line-height: 1.45;
+}
+.adt-explain summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #1565c0;
+}
+.adt-explain ul {
+  margin: 4px 0 4px 18px;
+  padding: 0;
+}
+.adt-explain p {
+  margin: 5px 0;
+}
+.adt-plotrow {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin: 4px 0 8px;
+}
+.adt-plot {
+  flex: 0 0 auto;
+}
+.adt-plotnote {
+  font-size: 12px;
+  color: #3e4c59;
+  line-height: 1.5;
+  max-width: 520px;
+  padding-top: 6px;
+}
+.adt-orgs td.adt-why {
+  font-size: 11px;
+  color: #52606d;
+  white-space: normal;
+  min-width: 180px;
+  max-width: 300px;
+}
+.adt-orgs td:nth-child(2) {
+  max-width: 260px;
+}
 /* Possible index hop (flagged row) and possible SOURCE (54_index_hopping.js).
    Small and quiet; details are in the hover card. */
 .hop-sus-mark {

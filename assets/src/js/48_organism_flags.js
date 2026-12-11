@@ -100,7 +100,7 @@ const TT_OFLAG_PEERS = [
 ];
 
 /*  Row fields that are structural or nested, never worth a condition. */
-const _TT_OFLAG_COL_SKIP = new Set(["High ANI Matches", "ANI Annotated"]);
+const _TT_OFLAG_COL_SKIP = new Set(["High ANI Matches", "ANI Annotated", "TASS Inputs"]);
 
 /*  Columns offered first because they are what people actually filter on. */
 const _TT_OFLAG_COL_FIRST = [

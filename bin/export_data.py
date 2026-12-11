@@ -1008,7 +1008,7 @@ def make_context(payload, min_tass=None, level=None, passing_only=False,
         "records": records,
         "records_all": records_all,
         "all_cols": [c for c in (payload.get("all_cols") or [])
-                     if c not in ("High ANI Matches", "ANI Annotated")],
+                     if c not in ("High ANI Matches", "ANI Annotated", "TASS Inputs")],
         "sample_meta": payload.get("sample_meta") or {},
         "prot_data": payload.get("prot_data") or {},
         "contig_data": payload.get("contig_data") or [],

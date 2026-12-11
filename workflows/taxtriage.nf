@@ -45,6 +45,7 @@ include { REFERENCE_PREP } from '../subworkflows/local/reference_prep'
 include { ASSEMBLY } from '../subworkflows/local/assembly'
 include { CLASSIFIER } from '../subworkflows/local/classifier'
 include { INSILICO } from '../subworkflows/local/insilico'
+include { INSILICO_REPORT } from '../subworkflows/local/insilico_report'
 include { BACKGROUND } from '../subworkflows/local/background'
 include { SPIKEIN } from '../subworkflows/local/spikein'
 include { PROTEINS } from '../subworkflows/local/proteins'
@@ -889,7 +890,7 @@ workflow TAXTRIAGE {
         .map { meta, reads -> [meta.id, meta, reads] }
         .join(readCountChannel.map { meta, countFile -> [meta.id, countFile] }, by: 0)
         .map { id, meta, reads, countFile ->
-            def count = countFile.text.trim().toInteger()
+            def count = countFile.text.trim().toLong()
             meta.read_count = count
             return [meta, reads]
         }
@@ -1074,13 +1075,11 @@ workflow TAXTRIAGE {
     ch_versions = ch_versions.mix(BAM_INPUT.out.versions)
 
     ////////////////////////////// OPTIONAL: IN-SILICO READ SIMULATION //////////////////////////////
-    // Simulate reads (ISS for Illumina, NanoSim for ONT) from Kraken2 abundance profiles.
-    // Simulated reads are emitted as new samples tagged with insilico meta.  They are then
-    // injected into the normal ALIGNMENT → REPORT pipeline.  In REPORT, insilico samples are
-    // split out, processed through ALIGNMENT_PER_SAMPLE, and their JSONs are used as insilico
-    // controls for the real (non-control) samples.
+    // ISS / NanoSim reads from the Kraken2 profiles, injected as new samples (meta.insilico) into
+    // ALIGNMENT -> REPORT, where their JSONs act as insilico controls (docs/in-silico.md).
     ch_insilico_reads = Channel.empty()
     ch_insilico_manifests = Channel.empty()
+    ch_insilico_truth = Channel.empty()     // simulated communities, for --tass_profile (EXPERIMENTAL)
     if (params.generate_iss || params.generate_nanosim) {
         // Extract merged_taxid map from REFERENCE_PREP prepped files (non-controls only)
         ch_sim_merged_taxid = ch_preppedfiles
@@ -1105,13 +1104,12 @@ workflow TAXTRIAGE {
         ch_versions = ch_versions.mix(INSILICO.out.versions)
         ch_insilico_reads = ch_insilico_reads.mix(INSILICO.out.insilico_reads)
         ch_insilico_manifests = ch_insilico_manifests.mix(INSILICO.out.subsample_manifests)
+        ch_insilico_truth = ch_insilico_truth.mix(INSILICO.out.sim_truth)
     }
 
     // ── Natural background dilution series ───────────────────────────────────
-    // Subsample the classified background sample's cleaned reads into the same
-    // dilution series. Datasets are tagged insilico-style (parent_id = background
-    // sample id) so they reuse the injection path below and clone the background's
-    // shared references.
+    // The background sample's reads, subsampled; tagged insilico-style (parent_id =
+    // background) so they reuse the injection path below.
     if (params.background_reads && !params.spikein_sheet) {
         ch_bg_master = ch_reads.filter { it[0].background_source }
         BACKGROUND(ch_bg_master)
@@ -1121,9 +1119,7 @@ workflow TAXTRIAGE {
     }
 
     // ── Spike-in series (fixed background, varying organism load) ────────────
-    // Mutually exclusive with the depth series above for the SAME background: both
-    // would emit datasets named <background>_background_ss_..., and the second set
-    // would collide with the first. --spikein_sheet takes precedence.
+    // Takes precedence over the depth series above (same dataset names would collide).
     if (params.spikein_sheet) {
         ch_spike_bg = ch_reads.filter { it[0].background_source }
         // The pipeline's assembly_summary is the cheapest way to resolve a GCF/GCA
@@ -1178,8 +1174,8 @@ workflow TAXTRIAGE {
                 [insilico_meta, fastas]
             }
     }
-    ////////////////////////////////////////////////////////////////////////////////////////////////
-
+    // Summary page + samplesheet of the in-silico datasets (--insilico_summary; on in --mode insilico)
+    if (params.insilico_summary) { INSILICO_REPORT(ch_insilico_reads, ch_insilico_manifests, ch_insilico_truth, ch_preppedfiles) }
     ////////////////////////////////////////////////////////////////////////////////////////////////
     if (!params.skip_realignment) {
         ch_prepfiles = ch_reads.join(ch_preppedfiles.map{ meta, fastas, map, gcfids -> [meta, fastas, map] })
@@ -1367,7 +1363,7 @@ workflow TAXTRIAGE {
                 .map { id, items, countfile ->
                     if (!countfile) { return items }
                     def mm = items[0].collectEntries { k, v -> [k, v] }
-                    mm.read_count = countfile.text.trim().toInteger()
+                    mm.read_count = countfile.text.trim().toLong()
                     return [mm] + items[1..-1]
                 }
 
@@ -1391,7 +1387,8 @@ workflow TAXTRIAGE {
                 ch_annotate_report_tsv, // [meta, *.annotate_report.tsv] de-novo VF/AMR for unaligned samples
                 ch_insilico_manifests,  // *_subsample_manifest.tsv (empty unless --sim_subsample)
                 ch_versions,            // software versions so far -> report Admin dialog
-                ch_products             // [meta, products.bed] per sample (empty unless --mask_products)
+                ch_products,            // [meta, products.bed] per sample (empty unless --mask_products)
+                ch_insilico_truth       // <sample>.sim_truth.tsv (EXPERIMENTAL --tass_profile labels)
             )
             ch_multiqc_files = ch_multiqc_files.mix(REPORT.out.merged_report_txt.collect { it }.ifEmpty([]))
         }

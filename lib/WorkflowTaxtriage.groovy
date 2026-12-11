@@ -272,6 +272,7 @@ class WorkflowTaxtriage {
     }
 
     public static void initialise(params, log) {
+        checkMode(params, log)
         genomeExistsError(params, log)
         mergeHostTaxids(params, log)
         warnRemovedFastpFlag(params, log)
@@ -280,6 +281,32 @@ class WorkflowTaxtriage {
         //     log.error "Genome fasta file not specified with e.g. '--fasta genome.fa' or via a detectable config file."
         //     System.exit(1)
         // }
+    }
+
+    //
+    // --mode: parameter presets loaded by nextflow.config from conf/modes/ (docs/modes.md).
+    // The config only loads known names, so an unknown one would otherwise be silently ignored.
+    //
+    public static final List<String> MODES = ['default', 'targeted', 'insilico']
+
+    public static void checkMode(params, log) {
+        if (params.mode == null || params.mode.toString() == '') {
+            return
+        }
+        def m = params.mode.toString()
+        if (!MODES.contains(m)) {
+            Nextflow.error("Invalid --mode '${m}'. Choose one of: ${MODES.join(', ')} (see docs/modes.md).")
+        }
+        def what = [
+            default : 'Kraken2 + alignment + TASS + report with the shipped sample-type weights',
+            targeted: "TASS weights for targeted / capture panels (${params.thresholds_json}, ungated MinHash)",
+            insilico: 'classify and make the in-silico datasets, then stop (no alignment, TASS or report); ' +
+                      "summary in ${params.outdir}/simulation/summary",
+        ][m]
+        log.info "Mode: ${m} -- ${what}. Kraken2 DB: ${params.db}. Command-line parameters override the mode."
+        if (m == 'insilico' && !params.skip_realignment) {
+            log.warn "--mode insilico with --skip_realignment false: the run will also align and report the datasets."
+        }
     }
 
     //
@@ -419,7 +446,8 @@ class WorkflowTaxtriage {
         'show_commensals', 'show_unidentified', 'integrate_strain_table',
         'skip_multiqc', 'email_on_fail', 'plaintext_email', 'monochrome_logs',
         'help', 'validate_params', 'show_hidden_params', 'enable_conda',
-        'report_admin', 'mask_products', 'mask_compare', 'mask_compare_parallel', 'ungated_minhash'
+        'report_admin', 'mask_products', 'mask_compare', 'mask_compare_parallel', 'ungated_minhash',
+        'adaptive_tass'
     ]
 
     public static void coerceBooleanParams(params) {

@@ -62,6 +62,7 @@ TABS = [
     ("runmeta", "Metadata"),
     ("map", "Mapping"),
     ("trends", "Trends"),
+    ("contrast", "Contrast"),
     ("insilico", "In-Silico"),
 ]
 TAB_IDS = [t for t, _ in TABS]
