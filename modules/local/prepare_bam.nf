@@ -59,42 +59,36 @@ process PREPARE_BAM {
     set -euo pipefail
 
     IN="${alignment}"
+    OUT="${prefix}.prepared.bam"
+    IDX="${prefix}.prepared.bam.csi"
 
-    # 1. Normalise the container to BAM.  CRAM is decoded here (needs the
-    #    reference); SAM is compressed.  A BAM input is left untouched.
+    sort_order=\$(samtools view -H ${ref_arg} "\${IN}" | awk -F'\\t' '/^@HD\\t/ && !seen { seen = 1; for (i = 2; i <= NF; i++) if (substr(\$i, 1, 3) == "SO:") print substr(\$i, 4) }')
+
+    is_bam=false
     case "\${IN}" in
-        *.cram|*.CRAM|*.sam|*.SAM)
-            samtools view ${ref_arg} -@ ${task.cpus} -b -h -o converted.bam "\${IN}"
-            IN=converted.bam
-            ;;
+        *.bam|*.BAM) is_bam=true ;;
     esac
 
-    # 2. Coordinate sort unless the header already says so.  Indexing and
-    #    samtools coverage both require coordinate order.
-    sort_order=\$(samtools view -H "\${IN}" | grep -m1 '^@HD' | tr '\\t' '\\n' | grep '^SO:' | cut -d: -f2 || true)
     if [ "\${sort_order:-unknown}" != "coordinate" ]; then
         echo "Sort order of ${alignment} is '\${sort_order:-unknown}'; coordinate sorting."
-        samtools sort -@ ${task.cpus} $args -o sorted.bam "\${IN}"
-        IN=sorted.bam
-    fi
-
-    # 3. Optional MAPQ filter; otherwise link the normalised file through
-    #    without copying it again.
-    if [ -n "${mapq}" ]; then
-        samtools view -@ ${task.cpus} ${mapq} -b -h -o ${prefix}.prepared.bam "\${IN}"
-    elif [ "\${IN}" = "${alignment}" ]; then
-        ln -s "\$(readlink -f "\${IN}")" ${prefix}.prepared.bam
+        if [ -n "${mapq}" ] || [ -n "${ref_arg}" ] || [ "\${is_bam}" != "true" ]; then
+            samtools view ${ref_arg} -@ 2 ${mapq} -u -h "\${IN}" \\
+                | samtools sort -@ ${task.cpus} $args --write-index -o "\${OUT}##idx##\${IDX}" -
+        else
+            samtools sort -@ ${task.cpus} $args --write-index -o "\${OUT}##idx##\${IDX}" "\${IN}"
+        fi
+    elif [ -n "${mapq}" ] || [ "\${is_bam}" != "true" ]; then
+        samtools view ${ref_arg} -@ ${task.cpus} ${mapq} -b -h --write-index -o "\${OUT}##idx##\${IDX}" "\${IN}"
     else
-        mv "\${IN}" ${prefix}.prepared.bam
+        ln -sf "\$(readlink -f "\${IN}")" "\${OUT}"
+        samtools index -c -@ ${task.cpus} "\${OUT}"
     fi
-
-    samtools index -c -@ ${task.cpus} ${prefix}.prepared.bam
 
     # Primary, non-supplementary reads — the closest analogue to the FASTQ read
     # count that COUNT_READS provides for read-based samples.
-    samtools view -c -F 0x900 ${prefix}.prepared.bam > ${prefix}.readcount.txt
+    samtools view -@ ${task.cpus} -c -F 0x900 "\${OUT}" >| "${prefix}.readcount.txt"
 
-    cat <<-END_VERSIONS > versions.yml
+    cat <<-END_VERSIONS >| versions.yml
     "${task.process}":
         samtools: \$(echo \$(samtools --version 2>&1) | sed 's/^.*samtools //; s/Using.*\$//' )
     END_VERSIONS
