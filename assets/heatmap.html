@@ -22,6 +22,7 @@
     <!-- <script src="heatmap_boot.js"></script> -->
     <link rel="stylesheet" href="src/css/main.css" />
     <link rel="stylesheet" href="src/css/contrast.css" />
+    <link rel="stylesheet" href="src/css/weight_explorer.css" />
   </head>
   <body>
     <!-- ══════════════════════════════════════════════════════════════════════
@@ -71,6 +72,26 @@
       <span class="banner-ct" id="banner-ct" hidden tabindex="0" role="button" aria-pressed="false"
         ><i class="fas fa-vials" aria-hidden="true"></i><span id="banner-ct-label"></span
       ></span>
+      <!-- Adaptive TASS pill (56_adaptive_tass.js): shown while the report uses adaptive TASS; click = comparison -->
+      <span
+        class="banner-adt"
+        id="banner-adt"
+        hidden
+        tabindex="0"
+        role="button"
+        title="Adaptive TASS is in use for every score, cutoff check and view in this report (same cutoffs). Switch back under Adaptive TASS in the right panel. Click for the comparison."
+        ><i class="fas fa-sliders" aria-hidden="true"></i><span>Adaptive TASS</span></span
+      >
+      <!-- Weight Explorer pill (61_weight_explorer.js): shown while re-weighted TASS is applied report-wide -->
+      <span
+        class="banner-wx"
+        id="banner-wx"
+        hidden
+        tabindex="0"
+        role="button"
+        title="Every score, cutoff check and view in this report uses TASS re-weighted in the Weight Explorer (same cutoffs). Click to open the explorer and revert."
+        ><i class="fas fa-weight-hanging" aria-hidden="true"></i><span>Re-weighted TASS</span></span
+      >
       <button id="pipeline-info-btn" type="button" aria-label="Show pipeline run metadata">
         <i class="fas fa-circle-info"></i><span class="info-btn-label">Run info</span>
       </button>
@@ -736,6 +757,7 @@
                 <div class="chart-title">
                   Sample × Organism — value heat
                   <span id="hm-mcmp-badge" class="mcmp-badge" hidden></span>
+                  <span id="hm-adt-badge" class="mcmp-badge" hidden></span>
                 </div>
                 <div id="hm-ct-note" class="hm-ct-note" hidden></div>
                 <div class="tab-controls">
@@ -3617,6 +3639,20 @@
           </div>
           <div id="per-type-tass-rows"></div>
         </div>
+        <!-- Weight Explorer (61_weight_explorer.js): opens the docked / floating / full-screen
+             panel that re-scores every detection live as the TASS weights are dragged. -->
+        <div id="wx-open-row">
+          <button
+            type="button"
+            id="wx-open-btn"
+            title="Drag the TASS weights and re-score every detection live. Dock beside this panel, float as a window, or open full screen."
+            aria-haspopup="dialog"
+            aria-controls="wx-panel"
+          >
+            <i class="fas fa-weight-hanging" aria-hidden="true"></i> Weight Explorer
+          </button>
+          <span id="wx-open-state" hidden>applied</span>
+        </div>
         <div class="row" style="margin-top: 0.4em">
           <input type="checkbox" id="filter-hc" />
           <label for="filter-hc">High Consequence only</label>
@@ -3847,6 +3883,44 @@
           <div id="mcmp-summary" class="mcmp-summary"></div>
           <button type="button" id="mcmp-open-btn" class="mcmp-open-btn">
             <i class="fas fa-table"></i> Before / after table
+          </button>
+        </div>
+
+        <!-- Adaptive TASS vs TASS (default) (56_adaptive_tass.js); shown only when
+             the run carries match_paths --adaptive_tass results -->
+        <div id="adt-section" hidden>
+          <h3 style="display: flex; align-items: center; gap: 0.4em">
+            Adaptive TASS
+            <button
+              class="info-tip-btn"
+              id="adt-tip-btn"
+              aria-label="Adaptive TASS help"
+              data-tip="&lt;b&gt;Adaptive TASS vs TASS (default)&lt;/b&gt;&lt;br&gt;This run also computed an &lt;b&gt;adaptive&lt;/b&gt; TASS (--adaptive_tass, off by default), which shifts the score weights per organism by its context in the sample (community complexity, high-ANI organisms of other species, same-genus species, low abundance, roll-ups) and marks ambiguous calls with weak MinHash support down.&lt;br&gt;&lt;br&gt;&lt;b&gt;TASS used in report&lt;/b&gt; picks the score for the WHOLE report: every tab, table, chart, filter, cutoff check, roll-up and export. &lt;b&gt;TASS (default)&lt;/b&gt; is the usual score. &lt;b&gt;Adaptive TASS&lt;/b&gt; replaces it wherever an organism has an adaptive score; the cutoffs stay the same, and a banner pill shows while it is in use. Saved sessions keep the choice.&lt;br&gt;&lt;br&gt;&lt;b&gt;Heatmap: show change&lt;/b&gt; colours the heatmap (Value = TASS) by adaptive − default (green = higher with adaptive, red = lower).&lt;br&gt;&lt;b&gt;Show … beside TASS in tables&lt;/b&gt; adds a small chip with the other score after each TASS in the Summary table (A = adaptive, D = default; green / red when that score would flip the call).&lt;br&gt;Hovering any TASS in the Summary or Table tab, or a heatmap cell, always shows both scores and the reasons.&lt;br&gt;&lt;br&gt;&lt;b&gt;Adaptive vs TASS (default)&lt;/b&gt; opens the per-sample settings, a scatter of the two scores and a table with pass/fail at the current cutoffs (CSV export). Adaptive weights are heuristics: calibrate before relying on adaptive calls."
+            >
+              &#x24D8;
+            </button>
+          </h3>
+          <label for="adt-score" style="font-size: 0.82em; font-weight: 600; color: #374151; display: block"
+            >TASS used in report</label
+          >
+          <select
+            id="adt-score"
+            style="width: 100%"
+            title="Score used by every tab, table, filter, cutoff check and export. Cutoffs stay the same."
+          >
+            <option value="default" selected>TASS (default)</option>
+            <option value="adaptive">Adaptive TASS</option>
+          </select>
+          <label style="display: flex; align-items: center; gap: 0.35em; font-size: 0.85em; margin: 0.35em 0 0">
+            <input type="checkbox" id="adt-hm-delta" /> Heatmap: show change (adaptive − default)
+          </label>
+          <label style="display: flex; align-items: center; gap: 0.35em; font-size: 0.85em; margin: 0.2em 0 0.35em">
+            <input type="checkbox" id="adt-show-tables" />
+            <span id="adt-show-tables-lbl">Show adaptive TASS beside TASS in tables</span>
+          </label>
+          <div id="adt-summary" class="mcmp-summary"></div>
+          <button type="button" id="adt-open-btn" class="mcmp-open-btn">
+            <i class="fas fa-balance-scale"></i> Adaptive vs TASS (default)
           </button>
         </div>
 
@@ -4735,10 +4809,12 @@
     <script src="src/js/53_mask_compare.js"></script>
     <script src="src/js/54_index_hopping.js"></script>
     <script src="src/js/55_controls.js"></script>
+    <script src="src/js/56_adaptive_tass.js"></script>
     <script src="src/js/57_tab_contrast.js"></script>
     <script src="src/js/58_tab_reorder.js"></script>
     <script src="src/js/59_contamination.js"></script>
     <script src="src/js/60_version_compat.js"></script>
+    <script src="src/js/61_weight_explorer.js"></script>
     <!-- Novelty floating cell tooltip — referenced by _novCellTip() -->
     <div id="nov-cell-tip"></div>
   </body>

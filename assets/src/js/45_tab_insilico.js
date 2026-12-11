@@ -825,6 +825,12 @@
             ["Precision", d.precision.toFixed(3)],
             ["Recall", d.recall.toFixed(3)],
             ["F1", '<span style="color:' + f1Color(d.f1) + '">' + d.f1.toFixed(3) + "</span>", true],
+            d._pipe
+              ? [
+                  "Pipeline (as run)",
+                  "TP " + d._pipe.tp + " · FP " + d._pipe.fp + " · FN " + d._pipe.fn + " · F1 " + d._pipe.f1.toFixed(3),
+                ]
+              : null,
           ]),
         ),
       );
@@ -841,7 +847,19 @@
         String(d.fn),
         d.precision.toFixed(2),
         d.recall.toFixed(2),
-        el("span", { style: "font-weight:700;color:" + f1Color(d.f1) }, [d.f1.toFixed(2)]),
+        d._pipe && Math.abs(d.f1 - d._pipe.f1) >= 0.005
+          ? el("span", {}, [
+              el("span", { style: "font-weight:700;color:" + f1Color(d.f1) }, [d.f1.toFixed(2)]),
+              el(
+                "span",
+                {
+                  style: "font-size:.85em;margin-left:.35em;color:" + (d.f1 > d._pipe.f1 ? "#1c7ed6" : "#e03131"),
+                  title: "Pipeline F1 " + d._pipe.f1.toFixed(3),
+                },
+                [(d.f1 > d._pipe.f1 ? "+" : "−") + Math.abs(d.f1 - d._pipe.f1).toFixed(2)],
+              ),
+            ])
+          : el("span", { style: "font-weight:700;color:" + f1Color(d.f1) }, [d.f1.toFixed(2)]),
       ];
       cells.forEach(function (c) {
         tr.appendChild(
@@ -1838,6 +1856,13 @@
             "'>" +
             rec.threshold.toFixed(1) +
             "</b>" +
+            (group._pipe_recommended !== undefined
+              ? " <span style='color:" +
+                MUTED +
+                ";font-size:.9em'>(pipeline scores: " +
+                (group._pipe_recommended ? group._pipe_recommended.threshold.toFixed(1) : "none") +
+                ")</span>"
+              : "") +
             " &nbsp;<span style='color:" +
             MUTED +
             ";font-size:.9em'>F1 " +
@@ -2929,8 +2954,34 @@
     }
   };
 
+  // Weight Explorer (61_weight_explorer.js) note: shown while the suite is re-scored.
+  function renderWxNote(suite, groupsHost) {
+    var note = document.getElementById("insilico-wx-note");
+    if (!suite || !suite._wx) {
+      if (note) note.remove();
+      return;
+    }
+    if (!note) {
+      note = el("div", { id: "insilico-wx-note" });
+      groupsHost.parentNode.insertBefore(note, groupsHost);
+    }
+    note.innerHTML =
+      '<i class="fas fa-weight-hanging"></i> <b>Re-weighted TASS.</b> Every dataset below is re-scored with the ' +
+      "Weight Explorer's weights: detections, TP / FP / FN, precision / recall / F1 (pipeline value on hover, " +
+      "change beside F1), limits of detection and the recommended cutoff. The truth sets are as built. " +
+      '<a href="#" class="insil-wx-open">Open the Weight Explorer</a>';
+    var a = note.querySelector(".insil-wx-open");
+    if (a)
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        if (typeof wxOpen === "function") wxOpen();
+      });
+  }
+
   window.drawInsilico = function drawInsilico() {
     var suite = typeof INSILICO_SUITE !== "undefined" ? INSILICO_SUITE : (window.HEATMAP_BOOT || {}).insilico_suite;
+    // re-scored copy while Weight Explorer re-weighting is applied (61_weight_explorer.js)
+    if (typeof wxInsilSuite === "function") suite = wxInsilSuite(suite);
     var groupsHost = document.getElementById("insilico-groups");
     var emptyHost = document.getElementById("insilico-empty");
     if (!groupsHost) return;
@@ -2945,6 +2996,7 @@
     }
     ensureStyles();
     if (emptyHost) emptyHost.style.display = "none";
+    renderWxNote(suite, groupsHost);
     renderParams(suite);
     renderPicker(suite, groupsHost);
     renderSelectedGroups(suite, groupsHost);

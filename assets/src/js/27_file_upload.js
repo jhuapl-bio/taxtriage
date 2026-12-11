@@ -7,6 +7,32 @@
        -     End result: appends rows to DATA, then calls redraw().
 ═══════════════════════════════════════════════════════════════════════════ */
 (function () {
+  /* ── Weight Explorer inputs (mirrors Python make_report._tass_inputs) ──── */
+  function _tassInputs(org) {
+    const f = (v, d = 0) => {
+      const n = parseFloat(v);
+      return v == null || isNaN(n) ? d : Math.round(n * 1e6) / 1e6;
+    };
+    const dia = org.diamond && typeof org.diamond === "object" ? org.diamond : {};
+    const out = {
+      b: f(org.breadth_log_score),
+      m: f(org.minhash_reduction),
+      g: f(org.gini_coefficient),
+      d: f(org.disparity),
+      h: f(org.hmp_percentile),
+      q: f(org.mapq_score),
+      k: f(org.k2_disparity_score),
+      i: f(dia.identity != null ? dia.identity : org.diamond_identity),
+      a: f(org.abundance_confidence),
+      p: f(org.plasmid_score),
+      s: f(org.score_power_scale, 1),
+      mk: f(org.mask_penalty, 1),
+      r: f(org.rescue_penalty, 1),
+    };
+    if (org.tass_score_computed != null) out.c = f(org.tass_score_computed);
+    return out;
+  }
+
   /* ── flatten one organism entry (mirrors Python _flatten_organism) ─────── */
   function _flattenOrg(org, sampleName, sampleType, totalReads) {
     const strain_reads = parseFloat(org.numreads || 0) || 0;
@@ -64,6 +90,8 @@
       Order: tax.order || "",
       Family: tax.family || "",
       Genus: tax.genus || "",
+      // Weight Explorer inputs (mirrors make_report._tass_inputs; hidden column)
+      "TASS Inputs": _tassInputs(org),
       // Index hopping (bin/index_hopping.py): same columns as make_report.
       ...(org.index_hop && typeof org.index_hop === "object" && typeof _ttHopRowCols === "function"
         ? _ttHopRowCols(org.index_hop)

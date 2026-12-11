@@ -303,6 +303,7 @@ jobs:
           {
             echo "DOCS_JS_REF=javascripts/docs_ref.js?v=$V"
             echo "DOCS_JS_TABLE=javascripts/pathogen_table.js?v=$V"
+            echo "DOCS_JS_WALKTHROUGH=javascripts/walkthrough.js?v=$V"
             echo "DOCS_CSS_EXTRA=stylesheets/extra.css?v=$V"
             echo "DOCS_CSS_TABLE=stylesheets/pathogen_table.css?v=$V"
           } >> "$GITHUB_ENV"

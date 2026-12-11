@@ -4180,6 +4180,12 @@ function _drawTab(tab) {
   _scheduleExportEnhance();
 }
 function redraw() {
+  // Weight Explorer (61_weight_explorer.js): put re-weighted TASS into (or back
+  // out of) DATA. Runs first: it steps aside when adaptive TASS is chosen.
+  if (typeof wxEnsure === "function") wxEnsure();
+  // Adaptive TASS (56_adaptive_tass.js): make every row carry the TASS the
+  // report is set to use before anything reads it.
+  if (typeof ttAdaptEnsure === "function") ttAdaptEnsure();
   _invalidateFilterCache();
   // The below-cutoff VF/AMR toggle + legends are only meaningful with
   // annotation data present.
@@ -4206,6 +4212,8 @@ function redraw() {
   _drawTab(activeTab);
   // Masking before/after panel (53_mask_compare.js): summary follows the cutoffs.
   if (typeof ttMaskCmpRefreshPanel === "function") ttMaskCmpRefreshPanel();
+  // Adaptive TASS panel (56_adaptive_tass.js): call changes follow the cutoffs.
+  if (typeof ttAdaptRefreshPanel === "function") ttAdaptRefreshPanel();
   // Cheap shared updates that must reflect filter state immediately.
   // _refreshMapMarkerColors re-evaluates the filter-match set, so the map dims
   // / undims without a full marker rebuild (zoom and selection survive).
@@ -4223,4 +4231,6 @@ function redraw() {
   if (typeof ttOFlagRenderSummary === "function") ttOFlagRenderSummary();
   // Crossover pill counts follow the view level too (59_contamination.js).
   if (typeof ttCtSyncUi === "function") ttCtSyncUi();
+  // Weight Explorer panel (if open) follows the filters / cutoffs.
+  if (typeof wxOnRedraw === "function") wxOnRedraw();
 }

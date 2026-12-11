@@ -1729,9 +1729,15 @@ function _renderOneRow(row) {
       }
       td.style.textAlign = "center";
       td.style.fontWeight = "600";
-      // Region masking: TASS before masking on hover (53_mask_compare.js)
-      if (typeof ttMaskCmpTitle === "function") {
-        const _mt = ttMaskCmpTitle(row);
+      // Region masking: TASS before masking on hover (53_mask_compare.js);
+      // adaptive TASS beside the standard score (56_adaptive_tass.js)
+      {
+        const _mt = [
+          typeof ttMaskCmpTitle === "function" ? ttMaskCmpTitle(row) : "",
+          typeof ttAdaptTitle === "function" ? ttAdaptTitle(row) : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n");
         if (_mt) td.title = _mt;
       }
       // Species-rollup hit: mark the row with the rescued-row style.

@@ -120,6 +120,19 @@
                         "maxLength": 0
                     }
                 ]
+            },
+            "molecule": {
+                "errorMessage": "molecule must be dna or rna (or blank)",
+                "anyOf": [
+                    {
+                        "type": "string",
+                        "pattern": "^(?i:dna|rna|cdna|gdna|mrna)$"
+                    },
+                    {
+                        "type": "string",
+                        "maxLength": 0
+                    }
+                ]
             }
         },
         "anyOf": [

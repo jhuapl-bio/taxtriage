@@ -1,0 +1,2225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>TASS Weight Lab (experimental)</title>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+    <style>
+      :root {
+        --bg: #f7f7f5;
+        --surface-1: #fff;
+        --surface-2: #f1f1ee;
+        --text-primary: #1f2328;
+        --text-secondary: #4b5258;
+        --text-muted: #7b8288;
+        --muted: #8a9096;
+        --hair: #dcdcd6;
+        --grid: #ecece7;
+        --accent: #7b4fd6;
+        --tp: #3f7fd9;
+        --fp: #e0533f;
+        --good: #178a5a;
+        --bad: #c9362b;
+        --warn: #b7791f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #16181b;
+          --surface-1: #1e2125;
+          --surface-2: #262a2f;
+          --text-primary: #e8eaed;
+          --text-secondary: #b9bec4;
+          --text-muted: #8d949b;
+          --muted: #8d949b;
+          --hair: #363b41;
+          --grid: #2c3036;
+          --accent: #a07ff0;
+          --tp: #6aa1f0;
+          --fp: #f07a66;
+          --good: #3fbf86;
+          --bad: #ef6b5e;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          14px/1.45 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        background: var(--bg);
+        color: var(--text-primary);
+      }
+      header {
+        padding: 18px 24px 6px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 17px;
+        margin: 22px 0 8px;
+      }
+      h3 {
+        font-size: 14.5px;
+        margin: 18px 0 6px;
+      }
+      .banner {
+        margin: 10px 24px;
+        padding: 10px 14px;
+        border: 1px solid var(--warn);
+        border-left: 5px solid var(--warn);
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--warn) 9%, var(--surface-1));
+      }
+      .badge {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--warn);
+        border: 1px solid var(--warn);
+        border-radius: 10px;
+        padding: 1px 7px;
+        vertical-align: middle;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(300px, 360px) 1fr;
+        gap: 20px;
+        padding: 6px 24px 40px;
+        align-items: start;
+      }
+      @media (max-width: 1050px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+      #side {
+        position: sticky;
+        top: 10px;
+        max-height: calc(100vh - 20px);
+        overflow: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .box {
+        background: var(--surface-1);
+        border: 1px solid var(--hair);
+        border-radius: 8px;
+        padding: 10px 12px;
+      }
+      .h {
+        font-weight: 600;
+        font-size: 13px;
+        margin-bottom: 6px;
+      }
+      .sl {
+        display: grid;
+        grid-template-columns: 92px 1fr 62px 36px;
+        gap: 6px;
+        align-items: center;
+        font-size: 12.5px;
+        margin: 3px 0;
+      }
+      .sl input[type="range"] {
+        width: 100%;
+        accent-color: var(--accent);
+      }
+      .sl input[type="number"] {
+        width: 62px;
+      }
+      .share {
+        color: var(--text-muted);
+        font-size: 12px;
+        text-align: right;
+      }
+      .kv {
+        display: grid;
+        grid-template-columns: 110px 1fr;
+        gap: 6px;
+        align-items: center;
+        font-size: 12.5px;
+        margin: 3px 0;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+        align-items: center;
+        margin: 6px 0;
+      }
+      select,
+      input[type="number"],
+      input:not([type]),
+      input[type="text"] {
+        font: inherit;
+        font-size: 13px;
+        color: var(--text-primary);
+        background: var(--surface-1);
+        border: 1px solid var(--hair);
+        border-radius: 6px;
+        padding: 3px 6px;
+      }
+      button {
+        font: inherit;
+        font-size: 12.5px;
+        color: var(--text-secondary);
+        background: var(--surface-1);
+        border: 1px solid var(--hair);
+        border-radius: 6px;
+        padding: 4px 10px;
+        cursor: pointer;
+      }
+      button.on {
+        color: var(--text-primary);
+        border-color: var(--text-secondary);
+        font-weight: 600;
+      }
+      button:hover {
+        border-color: var(--text-secondary);
+      }
+      #drop {
+        border: 2px dashed var(--hair);
+        border-radius: 10px;
+        padding: 14px;
+        text-align: center;
+        background: var(--surface-1);
+      }
+      #drop.over {
+        border-color: var(--accent);
+      }
+      #loadlog {
+        white-space: pre-wrap;
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-top: 6px;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 10px;
+      }
+      .tile {
+        background: var(--surface-1);
+        border: 1px solid var(--hair);
+        border-radius: 8px;
+        padding: 10px 12px;
+      }
+      .tile .label {
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+      .tile .value {
+        font-size: 22px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .tile .note {
+        font-size: 12px;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      @media (max-width: 1300px) {
+        .grid2 {
+          grid-template-columns: 1fr;
+        }
+      }
+      .chart {
+        width: 100%;
+      }
+      svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      .axis text {
+        fill: var(--text-muted);
+        font-size: 11px;
+      }
+      .axis line,
+      .axis path {
+        stroke: var(--hair);
+      }
+      .gridline line {
+        stroke: var(--grid);
+      }
+      .axlabel {
+        fill: var(--text-secondary);
+        font-size: 12px;
+      }
+      .dlabel {
+        fill: var(--text-secondary);
+        font-size: 11px;
+      }
+      .legend {
+        display: flex;
+        gap: 14px;
+        font-size: 12px;
+        color: var(--text-secondary);
+        margin: 4px 0;
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 5px;
+        vertical-align: -1px;
+      }
+      .legend i.ln {
+        width: 16px;
+        height: 0;
+        border-top: 2px dashed var(--text-primary);
+        border-radius: 0;
+      }
+      .legend i.ln.dot {
+        border-top: 2px dotted var(--text-muted);
+      }
+      .tw {
+        max-height: 420px;
+        overflow: auto;
+        border: 1px solid var(--hair);
+        border-radius: 8px;
+        background: var(--surface-1);
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 12.5px;
+      }
+      th,
+      td {
+        padding: 5px 8px;
+        border-bottom: 1px solid var(--hair);
+        text-align: left;
+      }
+      th {
+        position: sticky;
+        top: 0;
+        background: var(--surface-2);
+        font-weight: 600;
+      }
+      td.n,
+      th.n {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .pill {
+        font-size: 11px;
+        border-radius: 10px;
+        padding: 1px 7px;
+      }
+      .pill.tp {
+        background: color-mix(in srgb, var(--tp) 18%, transparent);
+      }
+      .pill.fp {
+        background: color-mix(in srgb, var(--fp) 18%, transparent);
+      }
+      .muted {
+        color: var(--text-muted);
+      }
+      .small {
+        font-size: 12.5px;
+      }
+      .warn {
+        color: var(--warn);
+      }
+      pre {
+        font-size: 12px;
+        background: var(--surface-2);
+        border: 1px solid var(--hair);
+        border-radius: 8px;
+        padding: 10px;
+        overflow: auto;
+        max-height: 380px;
+      }
+      code {
+        font-size: 12px;
+        background: var(--surface-2);
+        padding: 0 4px;
+        border-radius: 4px;
+      }
+      #tt {
+        position: fixed;
+        pointer-events: none;
+        opacity: 0;
+        background: var(--surface-1);
+        border: 1px solid var(--hair);
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 12px;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
+        z-index: 9;
+      }
+      #tt .h {
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      #tt .r {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+      }
+      #tt .key {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        margin-right: 5px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>TASS Weight Lab <span class="badge">experimental</span></h1>
+      <div class="muted">
+        Re-score labelled TaxTriage runs with any TASS weights, see the expected true and false calls, and export a
+        <code>--thresholds_json</code> file.
+      </div>
+    </header>
+    <div class="banner">
+      <b>Very experimental.</b> This tool and the profile format can change without notice. Weights and cutoffs found
+      here come from labelled or simulated (in-silico) data and are only as good as how well that data stands in for
+      your real samples. A fit on one or two samples is easy to overfit. Check any weights on real data before relying
+      on them, and keep TaxTriage's shipped thresholds for routine use.
+    </div>
+    <main>
+      <div id="side">
+        <div class="box">
+          <div class="h">Data</div>
+          <div id="drop">
+            Drop files here or <input type="file" id="files" multiple />
+            <div class="small muted" style="margin-top: 6px">
+              <b>Profiles</b> (<code>*.tass_profile.tsv</code> from <code>tass_profile.py extract</code> or the
+              in-silico module), <b>truth lists</b> (TSV of taxids / accessions, optional <code>label</code> or
+              <code>abundance</code> column, or a Kraken2 report: species with ≥
+              <input type="number" id="k2min" value="10" min="1" style="width: 54px" /> reads), and
+              <b>thresholds JSONs</b> (become presets).
+            </div>
+          </div>
+          <div id="loadlog"></div>
+          <div id="data" style="margin-top: 6px"></div>
+        </div>
+        <div id="controls"></div>
+      </div>
+      <div>
+        <div id="results"><p class="muted">Load one or more profiles to start.</p></div>
+        <div id="export"></div>
+        <h2>About the numbers</h2>
+        <p class="small muted">
+          Scores are recomputed from each call's TASS inputs exactly as TaxTriage's match_paths.py combines them
+          (weights normalised, plasmid bonus, score power, roll-up floor, gated or ungated MinHash, and the optional
+          adaptive layer). The profile's stored TASS is reproduced to within rounding when its as-run weights are loaded
+          (<code>tass_profile.py extract</code> prints this check). Labels come from the profile (simulated community,
+          spike-in sheet or truth table) or from a truth list you load here. "Congener" marks a false call that is a
+          near-identical relative of a true one (same genus or high ANI), the hardest kind to remove.
+        </p>
+      </div>
+    </main>
+    <div id="tt"></div>
+    <script>
+      const EMBEDDED = /*__EMBEDDED_DATA__*/ null;
+      const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+      const isNum = (v) => typeof v === "number" && isFinite(v);
+      function makeTT(el) {
+        return {
+          show(ev, header, rows) {
+            el.replaceChildren();
+            const h = document.createElement("div");
+            h.className = "h";
+            h.textContent = header;
+            el.appendChild(h);
+            for (const r of rows) {
+              const row = document.createElement("div");
+              row.className = "r";
+              const n = document.createElement("span");
+              n.className = "n";
+              if (r.color) {
+                const k = document.createElement("span");
+                k.className = "key";
+                k.style.background = r.color;
+                n.appendChild(k);
+              }
+              n.appendChild(document.createTextNode(r.name));
+              const v = document.createElement("span");
+              v.className = "v";
+              v.textContent = r.value;
+              row.append(n, v);
+              el.appendChild(row);
+            }
+            el.style.opacity = 1;
+            this.move(ev);
+          },
+          move(ev) {
+            const pad = 14,
+              w = el.offsetWidth,
+              h = el.offsetHeight;
+            let x = ev.clientX + pad,
+              y = ev.clientY + pad;
+            if (x + w > innerWidth - 8) x = ev.clientX - w - pad;
+            if (y + h > innerHeight - 8) y = ev.clientY - h - pad;
+            el.style.left = x + "px";
+            el.style.top = y + "px";
+          },
+          hide() {
+            el.style.opacity = 0;
+          },
+        };
+      }
+
+      function frame(el, { height = 300, m = { t: 14, r: 16, b: 40, l: 64 } } = {}) {
+        const width = Math.max(320, el.clientWidth || 640);
+        d3.select(el).selectAll("*").remove();
+        const svg = d3.select(el).append("svg").attr("viewBox", [0, 0, width, height]);
+        const g = svg.append("g").attr("transform", `translate(${m.l},${m.t})`);
+        return { svg, g, w: width - m.l - m.r, h: height - m.t - m.b, m, width, height };
+      }
+
+      function yGrid(g, y, w, fmt) {
+        g.append("g")
+          .attr("class", "gridline")
+          .call(d3.axisLeft(y).ticks(5).tickSize(-w).tickFormat(""))
+          .call((s) => s.select(".domain").remove());
+        g.append("g")
+          .attr("class", "axis")
+          .call(
+            d3
+              .axisLeft(y)
+              .ticks(5)
+              .tickFormat(fmt || null),
+          )
+          .call((s) => s.select(".domain").remove());
+      }
+      function axLabel(f, txt, which) {
+        if (which === "x")
+          f.g
+            .append("text")
+            .attr("class", "axlabel")
+            .attr("x", f.w / 2)
+            .attr("y", f.h + 34)
+            .attr("text-anchor", "middle")
+            .text(txt);
+        else
+          f.g
+            .append("text")
+            .attr("class", "axlabel")
+            .attr("transform", `translate(${-f.m.l + 12},${f.h / 2}) rotate(-90)`)
+            .attr("text-anchor", "middle")
+            .text(txt);
+      }
+      function lineChart(
+        el,
+        tt,
+        { series, xDomain, yDomain, xLabel, yLabel, xFmt, yFmt, height = 320, ref, diag, crossFmt, markers },
+      ) {
+        const f = frame(el, { height });
+        const x = d3.scaleLinear().domain(xDomain).range([0, f.w]);
+        const y = d3.scaleLinear().domain(yDomain).range([f.h, 0]);
+        yGrid(f.g, y, f.w, yFmt);
+        f.g
+          .append("g")
+          .attr("class", "axis")
+          .attr("transform", `translate(0,${f.h})`)
+          .call(
+            d3
+              .axisBottom(x)
+              .ticks(6)
+              .tickFormat(xFmt || null),
+          )
+          .call((s) => s.select(".domain").attr("stroke", css("--hair")));
+        if (xLabel) axLabel(f, xLabel, "x");
+        if (yLabel) axLabel(f, yLabel, "y");
+        if (diag)
+          f.g
+            .append("line")
+            .attr("x1", x(xDomain[0]))
+            .attr("y1", y(yDomain[0]))
+            .attr("x2", x(xDomain[1]))
+            .attr("y2", y(yDomain[1]))
+            .attr("stroke", css("--hair"))
+            .attr("stroke-width", 1);
+        if (isNum(ref))
+          f.g
+            .append("line")
+            .attr("x1", x(ref))
+            .attr("x2", x(ref))
+            .attr("y1", 0)
+            .attr("y2", f.h)
+            .attr("stroke", css("--text-secondary"))
+            .attr("stroke-dasharray", "4 3")
+            .attr("stroke-width", 1);
+        const line = d3
+          .line()
+          .x((d) => x(d[0]))
+          .y((d) => y(d[1]))
+          .defined((d) => isNum(d[1]));
+        const cid = "c" + Math.random().toString(36).slice(2);
+        f.svg
+          .append("clipPath")
+          .attr("id", cid)
+          .append("rect")
+          .attr("x", -6)
+          .attr("y", -6)
+          .attr("width", f.w + 12)
+          .attr("height", f.h + 12);
+        const plot = f.g.append("g").attr("clip-path", `url(#${cid})`);
+        for (const s of series) {
+          plot
+            .append("path")
+            .attr("d", line(s.points))
+            .attr("fill", "none")
+            .attr("stroke", s.color)
+            .attr("stroke-width", s.thin ? 1.25 : 2)
+            .attr("stroke-linejoin", "round")
+            .attr("stroke-linecap", "round")
+            .attr("opacity", s.thin ? 0.85 : 1);
+          if (markers)
+            plot
+              .selectAll(null)
+              .data(s.points.filter((p) => isNum(p[1])))
+              .join("circle")
+              .attr("cx", (d) => x(d[0]))
+              .attr("cy", (d) => y(d[1]))
+              .attr("r", 4.5)
+              .attr("fill", s.color)
+              .attr("stroke", css("--surface-1"))
+              .attr("stroke-width", 2);
+        }
+        // crosshair: snap to nearest x among series points
+        const xs = Array.from(new Set(series.flatMap((s) => s.points.map((p) => p[0])))).sort((a, b) => a - b);
+        const ch = f.g
+          .append("line")
+          .attr("y1", 0)
+          .attr("y2", f.h)
+          .attr("stroke", css("--text-muted"))
+          .attr("stroke-width", 1)
+          .attr("opacity", 0);
+        f.g
+          .append("rect")
+          .attr("width", f.w)
+          .attr("height", f.h)
+          .attr("fill", "transparent")
+          .on("pointermove", (ev) => {
+            const [mx] = d3.pointer(ev);
+            const xv = x.invert(mx);
+            const xi = xs[Math.max(0, Math.min(xs.length - 1, d3.bisectCenter(xs, xv)))];
+            ch.attr("x1", x(xi)).attr("x2", x(xi)).attr("opacity", 1);
+            const rows = series.map((s) => {
+              const p = s.points.reduce((b, q) => (Math.abs(q[0] - xi) < Math.abs(b[0] - xi) ? q : b), s.points[0]);
+              return { name: s.name, color: s.color, value: p && isNum(p[1]) ? yFmt(p[1]) : "–" };
+            });
+            tt.show(ev, (crossFmt || xFmt || ((v) => v))(xi), rows);
+          })
+          .on("pointerleave", () => {
+            ch.attr("opacity", 0);
+            tt.hide();
+          });
+      }
+
+      // ── What-if weights: re-score every MCE call in the browser exactly like optimize_mce.py's Batch.score ──
+      const PL_W = ["breadth_weight", "minhash_weight", "gini_weight", "disparity_weight", "hmp_weight"];
+      const PL_WLABEL = {
+        breadth_weight: "breadth",
+        minhash_weight: "MinHash",
+        gini_weight: "gini",
+        disparity_weight: "disparity",
+        hmp_weight: "HMP",
+      };
+      const PL_TERMS = ["complexity", "ani", "sibling", "low_abundance", "rollup"];
+      const plClip = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+      function plPrep(R) {
+        if (!R || R._A) return R;
+        const c = R.cols,
+          n = R.n;
+        const f = (k, dflt = 0) => Float64Array.from(c[k], (v) => (v == null ? dflt : v));
+        const i8 = (k) => Int8Array.from(c[k], (v) => (v ? 1 : 0));
+        const A = {
+          lvl: Int8Array.from(c.lvl),
+          par: Int32Array.from(c.par),
+          smp: Int32Array.from(c.smp),
+          name: Int32Array.from(c.name),
+          y: i8("y"),
+          keep: i8("keep"),
+          cong: i8("cong"),
+          contam: i8("contam"),
+          comp: i8("comp"),
+          act: i8("act"),
+          reads: f("reads"),
+          b: f("b"),
+          mhg: f("mhg"),
+          mhu: f("mhu"),
+          g: f("g"),
+          d: f("d"),
+          h: f("h"),
+          ps: f("ps"),
+          sps: f("sps", 1),
+          cx: f("cx"),
+          ra: f("ra"),
+          cp: f("cp"),
+          spr: f("spr"),
+          amba: f("amba"),
+          nch: Int32Array.from(c.nch),
+          low: c.low ? i8("low") : Int8Array.from(c.ra, (v) => (v < 0.03 ? 1 : 0)),
+          sibon: c.sibon ? i8("sibon") : Int8Array.from(c.spr, (v) => (v > 0.25 ? 1 : 0)),
+          cxs: c.cxs ? f("cxs") : Float64Array.from(c.cx, (v) => (v > 0.45 ? (v - 0.45) / 0.55 : 0)),
+        };
+        const k0 = [],
+          k1 = [];
+        for (let i = 0; i < n; i++) {
+          if (A.par[i] >= 0) {
+            if (A.lvl[i] === 0) k0.push(i);
+            else if (A.lvl[i] === 1) k1.push(i);
+          }
+        }
+        Object.defineProperty(R, "_A", { value: A });
+        Object.defineProperty(R, "_k0", { value: Int32Array.from(k0) });
+        Object.defineProperty(R, "_k1", { value: Int32Array.from(k1) });
+        return R;
+      }
+
+      // P = {w: {breadth_weight..}, pbw, sp, ungated, ad: {on, strength, max_penalty, minhash_relief, terms: [..]}}
+      function plScore(R, P) {
+        const A = R._A,
+          n = R.n,
+          s = new Float64Array(n),
+          mh = P.ungated ? A.mhu : A.mhg;
+        let w = PL_W.map((k) => Math.max(0, +P.w[k] || 0));
+        const T = w.reduce((a, b) => a + b, 0) || 1;
+        w = w.map((x) => x / T);
+        const pbw = +P.pbw || 0,
+          sp = +P.sp || 1,
+          hNone = P.noHmp ? R.hmp_none ?? 1 : null;
+        const ad = P.ad && P.ad.on,
+          str = ad ? +P.ad.strength : 0,
+          mp = ad ? +P.ad.max_penalty : 0,
+          rel = ad ? +P.ad.minhash_relief : 1;
+        const tm = new Set(ad ? P.ad.terms : []);
+        const tC = tm.has("complexity"),
+          tA = tm.has("ani"),
+          tS = tm.has("sibling"),
+          tL = tm.has("low_abundance"),
+          tR = tm.has("rollup");
+        for (let i = 0; i < n; i++) {
+          let wb = w[0],
+            wm = w[1],
+            wg = w[2],
+            wd = w[3],
+            wh = w[4],
+            amb = 0;
+          if (ad && A.act[i] && str > 0) {
+            amb = plClip(0.7 * A.amba[i] * (tA ? 1 : 0) + 0.3 * A.spr[i] * (tS ? 1 : 0));
+            let dB = 0,
+              dM = 0,
+              dG = 0;
+            if (tC && A.cxs[i] > 0) {
+              const sc = A.cxs[i];
+              dM += 0.14 * sc;
+              dG += 0.08 * sc;
+            }
+            if (tA && A.comp[i]) {
+              dM += 0.4 * amb;
+              dB -= 0.14 * A.cp[i];
+              dG += 0.06 * amb;
+            }
+            if (tS && A.lvl[i] === 0 && A.sibon[i]) {
+              dM += 0.1 * A.spr[i];
+              dB -= 0.05 * A.spr[i];
+            }
+            if (tL && A.low[i]) {
+              dM += 0.06;
+              dG += 0.04;
+            }
+            if (tR && A.lvl[i] !== 0 && A.nch[i] >= 2) {
+              dB += 0.08;
+              dG += 0.04;
+              dM -= 0.05;
+            }
+            if (dB || dM || dG) {
+              const xb = Math.max(0, wb + str * dB),
+                xm = Math.max(0, wm + str * dM),
+                xg = Math.max(0, wg + str * dG);
+              const tot = xb + xm + xg + wd + wh;
+              if (tot > 1e-12) {
+                wb = xb / tot;
+                wm = xm / tot;
+                wg = xg / tot;
+                wd = wd / tot;
+                wh = wh / tot;
+              }
+            }
+          }
+          let v = wb * A.b[i] + wm * mh[i] + wg * A.g[i] + wd * A.d[i] + wh * (hNone === null ? A.h[i] : hNone);
+          if (pbw > 0) v += pbw * A.ps[i];
+          if (sp !== 1 && sp > 0) v = Math.pow(plClip(v), 1 - (1 - sp) * A.sps[i]);
+          v = plClip(v);
+          if (ad && mp > 0 && str > 0 && A.act[i]) {
+            const pen = Math.min(1, Math.max(1 - mp, 1 - mp * str * amb * (1 - rel * plClip(mh[i]))));
+            v = plClip(v * pen);
+          }
+          s[i] = v;
+        }
+        for (const ks of [R._k0, R._k1])
+          for (let j = 0; j < ks.length; j++) {
+            const i = ks[j],
+              p = A.par[i];
+            if (s[i] > s[p]) s[p] = s[i];
+          }
+        return s;
+      }
+
+      // rows: Int32Array of row indices; s: scores 0..1 → cut table (thresholds between distinct scores, like cut_table)
+      function plCuts(R, s, rows) {
+        const A = R._A,
+          m = rows.length;
+        const ord = Array.from(rows).sort((a, b) => s[b] - s[a]);
+        let n1 = 0;
+        for (const i of ord) n1 += A.y[i];
+        const n0 = m - n1;
+        const thr = [],
+          tp = [],
+          fp = [];
+        let ct = 0,
+          cf = 0;
+        for (let k = 0; k < m; k++) {
+          const i = ord[k];
+          if (A.y[i]) ct++;
+          else cf++;
+          if (k === m - 1 || s[ord[k + 1]] !== s[i]) {
+            thr.push(100 * s[i]);
+            tp.push(n1 ? ct / n1 : NaN);
+            fp.push(n0 ? cf / n0 : NaN);
+          }
+        }
+        return { thr, tp, fp, n1, n0, ord };
+      }
+      function plPick(C, mode, manual) {
+        const { thr, tp, fp } = C;
+        if (!thr.length) return { cut: NaN, tp: NaN, fp: NaN };
+        let k = -1;
+        if (mode === "manual") {
+          // keep everything at/above the manual cutoff
+          let ct = NaN,
+            cf = NaN;
+          for (let i = 0; i < thr.length; i++) {
+            if (thr[i] >= manual) {
+              ct = tp[i];
+              cf = fp[i];
+            }
+          }
+          return { cut: manual, tp: isNaN(ct) ? 0 : ct, fp: isNaN(cf) ? 0 : cf };
+        }
+        if (mode === "youden") {
+          let bj = -Infinity;
+          for (let i = 0; i < thr.length; i++) {
+            const j = tp[i] - fp[i];
+            if (j > bj) {
+              bj = j;
+              k = i;
+            }
+          }
+        } else if (mode === "tp99") {
+          for (let i = 0; i < thr.length; i++)
+            if (tp[i] >= 0.99 - 1e-12) {
+              k = i;
+              break;
+            }
+        } else if (mode === "tp995") {
+          for (let i = 0; i < thr.length; i++)
+            if (tp[i] >= 0.995 - 1e-12) {
+              k = i;
+              break;
+            }
+        } else if (mode === "fp1") {
+          for (let i = 0; i < thr.length; i++) if (fp[i] <= 0.01 + 1e-12) k = i;
+        } else if (mode === "fp01") {
+          for (let i = 0; i < thr.length; i++) if (fp[i] <= 0.001 + 1e-12) k = i;
+        }
+        return k < 0 ? { cut: NaN, tp: NaN, fp: NaN } : { cut: thr[k], tp: tp[k], fp: fp[k] };
+      }
+      function plAUC(R, s, rows) {
+        const A = R._A,
+          ord = Array.from(rows).sort((a, b) => s[a] - s[b]);
+        let n1 = 0,
+          rs = 0;
+        const m = ord.length;
+        for (let k = 0; k < m; ) {
+          let e = k;
+          while (e + 1 < m && s[ord[e + 1]] === s[ord[k]]) e++;
+          const r = (k + e) / 2 + 1;
+          for (let q = k; q <= e; q++)
+            if (A.y[ord[q]]) {
+              n1++;
+              rs += r;
+            }
+          k = e + 1;
+        }
+        const n0 = m - n1;
+        return n1 && n0 ? (rs - (n1 * (n1 + 1)) / 2) / (n1 * n0) : NaN;
+      }
+      // full evaluation of one parameter set on a row set
+      function plEval(R, s, rows, mode, manual) {
+        const A = R._A,
+          C = plCuts(R, s, rows),
+          pk = plPick(C, mode, manual);
+        let ncong = 0,
+          cong = 0,
+          pass = 0;
+        for (const i of rows) {
+          const ps = 100 * s[i] >= pk.cut;
+          if (ps) pass++;
+          if (!A.y[i] && A.cong[i]) {
+            ncong++;
+            if (ps) cong++;
+          }
+        }
+        return {
+          ...pk,
+          j: pk.tp - pk.fp,
+          auc: plAUC(R, s, rows),
+          n1: C.n1,
+          n0: C.n0,
+          ncong,
+          cong,
+          pass,
+          roc: C.fp.map((f, i) => [f, C.tp[i]]),
+        };
+      }
+      function plClampCut(v, clamp) {
+        if (!isFinite(v) || !clamp) return v;
+        return Math.min(clamp[1], Math.max(clamp[0], Math.ceil(v * 100) / 100));
+      }
+
+      // ── charts ──
+      function plHist(el, tt, { tp, fp, cut, base }) {
+        const f = frame(el, { height: 260, m: { t: 14, r: 16, b: 40, l: 52 } });
+        const x = d3.scaleLinear().domain([0, 100]).range([0, f.w]);
+        const bins = d3
+          .bin()
+          .domain([0, 100])
+          .thresholds(d3.range(0, 100, 2.5));
+        const bt = bins(tp),
+          bf = bins(fp);
+        const nt = Math.max(1, tp.length),
+          nf = Math.max(1, fp.length);
+        const ymax = Math.max(
+          0.05,
+          d3.max(bt, (b) => b.length / nt),
+          d3.max(bf, (b) => b.length / nf),
+        );
+        const y = d3
+          .scaleLinear()
+          .domain([0, ymax * 1.08])
+          .range([f.h, 0]);
+        yGrid(f.g, y, f.w, d3.format(".0%"));
+        f.g
+          .append("g")
+          .attr("class", "axis")
+          .attr("transform", `translate(0,${f.h})`)
+          .call(d3.axisBottom(x).ticks(10))
+          .call((s) => s.select(".domain").attr("stroke", css("--hair")));
+        axLabel(f, "TASS", "x");
+        axLabel(f, "share of calls", "y");
+        const area = (bs, n, col) => {
+          const pts = [[0, 0]];
+          for (const b of bs) {
+            pts.push([b.x0, b.length / n], [b.x1, b.length / n]);
+          }
+          pts.push([100, 0]);
+          f.g
+            .append("path")
+            .attr(
+              "d",
+              d3
+                .line()
+                .x((d) => x(d[0]))
+                .y((d) => y(d[1]))(pts),
+            )
+            .attr("fill", col)
+            .attr("fill-opacity", 0.22)
+            .attr("stroke", col)
+            .attr("stroke-width", 1.6);
+        };
+        area(bf, nf, css("--fp"));
+        area(bt, nt, css("--tp"));
+        if (isNum(base))
+          f.g
+            .append("line")
+            .attr("x1", x(base))
+            .attr("x2", x(base))
+            .attr("y1", 0)
+            .attr("y2", f.h)
+            .attr("stroke", css("--text-muted"))
+            .attr("stroke-dasharray", "2 3");
+        if (isNum(cut)) {
+          f.g
+            .append("line")
+            .attr("x1", x(cut))
+            .attr("x2", x(cut))
+            .attr("y1", 0)
+            .attr("y2", f.h)
+            .attr("stroke", css("--text-primary"))
+            .attr("stroke-width", 1.5)
+            .attr("stroke-dasharray", "6 3");
+          f.g
+            .append("text")
+            .attr("class", "dlabel")
+            .attr("x", x(cut) + 4)
+            .attr("y", 10)
+            .text(`cutoff ${cut.toFixed(1)}`);
+        }
+        f.g
+          .append("rect")
+          .attr("width", f.w)
+          .attr("height", f.h)
+          .attr("fill", "transparent")
+          .on("pointermove", (ev) => {
+            const v = x.invert(d3.pointer(ev)[0]);
+            const b = bt.find((b) => v >= b.x0 && v < b.x1) || bt[bt.length - 1];
+            const i = bt.indexOf(b);
+            tt.show(ev, `TASS ${b.x0}–${b.x1}`, [
+              { name: "true calls", color: css("--tp"), value: `${bt[i].length}` },
+              { name: "false calls", color: css("--fp"), value: `${bf[i].length}` },
+            ]);
+          })
+          .on("pointerleave", () => tt.hide());
+      }
+      function plSens(el, tt, rows) {
+        const f = frame(el, { height: 34 + rows.length * 26, m: { t: 8, r: 54, b: 26, l: 110 } });
+        const lim = Math.max(0.005, d3.max(rows, (r) => Math.max(Math.abs(r.up), Math.abs(r.dn))) || 0.005);
+        const x = d3.scaleLinear().domain([-lim, lim]).nice().range([0, f.w]);
+        const y = d3
+          .scaleBand()
+          .domain(rows.map((r) => r.label))
+          .range([0, f.h])
+          .padding(0.25);
+        f.g
+          .append("g")
+          .attr("class", "axis")
+          .attr("transform", `translate(0,${f.h})`)
+          .call(d3.axisBottom(x).ticks(5).tickFormat(d3.format("+.3f")));
+        f.g.append("g").attr("class", "axis").call(d3.axisLeft(y).tickSize(0)).select(".domain").remove();
+        f.g
+          .append("line")
+          .attr("x1", x(0))
+          .attr("x2", x(0))
+          .attr("y1", 0)
+          .attr("y2", f.h)
+          .attr("stroke", css("--hair"));
+        const good = css("--good") || "#1baf7a",
+          bad = css("--critical") || "#d03b3b";
+        for (const r of rows) {
+          const hb = y.bandwidth() / 2;
+          for (const [v, off, nm] of [
+            [r.up, 0, `+${r.step}`],
+            [r.dn, hb, `−${r.step}`],
+          ]) {
+            if (!isNum(v) || Math.abs(v) < 1e-9) continue;
+            f.g
+              .append("rect")
+              .attr("x", Math.min(x(0), x(v)))
+              .attr("width", Math.max(1, Math.abs(x(v) - x(0))))
+              .attr("y", y(r.label) + off)
+              .attr("height", hb - 1)
+              .attr("rx", 2)
+              .attr("fill", v >= 0 ? good : bad)
+              .attr("opacity", off ? 0.55 : 0.9)
+              .on("mousemove", (ev) =>
+                tt.show(ev, `${r.label} ${nm}`, [
+                  { name: "change in J", value: d3.format("+.4f")(v) },
+                  { name: "J", value: r.j0.toFixed(4) },
+                ]),
+              )
+              .on("mouseleave", () => tt.hide());
+          }
+        }
+      }
+
+      // ════════════════════════════════════════════════════════════════════════════
+      // TASS Weight Lab app (EXPERIMENTAL) -- vanilla JS on top of the scoring core above
+      // ════════════════════════════════════════════════════════════════════════════
+      const $ = (s, el = document) => el.querySelector(s);
+      const esc = (s) =>
+        String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      const pct = (v) => (isNum(v) ? (100 * v).toFixed(1) + "%" : "–");
+      const LVL = { strain: 0, species: 1, genus: 2 },
+        LVL_NAMES = ["strain", "species", "genus"],
+        LVL_KEYS = ["key", "subkey", "toplevelkey"];
+      const DEFAULT_W = {
+        breadth_weight: 0.27,
+        minhash_weight: 0.31,
+        gini_weight: 0.42,
+        disparity_weight: 0,
+        hmp_weight: 0,
+      };
+      const LAB = {
+        files: [],
+        rows: [],
+        metas: {},
+        truthFiles: [],
+        presets: [],
+        R: null,
+        res: null,
+        base: null,
+        baseLabel: "",
+        fitting: false,
+      };
+      const ST = {
+        w: { ...DEFAULT_W },
+        pbw: 0,
+        sp: 1,
+        ungated: false,
+        noHmp: false,
+        ad: { on: false, strength: 1, max_penalty: 0.35, minhash_relief: 1, terms: PL_TERMS.slice() },
+        sample: "all",
+        st: "all",
+        level: 1,
+        bg: "exclude",
+        minReads: 0,
+        cutMode: "youden",
+        manual: 50,
+        ch: "all",
+        q: "",
+        chLimit: 60,
+        exSt: "",
+        exPlat: "illumina",
+        exFallback: false,
+        exMol: "",
+        exClamp: false,
+      };
+      let tt;
+
+      // ── parsing ──────────────────────────────────────────────────────────────────
+      function parseProfile(name, text) {
+        let meta = {};
+        const body = [];
+        for (const ln of text.split(/\r?\n/)) {
+          if (ln.startsWith("# meta=")) {
+            try {
+              meta = JSON.parse(ln.slice(7));
+            } catch (e) {}
+          } else if (ln.startsWith("#") || !ln.trim()) continue;
+          else body.push(ln);
+        }
+        if (!body.length) return null;
+        const hdr = body[0].split("\t");
+        if (!hdr.includes("mhg") || !hdr.includes("node")) return null;
+        const rows = body.slice(1).map((ln) => {
+          const p = ln.split("\t"),
+            r = {};
+          hdr.forEach((h, i) => (r[h] = p[i]));
+          r._file = name;
+          return r;
+        });
+        return { name, meta, rows };
+      }
+      function parseTruth(name, text) {
+        // taxid / accession list (optional label|abundance column) or a Kraken2 report (species >= min reads)
+        const lines = text.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#"));
+        const set = new Set(),
+          neg = new Set();
+        let kind = "list";
+        const minK2 = +($("#k2min") ? $("#k2min").value : 10) || 10;
+        const f0 = (lines[0] || "").split("\t");
+        if (f0.length >= 6 && /^\s*[\d.]+$/.test(f0[0]) && /^([URDKPCOFGS]\d*|-)$/.test(f0[3].trim())) {
+          kind = "kraken2 report";
+          for (const l of lines) {
+            const p = l.split("\t");
+            if (p.length >= 6 && p[3].trim().startsWith("S") && +p[1] >= minK2) set.add(p[4].trim());
+          }
+        } else {
+          const hdr = f0.map((s) => s.trim().toLowerCase()),
+            hasH = hdr.some((h) => ["taxid", "tax_id", "accession", "label", "abundance"].includes(h));
+          const idc = hasH
+            ? ["taxid", "tax_id", "accession", "id"].map((c) => hdr.indexOf(c)).filter((i) => i >= 0)
+            : [0];
+          const lab = hasH ? hdr.indexOf("label") : -1,
+            ab = hasH ? hdr.indexOf("abundance") : f0.length > 1 && isFinite(+f0[1]) ? 1 : -1;
+          for (const l of hasH ? lines.slice(1) : lines) {
+            const p = l.split("\t");
+            let t = true;
+            if (lab >= 0) t = /^(true|1|yes|tp|present|t)$/i.test((p[lab] || "").trim());
+            else if (ab >= 0) t = +p[ab] > 0;
+            for (const c of idc) if (p[c]) (t ? set : neg).add(p[c].trim().replace(/\.\d+$/, ""));
+          }
+        }
+        return { name, kind, set, neg };
+      }
+      function addFile(name, text) {
+        const t = text.trimStart();
+        if (t.startsWith("{")) {
+          // thresholds JSON -> presets
+          try {
+            const J = JSON.parse(text);
+            addPresetsFromJSON(J, name);
+            return "thresholds JSON";
+          } catch (e) {
+            return "unreadable JSON";
+          }
+        }
+        const p = parseProfile(name, text);
+        if (p) {
+          LAB.files = LAB.files.filter((f) => f.name !== name).concat([p]);
+          return `profile (${p.rows.length} rows)`;
+        }
+        const tr = parseTruth(name, text);
+        if (tr.set.size) {
+          LAB.truthFiles.push(tr);
+          return `truth list: ${tr.set.size} ${tr.kind === "list" ? "ids" : "species"} (${tr.kind})`;
+        }
+        return "not recognised";
+      }
+      function addPresetsFromJSON(J, name) {
+        for (const [k, e] of Object.entries(J)) {
+          if (k.startsWith("_") || !e || !e.best_weights) continue;
+          LAB.presets.push({ id: `${name}|${k}`, label: `${k} · ${name}`, weights: e.best_weights });
+          if (e.adaptive && e.adaptive.best_weights)
+            LAB.presets.push({
+              id: `${name}|${k}|adaptive`,
+              label: `${k} · adaptive · ${name}`,
+              weights: {
+                ...e.adaptive.best_weights,
+                adaptive: true,
+                ...Object.fromEntries(
+                  Object.entries(e.adaptive.adaptive_tass || {}).map(([a, b]) => ["adaptive_" + a, b]),
+                ),
+              },
+            });
+        }
+      }
+
+      // ── model: profiles -> replay arrays (same columns as optimize_mce's replay.json) ──
+      function rebuild() {
+        const rows = LAB.files.flatMap((f) => f.rows);
+        LAB.metas = Object.fromEntries(LAB.files.map((f) => [f.meta.sample || f.name, f.meta]));
+        // optional relabel from uploaded truth lists
+        const truth = LAB.truthFiles.length ? new Set(LAB.truthFiles.flatMap((t) => [...t.set])) : null;
+        const idx = new Map(rows.map((r, i) => [r.node, i]));
+        const labels = rows.map((r) => r.label || "unknown");
+        if (truth && $("#truthApply") && $("#truthApply").checked) {
+          const direct = rows.map((r) => truth.has(String(r.taxid)));
+          rows.forEach((r, i) => (labels[i] = "false"));
+          rows.forEach((r, i) => {
+            if (!direct[i]) return;
+            labels[i] = "true";
+            let p = idx.get(r.parent);
+            while (p !== undefined) {
+              labels[p] = "true";
+              p = idx.get(rows[p].parent);
+            }
+          });
+          rows.forEach((r, i) => {
+            const p = idx.get(r.parent);
+            if (r.level === "strain" && p !== undefined && direct[p]) labels[i] = "true";
+          });
+        }
+        const samples = Array.from(new Set(rows.map((r) => r.sample)));
+        const sidx = new Map(samples.map((s, i) => [s, i]));
+        const names = Array.from(new Set(rows.map((r) => r.name)));
+        const nidx = new Map(names.map((s, i) => [s, i]));
+        const num = (k, d = 0) =>
+          rows.map((r) => {
+            const v = parseFloat(r[k]);
+            return isFinite(v) ? v : d;
+          });
+        const cols = {
+          lvl: rows.map((r) => LVL[r.level] ?? 1),
+          par: rows.map((r) => idx.get(r.parent) ?? -1),
+          smp: rows.map((r) => sidx.get(r.sample)),
+          name: rows.map((r) => nidx.get(r.name)),
+          taxid: rows.map((r) => r.taxid),
+          reads: num("reads"),
+          y: labels.map((l) => (l === "true" ? 1 : 0)),
+          keep: labels.map(() => 1),
+          cong: num("cong"),
+          contam: rows.map(() => 0),
+          b: num("b"),
+          mhg: num("mhg"),
+          mhu: num("mhu"),
+          g: num("g"),
+          d: num("d"),
+          h: num("h"),
+          ps: num("ps"),
+          sps: num("sps", 1),
+          cx: num("cx"),
+          ra: num("ra"),
+          cp: num("cp"),
+          comp: num("comp"),
+          spr: num("spr"),
+          amba: num("amba"),
+          nch: num("nch"),
+          act: num("act", 1),
+          low: num("low"),
+          sibon: num("sibon"),
+          cxs: num("cxs"),
+        };
+        const R = {
+          n: rows.length,
+          cols,
+          names,
+          levels: LVL_KEYS,
+          hmp_none: 1 - Math.pow(1 - 0.9986501019683699, 2),
+          samples: samples.map((s) => {
+            const m = LAB.metas[s] || {};
+            return { name: s, sampletype: m.sampletype || "unknown", platform: m.platform || "", lab: "" };
+          }),
+          labels,
+          tass: num("tass", NaN),
+        };
+        LAB.R = plPrep(R);
+        LAB.rows = rows;
+        // presets: shipped default + each profile's as-run weights
+        const seen = new Set(LAB.presets.map((p) => p.id));
+        const add = (p) => {
+          if (!seen.has(p.id)) {
+            LAB.presets.push(p);
+            seen.add(p.id);
+          }
+        };
+        add({
+          id: "default",
+          label: "TaxTriage defaults (0.27 / 0.31 / 0.42)",
+          weights: { ...DEFAULT_W, score_power: 0.7 },
+        });
+        for (const [s, m] of Object.entries(LAB.metas)) {
+          if (!m.weights) continue;
+          // the stored tass_score is the standard score: 'as run' is the run's weights without the adaptive layer
+          add({
+            id: "asrun|" + JSON.stringify(m.weights) + m.ungated_minhash,
+            label: `as run (${m.sampletype || "?"}, ${s})`,
+            weights: { ...m.weights, ungated_minhash: m.ungated_minhash },
+          });
+          if (m.adaptive_tass)
+            add({
+              id: "asrunad|" + JSON.stringify([m.weights, m.adaptive_tass]),
+              label: `as run · adaptive (${m.sampletype || "?"}, ${s})`,
+              weights: {
+                ...m.weights,
+                ungated_minhash: m.ungated_minhash,
+                adaptive: true,
+                adaptive_strength: m.adaptive_tass.strength,
+                adaptive_max_penalty: m.adaptive_tass.max_penalty,
+                adaptive_minhash_relief: m.adaptive_tass.minhash_relief ?? 1,
+                adaptive_terms: (m.adaptive_tass.terms || []).join(","),
+              },
+            });
+        }
+        const plats = Array.from(new Set(R.samples.map((s) => s.platform).filter(Boolean)));
+        if (plats.length === 1) ST.exPlat = plats[0];
+        renderData();
+        renderControls();
+        if (!LAB.base) {
+          const p = LAB.presets.find((x) => x.id.startsWith("asrun|")) || LAB.presets[0];
+          if (p) {
+            loadPreset(p.id);
+            return;
+          }
+        }
+        schedule();
+      }
+
+      // ── state <-> scoring params ────────────────────────────────────────────────
+      function params() {
+        return {
+          w: { ...ST.w },
+          pbw: ST.pbw,
+          sp: ST.sp,
+          ungated: ST.ungated,
+          noHmp: ST.noHmp,
+          ad: { ...ST.ad, terms: ST.ad.terms.slice() },
+        };
+      }
+      function fromWeights(w) {
+        const terms = w.adaptive_terms
+          ? String(w.adaptive_terms)
+              .split(",")
+              .map((s) => s.trim())
+              .filter((t) => PL_TERMS.includes(t))
+          : PL_TERMS.slice();
+        return {
+          w: Object.fromEntries(
+            PL_W.map((k) => [
+              k,
+              +(+w[k] || (k === "disparity_weight" ? +w.disparity_score_weight || 0 : 0)).toFixed(4),
+            ]),
+          ),
+          pbw: +(+w.plasmid_bonus_weight || 0).toFixed(4),
+          sp: +(+(w.score_power ?? 1)).toFixed(4),
+          ungated: !!w.ungated_minhash,
+          noHmp: ST.noHmp,
+          ad: {
+            on: !!w.adaptive,
+            strength: +(w.adaptive_strength ?? 1),
+            max_penalty: +(w.adaptive_max_penalty ?? 0.35),
+            minhash_relief: +(w.adaptive_minhash_relief ?? 1),
+            terms,
+          },
+        };
+      }
+      function loadPreset(id) {
+        const p = LAB.presets.find((x) => x.id === id);
+        if (!p) return;
+        const P = fromWeights(p.weights);
+        Object.assign(ST.w, P.w);
+        ST.pbw = P.pbw;
+        ST.sp = P.sp;
+        ST.ungated = P.ungated;
+        Object.assign(ST.ad, P.ad);
+        LAB.base = P;
+        LAB.baseLabel = p.label;
+        renderControls();
+        schedule();
+      }
+      function rowsFor(level, sample) {
+        const R = LAB.R,
+          A = R._A,
+          out = [];
+        for (let i = 0; i < R.n; i++) {
+          if (A.lvl[i] !== level) continue;
+          const lab = R.labels[i];
+          if (lab === "unknown") continue;
+          if (lab === "background" && ST.bg === "exclude") continue;
+          const sm = R.samples[A.smp[i]];
+          if ((sample ?? ST.sample) !== "all" && sm.name !== (sample ?? ST.sample)) continue;
+          if (ST.st !== "all" && sm.sampletype !== ST.st) continue;
+          if (ST.minReads > 0 && A.y[i] && A.reads[i] < ST.minReads) continue;
+          out.push(i);
+        }
+        return Int32Array.from(out);
+      }
+      function syncY() {
+        const R = LAB.R,
+          A = R._A;
+        for (let i = 0; i < R.n; i++)
+          A.y[i] = R.labels[i] === "true" || (R.labels[i] === "background" && ST.bg === "true") ? 1 : 0;
+      }
+
+      // ── run + draw ──────────────────────────────────────────────────────────────
+      let _raf = null;
+      function schedule() {
+        if (_raf) return;
+        _raf = requestAnimationFrame(() => {
+          _raf = null;
+          run();
+        });
+      }
+      function run() {
+        const R = LAB.R;
+        if (!R || !R.n) {
+          $("#results").innerHTML = '<p class="muted">Load one or more profiles to start.</p>';
+          return;
+        }
+        syncY();
+        const rows = rowsFor(ST.level),
+          A = R._A,
+          P = params(),
+          B = { ...(LAB.base || P), noHmp: ST.noHmp };
+        const sc = plScore(R, P),
+          sb = plScore(R, B);
+        const n1 = rows.reduce((a, i) => a + A.y[i], 0),
+          n0 = rows.length - n1;
+        if (!n1 || !n0) {
+          $("#results").innerHTML = `<p class="warn">This selection has ${n1} true and ${n0} false calls at ${
+            LVL_NAMES[ST.level]
+          } level; both are needed. Load a truth list, include background, or widen the filters.</p>`;
+          return;
+        }
+        const cur = plEval(R, sc, rows, ST.cutMode, ST.manual),
+          base = plEval(R, sb, rows, ST.cutMode, ST.manual);
+        const bySample = [];
+        for (const s of ST.sample === "all" ? R.samples.map((x) => x.name) : [ST.sample]) {
+          const r = rowsFor(ST.level, s);
+          if (!r.length) continue;
+          let t1 = 0;
+          for (const i of r) t1 += A.y[i];
+          let tk = 0,
+            fk = 0;
+          for (const i of r) {
+            const k = 100 * sc[i] >= cur.cut;
+            if (A.y[i]) tk += k;
+            else fk += k;
+          }
+          const e = t1 && r.length - t1 ? plEval(R, sc, r, ST.cutMode, ST.manual) : null;
+          bySample.push({
+            s,
+            n1: t1,
+            n0: r.length - t1,
+            tk,
+            fk,
+            own: e ? e.cut : NaN,
+            st: (R.samples.find((x) => x.name === s) || {}).sampletype,
+          });
+        }
+        const ch = [],
+          cnt = { all: 0, gainTP: 0, lostTP: 0, newFP: 0, goneFP: 0 },
+          org = new Map();
+        for (const i of rows) {
+          const c = 100 * sc[i],
+            b = 100 * sb[i],
+            pc = c >= cur.cut,
+            pb = b >= base.cut,
+            y = A.y[i],
+            nm = R.names[A.name[i]];
+          if (!y) {
+            const o = org.get(nm) || { name: nm, n: 0, pass: 0, bpass: 0, max: 0, cong: 0 };
+            o.n++;
+            o.pass += pc;
+            o.bpass += pb;
+            if (pc) o.max = Math.max(o.max, c);
+            o.cong |= A.cong[i];
+            org.set(nm, o);
+          }
+          if (pc === pb) continue;
+          const kind = y ? (pc ? "gainTP" : "lostTP") : pc ? "newFP" : "goneFP";
+          cnt.all++;
+          cnt[kind]++;
+          ch.push({ i, kind, y, c, b, name: nm, sample: R.samples[A.smp[i]].name, reads: A.reads[i], cong: A.cong[i] });
+        }
+        ch.sort((x, z) => Math.abs(z.c - z.b) - Math.abs(x.c - x.b));
+        const fpOrgs = Array.from(org.values())
+          .filter((o) => o.pass || o.bpass)
+          .sort((x, z) => z.pass - x.pass || z.max - x.max);
+        const jOf = (Q) => plEval(R, plScore(R, Q), rows, ST.cutMode === "manual" ? "youden" : ST.cutMode, ST.manual).j;
+        const j0 = ST.cutMode === "manual" ? plEval(R, sc, rows, "youden", 0).j : cur.j,
+          sens = [];
+        const nudge = (label, step, set) => {
+          const up = params(),
+            dn = params();
+          set(up, step);
+          set(dn, -step);
+          sens.push({ label, step, j0, up: jOf(up) - j0, dn: jOf(dn) - j0 });
+        };
+        for (const k of PL_W)
+          nudge(PL_WLABEL[k], 0.05, (Q, d) => {
+            Q.w[k] = Math.max(0, (+Q.w[k] || 0) + d);
+          });
+        nudge("score power", 0.05, (Q, d) => {
+          Q.sp = Math.min(1, Math.max(0.3, Q.sp + d));
+        });
+        if (ST.ad.on) {
+          nudge("strength", 0.1, (Q, d) => {
+            Q.ad.strength = Math.min(1, Math.max(0, Q.ad.strength + d));
+          });
+          nudge("max_penalty", 0.1, (Q, d) => {
+            Q.ad.max_penalty = Math.min(0.9, Math.max(0, Q.ad.max_penalty + d));
+          });
+          nudge("MinHash relief", 0.1, (Q, d) => {
+            Q.ad.minhash_relief = Math.min(1, Math.max(0, Q.ad.minhash_relief + d));
+          });
+        }
+        const tpS = [],
+          fpS = [];
+        for (const i of rows) (A.y[i] ? tpS : fpS).push(100 * sc[i]);
+        LAB.res = { cur, base, bySample, ch, cnt, fpOrgs, sens, tpS, fpS, rows, sc };
+        renderResults();
+      }
+      function tile(label, value, delta, good) {
+        return `<div class="tile"><div class="label">${label}</div><div class="value">${value}</div><div class="note" style="color:${
+          good === undefined ? "var(--muted)" : good ? "var(--good)" : "var(--bad)"
+        }">${delta || ""}</div></div>`;
+      }
+      function dlt(x, y, f, better) {
+        if (!isNum(x) || !isNum(y) || Math.abs(x - y) < 1e-9) return ["same as baseline", undefined];
+        const v = x - y;
+        return [`${v > 0 ? "+" : ""}${f(v)} vs baseline`, better > 0 ? v > 0 : v < 0];
+      }
+      function renderResults() {
+        const r = LAB.res,
+          c = r.cur,
+          b = r.base,
+          pp = (v) => (100 * v).toFixed(1) + " pts";
+        const T = [
+          [
+            "cutoff",
+            isNum(c.cut) ? c.cut.toFixed(1) : "–",
+            [isNum(b.cut) ? "baseline " + b.cut.toFixed(1) : "", undefined],
+          ],
+          ["true calls kept", pct(c.tp), dlt(c.tp, b.tp, pp, 1)],
+          ["false calls kept", pct(c.fp), dlt(c.fp, b.fp, pp, -1)],
+          ["J (TP − FP kept)", isNum(c.j) ? c.j.toFixed(3) : "–", dlt(c.j, b.j, (v) => v.toFixed(3), 1)],
+          ["AUC", isNum(c.auc) ? c.auc.toFixed(4) : "–", dlt(c.auc, b.auc, (v) => v.toFixed(4), 1)],
+          [
+            "congener false calls kept",
+            c.ncong ? `${c.cong} / ${c.ncong}` : "–",
+            c.ncong ? dlt(c.cong, b.cong, (v) => String(v), -1) : ["", undefined],
+          ],
+        ];
+        const chf = r.ch.filter(
+          (x) =>
+            (ST.ch === "all" || x.kind === ST.ch) &&
+            (!ST.q || (x.name + x.sample).toLowerCase().includes(ST.q.toLowerCase())),
+        );
+        const what = {
+          gainTP: "true call now passes",
+          lostTP: "true call now missed",
+          newFP: "false call now passes",
+          goneFP: "false call now removed",
+        };
+        $("#results").innerHTML = `
+    <div class="tiles">${T.map((t) => tile(t[0], t[1], t[2][0], t[2][1])).join("")}</div>
+    <p class="muted small">${c.n1} true and ${c.n0} false calls at ${
+      LVL_NAMES[ST.level]
+    } level in this selection. Deltas compare with the baseline (${esc(
+      LAB.baseLabel || "–",
+    )}), its cutoff picked by the same rule.</p>
+    <div class="grid2"><div><h3>Scores of true and false calls</h3><div class="legend"><span><i style="background:var(--tp)"></i>true</span><span><i style="background:var(--fp)"></i>false</span><span><i class="ln"></i>cutoff</span><span><i class="ln dot"></i>baseline cutoff</span></div><div class="chart" id="chHist"></div></div>
+      <div><h3>ROC</h3><div class="legend"><span><i style="background:var(--accent)"></i>your weights</span><span><i style="background:var(--muted)"></i>baseline</span></div><div class="chart" id="chRoc"></div></div></div>
+    <h3>Which slider matters here</h3><p class="muted small">Change in J (cutoff re-picked) if each setting moves up or down by the step shown.</p><div class="chart" id="chSens"></div>
+    <h3>Per sample</h3><div class="tw"><table><thead><tr><th>Sample</th><th>type</th><th class="n">true / false</th><th class="n">TP kept</th><th class="n">FP kept</th><th class="n">own best cutoff</th></tr></thead><tbody>
+      ${r.bySample
+        .map(
+          (s) =>
+            `<tr><td>${esc(s.s)}</td><td>${esc(s.st)}</td><td class="n">${s.n1} / ${s.n0}</td><td class="n">${
+              s.n1 ? s.tk + " / " + s.n1 : "–"
+            }</td><td class="n">${s.n0 ? s.fk + " / " + s.n0 : "–"}</td><td class="n">${
+              isNum(s.own) ? s.own.toFixed(1) : "–"
+            }</td></tr>`,
+        )
+        .join("")}</tbody></table></div>
+    <h3>Calls that change against the baseline</h3>
+    <div class="row">${[
+      ["all", "all"],
+      ["gainTP", "true gained"],
+      ["lostTP", "true lost"],
+      ["newFP", "false added"],
+      ["goneFP", "false removed"],
+    ]
+      .map(
+        ([k, l]) =>
+          `<button class="seg ${ST.ch === k ? "on" : ""}" data-ch="${k}">${l} <span class="muted">${
+            r.cnt[k] || 0
+          }</span></button>`,
+      )
+      .join("")}
+      <input id="q" placeholder="find organism or sample" value="${esc(ST.q)}"></div>
+    <div class="tw"><table><thead><tr><th>Organism</th><th>Sample</th><th>Truth</th><th class="n">reads</th><th class="n">baseline</th><th class="n">yours</th><th>Change</th></tr></thead><tbody>
+      ${chf
+        .slice(0, ST.chLimit)
+        .map(
+          (x) =>
+            `<tr><td>${esc(x.name)}${x.cong ? ' <span class="muted">· congener</span>' : ""}</td><td>${esc(
+              x.sample,
+            )}</td><td><span class="pill ${x.y ? "tp" : "fp"}">${x.y ? "true" : "false"}</span></td><td class="n">${
+              x.reads
+            }</td><td class="n">${x.b.toFixed(1)}</td><td class="n">${x.c.toFixed(1)}</td><td>${
+              what[x.kind]
+            }</td></tr>`,
+        )
+        .join("")}</tbody></table></div>
+    ${
+      chf.length > ST.chLimit
+        ? `<p class="small muted">Showing ${ST.chLimit} of ${chf.length}. <a href="#" id="more">show more</a></p>`
+        : ""
+    }
+    <h3>False calls still passing, by organism</h3><div class="tw"><table><thead><tr><th>Organism</th><th class="n">passing</th><th class="n">of</th><th class="n">highest TASS</th><th class="n">baseline passing</th><th></th></tr></thead><tbody>
+      ${r.fpOrgs
+        .slice(0, 25)
+        .map(
+          (o) =>
+            `<tr><td>${esc(o.name)}</td><td class="n">${o.pass}</td><td class="n">${
+              o.n
+            }</td><td class="n">${o.max.toFixed(1)}</td><td class="n">${o.bpass}</td><td class="muted">${
+              o.cong ? "congener" : ""
+            }</td></tr>`,
+        )
+        .join("")}</tbody></table></div>`;
+        for (const bt of document.querySelectorAll("[data-ch]"))
+          bt.onclick = () => {
+            ST.ch = bt.dataset.ch;
+            renderResults();
+          };
+        const q = $("#q");
+        q.oninput = () => {
+          ST.q = q.value;
+          const p = q.selectionStart;
+          renderResults();
+          const q2 = $("#q");
+          q2.focus();
+          q2.setSelectionRange(p, p);
+        };
+        if ($("#more"))
+          $("#more").onclick = (e) => {
+            e.preventDefault();
+            ST.chLimit += 100;
+            renderResults();
+          };
+        plHist($("#chHist"), tt, { tp: r.tpS, fp: r.fpS, cut: c.cut, base: b.cut });
+        lineChart($("#chRoc"), tt, {
+          series: [
+            { name: "baseline", color: css("--muted"), points: [[0, 0], ...b.roc], thin: true },
+            { name: "your weights", color: css("--accent"), points: [[0, 0], ...c.roc] },
+          ],
+          xDomain: [0, 1],
+          yDomain: [0, 1],
+          xLabel: "false calls kept",
+          yLabel: "true calls kept",
+          xFmt: d3.format(".0%"),
+          yFmt: d3.format(".1%"),
+          height: 260,
+          diag: true,
+        });
+        plSens($("#chSens"), tt, r.sens);
+        renderExport();
+      }
+
+      // ── controls ─────────────────────────────────────────────────────────────────
+      function slider(id, label, val, min, max, step, title = "") {
+        return `<div class="sl" title="${esc(
+          title,
+        )}"><label for="${id}">${label}</label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><input type="number" id="${id}_n" min="${min}" max="${max}" step="${step}" value="${val}"><span class="share" id="${id}_s"></span></div>`;
+      }
+      function renderControls() {
+        const R = LAB.R,
+          types = R ? Array.from(new Set(R.samples.map((s) => s.sampletype))).sort() : [];
+        $("#controls").innerHTML = `
+    <div class="box"><div class="h">Start from</div><select id="preset" style="width:100%">${LAB.presets
+      .map((p) => `<option value="${esc(p.id)}">${esc(p.label)}</option>`)
+      .join("")}</select>
+      <div class="row"><button id="loadP">Load into sliders</button><button id="setBase" title="compare against the sliders as they are now">Set as baseline</button></div>
+      <div class="small muted">Baseline: ${esc(LAB.baseLabel || "–")}</div></div>
+    <div class="box"><div class="h">Weights <span class="muted">(share after normalising)</span></div>
+      ${PL_W.map((k) => slider("w_" + k, PL_WLABEL[k], ST.w[k], 0, 1, 0.005)).join("")}
+      ${slider("pbw", "plasmid bonus", ST.pbw, 0, 0.5, 0.005)}${slider("sp", "score power", ST.sp, 0.3, 1, 0.005)}
+      <div class="row"><label><input type="checkbox" id="ungated" ${
+        ST.ungated ? "checked" : ""
+      }> ungated MinHash</label>
+        <label title="TaxTriage gives every organism the same HMP value when the sample type has no HMP data"><input type="checkbox" id="noHmp" ${
+          ST.noHmp ? "checked" : ""
+        }> no HMP data (unknown type)</label></div></div>
+    <div class="box"><div class="h"><label><input type="checkbox" id="adOn" ${
+      ST.ad.on ? "checked" : ""
+    }> Adaptive layer (<code>--adaptive_tass</code>)</label></div>
+      ${
+        ST.ad.on
+          ? slider("adS", "strength", ST.ad.strength, 0, 1, 0.01) +
+            slider("adP", "max_penalty", ST.ad.max_penalty, 0, 0.9, 0.01) +
+            slider(
+              "adR",
+              "MinHash relief",
+              ST.ad.minhash_relief,
+              0,
+              1,
+              0.01,
+              "how much the call's own MinHash offsets its ambiguity penalty (1 = original formula)",
+            ) +
+            `<div class="row small">${PL_TERMS.map(
+              (t) =>
+                `<label><input type="checkbox" class="term" value="${t}" ${
+                  ST.ad.terms.includes(t) ? "checked" : ""
+                }> ${t}</label>`,
+            ).join("")}</div>`
+          : ""
+      }</div>
+    <div class="box"><div class="h">Evaluate on</div>
+      <div class="kv"><label>sample</label><select id="sample"><option value="all">all</option>${
+        R
+          ? R.samples.map((s) => `<option ${ST.sample === s.name ? "selected" : ""}>${esc(s.name)}</option>`).join("")
+          : ""
+      }</select></div>
+      <div class="kv"><label>sample type</label><select id="stype"><option value="all">all</option>${types
+        .map((t) => `<option ${ST.st === t ? "selected" : ""}>${esc(t)}</option>`)
+        .join("")}</select></div>
+      <div class="kv"><label>level</label><select id="level">${LVL_NAMES.map(
+        (l, i) => `<option value="${i}" ${ST.level === i ? "selected" : ""}>${l}</option>`,
+      ).join("")}</select></div>
+      <div class="kv"><label>background</label><select id="bg"><option value="exclude" ${
+        ST.bg === "exclude" ? "selected" : ""
+      }>leave out</option><option value="true" ${
+        ST.bg === "true" ? "selected" : ""
+      }>count as true</option><option value="false" ${
+        ST.bg === "false" ? "selected" : ""
+      }>count as false</option></select></div>
+      <div class="kv"><label title="true calls with fewer reads are left out (too few to call)">min reads (true)</label><input type="number" id="minReads" value="${
+        ST.minReads
+      }" min="0" step="1"></div></div>
+    <div class="box"><div class="h">Cutoff</div><div class="row">${[
+      ["youden", "best J"],
+      ["tp99", "TP ≥ 99%"],
+      ["tp995", "TP ≥ 99.5%"],
+      ["fp1", "FP ≤ 1%"],
+      ["fp01", "FP ≤ 0.1%"],
+      ["manual", "manual"],
+    ]
+      .map(([k, l]) => `<button class="seg ${ST.cutMode === k ? "on" : ""}" data-cut="${k}">${l}</button>`)
+      .join("")}</div>
+      ${ST.cutMode === "manual" ? slider("manual", "TASS ≥", ST.manual, 0, 100, 0.5) : ""}</div>
+    <div class="box"><div class="h">Fit (in this browser)</div><p class="small muted">Searches the weights${
+      ST.ad.on ? " and the adaptive settings" : ""
+    } for the best J + AUC on the current selection, starting from the sliders. Experimental and quick; <code>tass_profile.py fit</code> runs a fuller search.</p>
+      <div class="row"><button id="fit">${
+        LAB.fitting ? "Fitting…" : "Suggest weights"
+      }</button><label class="small"><input type="checkbox" id="fitHmp" ${
+        ST.noHmp ? "checked disabled" : ""
+      }> keep HMP at 0</label></div><div class="small muted" id="fitMsg"></div></div>`;
+        const bindS = (id, get, set) => {
+          const r = $("#" + id),
+            n = $("#" + id + "_n");
+          if (!r) return;
+          const f = (v) => {
+            set(+v);
+            r.value = v;
+            n.value = v;
+            shares();
+            schedule();
+          };
+          r.oninput = () => f(r.value);
+          n.onchange = () => f(n.value);
+        };
+        for (const k of PL_W)
+          bindS(
+            "w_" + k,
+            () => ST.w[k],
+            (v) => (ST.w[k] = v),
+          );
+        bindS(
+          "pbw",
+          () => ST.pbw,
+          (v) => (ST.pbw = v),
+        );
+        bindS(
+          "sp",
+          () => ST.sp,
+          (v) => (ST.sp = v),
+        );
+        bindS("adS", null, (v) => (ST.ad.strength = v));
+        bindS("adP", null, (v) => (ST.ad.max_penalty = v));
+        bindS("adR", null, (v) => (ST.ad.minhash_relief = v));
+        bindS("manual", null, (v) => (ST.manual = v));
+        $("#ungated").onchange = (e) => {
+          ST.ungated = e.target.checked;
+          schedule();
+        };
+        $("#noHmp").onchange = (e) => {
+          ST.noHmp = e.target.checked;
+          if (ST.noHmp && !ST.exSt) ST.exSt = "unknown";
+          renderControls();
+          schedule();
+        };
+        $("#adOn").onchange = (e) => {
+          ST.ad.on = e.target.checked;
+          renderControls();
+          schedule();
+        };
+        for (const cb of document.querySelectorAll(".term"))
+          cb.onchange = () => {
+            ST.ad.terms = [...document.querySelectorAll(".term")].filter((x) => x.checked).map((x) => x.value);
+            schedule();
+          };
+        $("#sample").onchange = (e) => {
+          ST.sample = e.target.value;
+          schedule();
+        };
+        $("#stype").onchange = (e) => {
+          ST.st = e.target.value;
+          schedule();
+        };
+        $("#level").onchange = (e) => {
+          ST.level = +e.target.value;
+          schedule();
+        };
+        $("#bg").onchange = (e) => {
+          ST.bg = e.target.value;
+          schedule();
+        };
+        $("#minReads").onchange = (e) => {
+          ST.minReads = +e.target.value || 0;
+          schedule();
+        };
+        for (const bt of document.querySelectorAll("[data-cut]"))
+          bt.onclick = () => {
+            ST.cutMode = bt.dataset.cut;
+            renderControls();
+            schedule();
+          };
+        $("#loadP").onclick = () => loadPreset($("#preset").value);
+        $("#setBase").onclick = () => {
+          LAB.base = params();
+          LAB.baseLabel = "your sliders at " + new Date().toLocaleTimeString();
+          renderControls();
+          schedule();
+        };
+        $("#fit").onclick = () => fitInBrowser();
+        shares();
+      }
+      function shares() {
+        const t = PL_W.reduce((a, k) => a + Math.max(0, +ST.w[k] || 0), 0);
+        for (const k of PL_W) {
+          const el = $("#w_" + k + "_s");
+          if (el) el.textContent = t ? Math.round((100 * Math.max(0, ST.w[k])) / t) + "%" : "–";
+        }
+      }
+
+      // ── in-browser fit: coordinate search on J + 0.25·AUC (EXPERIMENTAL) ─────────
+      async function fitInBrowser() {
+        if (LAB.fitting || !LAB.R) return;
+        LAB.fitting = true;
+        renderControls();
+        syncY();
+        const R = LAB.R,
+          rows = rowsFor(ST.level),
+          keepHmp0 = ST.noHmp || ($("#fitHmp") && $("#fitHmp").checked);
+        const obj = (P) => {
+          const s = plScore(R, P),
+            e = plEval(R, s, rows, "youden", 0);
+          return (isNum(e.j) ? e.j : 0) + 0.25 * (isNum(e.auc) ? e.auc : 0) - 0.02 * (e.ncong ? e.cong / e.ncong : 0);
+        };
+        let P = params();
+        if (keepHmp0) P.w.hmp_weight = 0;
+        let best = obj(P),
+          evals = 1;
+        const t0 = performance.now();
+        const knobs = PL_W.filter((k) => !(keepHmp0 && k === "hmp_weight"))
+          .map((k) => ({ get: (Q) => Q.w[k], set: (Q, v) => (Q.w[k] = Math.min(1, Math.max(0, v))) }))
+          .concat([{ get: (Q) => Q.sp, set: (Q, v) => (Q.sp = Math.min(1, Math.max(0.3, v))) }])
+          .concat(
+            ST.ad.on
+              ? [
+                  { get: (Q) => Q.ad.strength, set: (Q, v) => (Q.ad.strength = Math.min(1, Math.max(0, v))) },
+                  { get: (Q) => Q.ad.max_penalty, set: (Q, v) => (Q.ad.max_penalty = Math.min(0.9, Math.max(0, v))) },
+                  {
+                    get: (Q) => Q.ad.minhash_relief,
+                    set: (Q, v) => (Q.ad.minhash_relief = Math.min(1, Math.max(0, v))),
+                  },
+                ]
+              : [],
+          );
+        for (const step of [0.2, 0.1, 0.05, 0.025, 0.01]) {
+          let improved = true,
+            pass = 0;
+          while (improved && pass++ < 6) {
+            improved = false;
+            for (const kn of knobs)
+              for (const dir of [1, -1]) {
+                const Q = JSON.parse(JSON.stringify(P));
+                kn.set(Q, kn.get(Q) + dir * step);
+                const v = obj(Q);
+                evals++;
+                if (v > best + 1e-9) {
+                  best = v;
+                  P = Q;
+                  improved = true;
+                }
+              }
+            $("#fitMsg").textContent = `step ${step}: J + ¼AUC = ${best.toFixed(4)} (${evals} evaluations)`;
+            await new Promise((r) => setTimeout(r, 0));
+          }
+        }
+        const t = PL_W.reduce((a, k) => a + Math.max(0, P.w[k]), 0) || 1;
+        for (const k of PL_W) ST.w[k] = +(Math.max(0, P.w[k]) / t).toFixed(4);
+        ST.sp = +P.sp.toFixed(4);
+        if (ST.ad.on)
+          Object.assign(ST.ad, {
+            strength: +P.ad.strength.toFixed(3),
+            max_penalty: +P.ad.max_penalty.toFixed(3),
+            minhash_relief: +P.ad.minhash_relief.toFixed(3),
+          });
+        LAB.fitting = false;
+        renderControls();
+        schedule();
+        $("#fitMsg").textContent = `done in ${((performance.now() - t0) / 1000).toFixed(
+          1,
+        )} s, ${evals} evaluations. Fitted in-sample: check it on other data.`;
+      }
+
+      // ── export ───────────────────────────────────────────────────────────────────
+      function groupsFor(s) {
+        const R = LAB.R,
+          out = {},
+          clamp = ST.exClamp ? [20, 75] : null;
+        for (let L = 0; L < 3; L++) {
+          const e = plEval(R, s, rowsFor(L), ST.cutMode, ST.manual);
+          if (!isNum(e.cut)) continue;
+          const r4 = (v) => (isNum(v) ? +v.toFixed(4) : null);
+          out[LVL_KEYS[L]] = {
+            best_threshold: r4(plClampCut(e.cut, clamp)),
+            best_threshold_raw: r4(e.cut),
+            best_TP_retained: r4(100 * e.tp),
+            best_FP_retained: r4(100 * e.fp),
+            best_J: r4(100 * e.j),
+            rule: ST.cutMode,
+            n_true: e.n1,
+            n_false: e.n0,
+          };
+        }
+        return out;
+      }
+      function buildJSON() {
+        const R = LAB.R,
+          P = params(),
+          t = PL_W.reduce((a, k) => a + Math.max(0, +P.w[k] || 0), 0) || 1,
+          r6 = (v) => +(+v).toFixed(6);
+        const bw = Object.fromEntries(PL_W.map((k) => [k, r6(Math.max(0, +P.w[k] || 0) / t)]));
+        Object.assign(bw, {
+          plasmid_bonus_weight: r6(P.pbw),
+          abundance_confidence_weight: 0,
+          score_power: r6(P.sp),
+          ungated_minhash: !!P.ungated,
+        });
+        const st = (ST.exSt || (ST.noHmp ? "unknown" : ST.st === "all" ? "all" : ST.st)).trim().toLowerCase(),
+          plat = ST.exPlat;
+        let ent = {
+          sampletype: st,
+          platform: plat,
+          best_weights: bw,
+          groups: groupsFor(plScore(R, { ...P, ad: { ...P.ad, on: false } })),
+        };
+        if (P.ad.on)
+          ent.adaptive = {
+            best_weights: { ...bw },
+            groups: groupsFor(plScore(R, P)),
+            adaptive_tass: {
+              strength: r6(P.ad.strength),
+              max_penalty: r6(P.ad.max_penalty),
+              minhash_relief: r6(P.ad.minhash_relief),
+              terms: P.ad.terms.join(",") || "none",
+              base: "sampletype",
+              cutoffs_apply_to: "tass_score_adaptive",
+            },
+          };
+        if (ST.exMol) {
+          const { sampletype, platform, ...blk } = ent;
+          ent = { ...ent, molecules: { [ST.exMol]: JSON.parse(JSON.stringify(blk)) } };
+        }
+        ent.source = {
+          tool: "TASS Weight Lab (EXPERIMENTAL)",
+          made: new Date().toISOString(),
+          profiles: R.samples.map((s) => s.name),
+          evaluated_on: {
+            sample: ST.sample,
+            sampletype: ST.st,
+            level: LVL_NAMES[ST.level],
+            background: ST.bg,
+            min_reads: ST.minReads,
+            no_hmp: ST.noHmp,
+          },
+          cutoff_rule: ST.cutMode,
+          baseline: LAB.baseLabel,
+          truth_lists: LAB.truthFiles.map((t) => t.name),
+        };
+        const out = { [`${st}|${plat}`]: ent };
+        if (ST.exFallback && !["all", "unknown"].includes(st))
+          out[`all|${plat}`] = { ...JSON.parse(JSON.stringify(ent)), sampletype: "all" };
+        out._note =
+          "EXPERIMENTAL: made in the TASS Weight Lab from labelled / simulated profiles; check on real samples before relying on it. " +
+          "TaxTriage: --thresholds_json <this file>. ungated_minhash is informational: pass --ungated_minhash yourself. " +
+          "With an adaptive block, --adaptive_tass starts from its weights and settings.";
+        return out;
+      }
+      function fileBase() {
+        const st = (ST.exSt || (ST.noHmp ? "unknown" : ST.st === "all" ? "all" : ST.st)).toLowerCase();
+        return `tass_lab_${st}_${ST.exPlat}`;
+      }
+      function renderExport() {
+        const el = $("#export");
+        if (!el || !LAB.res) return;
+        const J = buildJSON(),
+          f = fileBase() + ".json",
+          extra = [
+            ST.ungated ? "--ungated_minhash" : "",
+            ST.ad.on ? "--adaptive_tass" : "",
+            ST.exMol ? `--molecule ${ST.exMol}` : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+        const cmd =
+          `# TaxTriage pipeline\nnextflow run jhuapl-bio/taxtriage ... --thresholds_json ${f} ${extra}`.trim() +
+          `\n\n# match_paths.py directly\nmatch_paths.py ... --thresholds_json ${f} ${extra}`.trimEnd();
+        el.innerHTML = `<h2>Export for TaxTriage <span class="badge">experimental</span></h2>
+    <p class="small">A thresholds file TaxTriage reads with <code>--thresholds_json</code>: your weights and the cutoff picked above, for all three levels${
+      ST.ad.on ? ", plus an adaptive block" : ""
+    }.</p>
+    <div class="row"><label>sample type key <input id="exSt" value="${esc(ST.exSt)}" placeholder="${esc(
+      ST.noHmp ? "unknown" : ST.st,
+    )}" size="10"></label>
+      <label>platform <select id="exPlat">${["illumina", "ont", "all"]
+        .map((p) => `<option ${ST.exPlat === p ? "selected" : ""}>${p}</option>`)
+        .join("")}</select></label>
+      <label>molecule block <select id="exMol"><option value="">none</option><option ${
+        ST.exMol === "dna" ? "selected" : ""
+      }>dna</option><option ${ST.exMol === "rna" ? "selected" : ""}>rna</option></select></label>
+      <label><input type="checkbox" id="exFb" ${ST.exFallback ? "checked" : ""}> also as all|${ST.exPlat}</label>
+      <label title="the shipped thresholds JSON clamps its cutoffs to [20, 75]"><input type="checkbox" id="exCl" ${
+        ST.exClamp ? "checked" : ""
+      }> clamp cutoffs to [20, 75]</label></div>
+    ${(() => {
+      const c = LAB.res.cur.cut;
+      return ST.exClamp && isNum(c) && (c < 20 || c > 75)
+        ? `<p class="warn small">The cutoff ${c.toFixed(
+            1,
+          )} is outside [20, 75]: clamping writes a different cutoff than the one the numbers above use.</p>`
+        : "";
+    })()}
+    <div class="row"><button id="dlJ">Download thresholds JSON</button><button id="cpJ">Copy JSON</button><button id="dlM">Download summary (.md)</button></div>
+    <pre>${esc(cmd)}</pre><details><summary class="muted">Preview the JSON</summary><pre id="jsonPrev">${esc(
+      JSON.stringify(J, null, 2),
+    )}</pre></details>`;
+        $("#exSt").onchange = (e) => {
+          ST.exSt = e.target.value.trim();
+          renderExport();
+        };
+        $("#exPlat").onchange = (e) => {
+          ST.exPlat = e.target.value;
+          renderExport();
+        };
+        $("#exMol").onchange = (e) => {
+          ST.exMol = e.target.value;
+          renderExport();
+        };
+        $("#exFb").onchange = (e) => {
+          ST.exFallback = e.target.checked;
+          renderExport();
+        };
+        $("#exCl").onchange = (e) => {
+          ST.exClamp = e.target.checked;
+          renderExport();
+        };
+        const dl = (txt, name, type) => {
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(new Blob([txt], { type }));
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => {
+            URL.revokeObjectURL(a.href);
+            a.remove();
+          }, 500);
+        };
+        $("#dlJ").onclick = () => dl(JSON.stringify(buildJSON(), null, 2), f, "application/json");
+        $("#cpJ").onclick = () =>
+          navigator.clipboard &&
+          navigator.clipboard.writeText(JSON.stringify(buildJSON(), null, 2)).then(() => {
+            $("#cpJ").textContent = "Copied";
+            setTimeout(() => ($("#cpJ").textContent = "Copy JSON"), 1500);
+          });
+        $("#dlM").onclick = () => dl(summaryMD(cmd), fileBase() + ".md", "text/markdown");
+      }
+      function summaryMD(cmd) {
+        const r = LAB.res,
+          P = params(),
+          J = buildJSON(),
+          f = (v) => (isNum(v) ? v.toFixed(3) : "–"),
+          e = J[Object.keys(J)[0]];
+        return [
+          `# TASS Weight Lab · ${fileBase()} (EXPERIMENTAL)`,
+          "",
+          `Made ${new Date().toLocaleString()} from ${LAB.R.samples.length} profile(s): ${LAB.R.samples
+            .map((s) => s.name)
+            .join(", ")}.`,
+          "",
+          "> Experimental: weights fitted on labelled or simulated data. Check them on real samples before relying on them.",
+          "",
+          `**Evaluated on:** sample ${ST.sample}, sample type ${ST.st}, level ${LVL_NAMES[ST.level]}, background ${
+            ST.bg
+          }${ST.noHmp ? ", no HMP data" : ""}. **Cutoff rule:** ${ST.cutMode}. **Baseline:** ${LAB.baseLabel}.`,
+          "",
+          "| weight | value |",
+          "|---|---|",
+          ...PL_W.map((k) => `| ${k} | ${e.best_weights[k]} |`),
+          `| plasmid_bonus_weight | ${P.pbw} |`,
+          `| score_power | ${P.sp} |`,
+          `| MinHash | ${P.ungated ? "ungated" : "gated"} |`,
+          ...(P.ad.on
+            ? [
+                `| adaptive strength | ${P.ad.strength} |`,
+                `| adaptive max_penalty | ${P.ad.max_penalty} |`,
+                `| adaptive MinHash relief | ${P.ad.minhash_relief} |`,
+              ]
+            : []),
+          "",
+          "| | yours | baseline |",
+          "|---|---|---|",
+          `| cutoff | ${f(r.cur.cut)} | ${f(r.base.cut)} |`,
+          `| true calls kept | ${pct(r.cur.tp)} | ${pct(r.base.tp)} |`,
+          `| false calls kept | ${pct(r.cur.fp)} | ${pct(r.base.fp)} |`,
+          `| J | ${f(r.cur.j)} | ${f(r.base.j)} |`,
+          `| AUC | ${f(r.cur.auc)} | ${f(r.base.auc)} |`,
+          "",
+          "```",
+          cmd,
+          "```",
+          "",
+          "```json",
+          JSON.stringify(J, null, 2),
+          "```",
+          "",
+        ].join("\n");
+      }
+
+      // ── data panel + loading ─────────────────────────────────────────────────────
+      function renderData() {
+        const R = LAB.R,
+          el = $("#data");
+        if (!R) {
+          el.innerHTML = "";
+          return;
+        }
+        const cnt = {};
+        R.labels.forEach((l, i) => {
+          if (R._A.lvl[i] === ST.level) cnt[l] = (cnt[l] || 0) + 1;
+        });
+        el.innerHTML = `<div class="small">${LAB.files.length} profile(s), ${
+          R.samples.length
+        } sample(s), ${R.n.toLocaleString()} nodes. At ${LVL_NAMES[ST.level]} level: ${LABELS_ORDER.map(
+          (l) => `${cnt[l] || 0} ${l}`,
+        ).join(", ")}.
+    ${
+      LAB.truthFiles.length
+        ? `<br>Truth lists: ${LAB.truthFiles
+            .map((t) => `${esc(t.name)} (${t.set.size} ${t.kind})`)
+            .join(
+              ", ",
+            )} <label><input type="checkbox" id="truthApply" checked> use them instead of the profiles' own labels</label>`
+        : ""
+    }</div>`;
+        if ($("#truthApply")) $("#truthApply").onchange = () => rebuild();
+      }
+      const LABELS_ORDER = ["true", "false", "background", "unknown"];
+      async function handleFiles(list) {
+        const log = [];
+        for (const f of list) {
+          const txt = await f.text();
+          log.push(`${f.name}: ${addFile(f.name, txt)}`);
+        }
+        $("#loadlog").textContent = log.join("\n");
+        rebuild();
+      }
+      function init() {
+        tt = makeTT($("#tt"));
+        $("#files").onchange = (e) => handleFiles(e.target.files);
+        const dz = $("#drop");
+        dz.ondragover = (e) => {
+          e.preventDefault();
+          dz.classList.add("over");
+        };
+        dz.ondragleave = () => dz.classList.remove("over");
+        dz.ondrop = (e) => {
+          e.preventDefault();
+          dz.classList.remove("over");
+          handleFiles(e.dataTransfer.files);
+        };
+        if (EMBEDDED) {
+          for (const p of EMBEDDED.profiles || []) addFile(p.name, p.text);
+          if (EMBEDDED.suggested) addPresetsFromJSON(EMBEDDED.suggested, "tass_profile.py fit");
+          $("#loadlog").textContent = `${(EMBEDDED.profiles || []).length} profile(s) built into this page${
+            EMBEDDED.made ? " on " + EMBEDDED.made : ""
+          }.`;
+        }
+        rebuild();
+        window.addEventListener("resize", () => {
+          if (LAB.res) renderResults();
+        });
+      }
+      document.addEventListener("DOMContentLoaded", init);
+    </script>
+  </body>
+</html>

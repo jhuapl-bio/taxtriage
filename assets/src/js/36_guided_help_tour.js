@@ -246,6 +246,18 @@
       ],
     },
     {
+      tab: "contrast",
+      icon: "fa-scale-balanced",
+      title: "Contrast",
+      fig: FIG.runmeta,
+      desc: "Build 2–4 sets of samples — by any metadata column, the shared Group by selection, collection date / month / season / year / date range, or hand-picked samples — and compare what was detected in each: mirrored bars, change (difference or fold), radar, an A-vs-B scatter and a table with Mann–Whitney p and BH q.",
+      tips: [
+        "Quick sets fill A and B in one click: first vs last value, earlier vs later half, or one set per value.",
+        "Click any organism (bar, dot or table row) for a per-sample strip plot of it in every set.",
+        "Organisms / Groups switches the rows to taxonomic or microbial-category groups; every right-panel filter still applies.",
+      ],
+    },
+    {
       sel: "#sidebar",
       icon: "fa-sliders",
       title: "The right panel — filters & sample colours",
@@ -904,6 +916,16 @@
       title: "Confidence cutoff",
       desc: "Set the minimum TASS score. Detections below the cutoff drop out of every view.",
       tips: ["Per-sample-type cutoffs can be set independently."],
+    },
+    {
+      sel: ["#wx-open-btn"],
+      icon: "fa-weight-hanging",
+      title: "Weight Explorer",
+      desc: "Drag the TASS weights (breadth, MinHash, gini, disparity, HMP …) and every detection is re-scored live. Core weights always sum to 1, so raising one lowers the rest. Dock it beside this panel, float it as a window, or open it full screen.",
+      tips: [
+        "Turn on 'Apply to whole report' to push the new scores into every tab, filter and cutoff check.",
+        "'Copy weights JSON' gives a best_weights block for --thresholds_json.",
+      ],
     },
     {
       sel: ["#filter-kingdom-wrap", "#filter-mc", "#filter-mt-dna"],

@@ -30,6 +30,11 @@ Two simulators are supported and can be run either separately or together:
 
 When both are enabled, each produces a separate insilico sample per non control sample, and the report makes one metrics table per simulator.
 
+To make the datasets **without** aligning or reporting them, use `--mode insilico` ([Modes](modes.md)): the run
+stops after simulation and writes `simulation/summary/insilico_summary.html` (what was made, the simulated
+communities, the series) and `insilico_samplesheet.csv` to score them later. `--insilico_summary` adds the same
+page to a full run.
+
 ## Choosing an experiment
 
 Everything on this page is one of two questions, and it is worth being clear which
@@ -767,6 +772,14 @@ its sequencing depth, it inverts the series - given this organism's read count, 
 level would produce it? - and places the sample at that **equivalent spike level**. The
 verdict becomes whether that load clears the LoD, and whether the sample's TASS matches
 what the series scored at the same load.
+
+## TASS profiles (experimental)
+
+`--tass_profile` turns every simulated dataset into a labelled **TASS profile** (one row per organism with
+every TASS input), suggests weights for sample types without HMP data, and builds the **TASS Weight Lab**
+page where weights can be explored and exported as a `--thresholds_json`. Very experimental; see
+[TASS profiles & Weight Lab](tass-profile.md) and the step-by-step
+[how-to](tass-weights-howto.md).
 
 ## Interpreting Results
 
