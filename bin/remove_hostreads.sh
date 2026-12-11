@@ -125,14 +125,23 @@ count_reads_in_fastqs() {
     echo "$total"
 }
 
-# Filter a gzipped FASTQ, keeping only reads whose base QNAME is in ids_file.
+# Read plain or gzipped FASTQ transparently.
+read_fq() {
+    if [[ "$1" == *.gz ]]; then
+        gzip -dc "$1"
+    else
+        cat "$1"
+    fi
+}
+
+# Filter a plain or gzipped FASTQ, keeping only reads whose base QNAME is in ids_file.
 # Handles:
 #   - Illumina/Casava description field (strips everything after first space/tab)
 #   - Legacy /1 /2 read-number suffixes
 filter_fastq_by_ids() {
     local ids_file="$1"
     local fq_in="$2"
-    gzip -dc "$fq_in" | awk -v ids_file="$ids_file" '
+    read_fq "$fq_in" | awk -v ids_file="$ids_file" '
         BEGIN { while ((getline line < ids_file) > 0) keep[line] = 1 }
         FNR % 4 == 1 {
             id = $0

@@ -142,6 +142,20 @@ class WorkflowTaxtriage {
         }
     }
 
+    // True when a non-FASTA sample still carries any uncompressed read file.
+    public static boolean needsCompression(Map meta, reads) {
+        if (!reads || meta?.is_fasta == true) { return false }
+        def files = (reads instanceof List) ? reads : [reads]
+        return files.any { f -> f != null && !f.toString().endsWith('.gz') }
+    }
+
+    // True when a paired/multi-file entry mixes .gz and uncompressed FASTQ files.
+    public static boolean hasMixedGzipPair(reads) {
+        if (!(reads instanceof List) || reads.size() < 2) { return false }
+        def gzFlags = reads.findAll { it != null }.collect { it.toString().endsWith('.gz') }
+        return gzFlags.contains(true) && gzFlags.contains(false)
+    }
+
     //
     // ── Where auto-downloaded databases are cached ────────────────────────────
     //
