@@ -46,7 +46,10 @@ process GENERATE_INSILICO_JSON {
     def rescue_as_highmapq = params.rescue_counts_as_highmapq ? " --rescue_counts_as_highmapq " : " "
     def rescue_in_cov = (params.rescue_in_coverage && params.rescue_in_coverage.toString() != 'false') ? " --rescue_in_coverage " : " "
     def rescue_penalty = (params.rescue_penalty_strength != null ? " --rescue_penalty_strength ${params.rescue_penalty_strength} " : " ") +
-                         (params.rescue_penalty_start != null ? " --rescue_penalty_start ${params.rescue_penalty_start} " : " ")
+                         (params.rescue_penalty_start != null ? " --rescue_penalty_start ${params.rescue_penalty_start} " : " ") +
+                         (params.uniqueness_penalty_strength != null ? " --uniqueness_penalty_strength ${params.uniqueness_penalty_strength} " : " ") +
+                         (params.uniqueness_penalty_low != null ? " --uniqueness_penalty_low ${params.uniqueness_penalty_low} " : " ") +
+                         (params.uniqueness_penalty_high != null ? " --uniqueness_penalty_high ${params.uniqueness_penalty_high} " : " ")
     def rescue_args = rescue_multimapped + rescue_min_aln_phred + rescue_max_mapq + rescue_min_aln_frac +
                       rescue_max_nm_rate + rescue_min_aln_len + rescue_proper_pair + rescue_as_highmapq +
                       rescue_in_cov + rescue_penalty

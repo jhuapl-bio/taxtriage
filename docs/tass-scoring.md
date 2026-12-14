@@ -920,6 +920,35 @@ Everything above uses one weight vector for the whole sample. With `--adaptive_t
 
 ---
 
+### Shared-read (uniqueness) penalty
+
+**Off unless set** (`--uniqueness_penalty_strength`, or a `--thresholds_json` whose `best_weights` carry
+`uniqueness_penalty_strength / _low / _high`, as the TASS weight optimizer writes them).
+
+A close relative of an organism that is really in the sample (_Shigella_ next to _E. coli_, one orthopox next to
+another) picks up reads from the regions the two share. Those reads are spread across its genome, so its breadth,
+evenness (Gini) and disparity look like a true call's, and a weight set that leans on Gini (stool, for example)
+scores it high. What gives it away is the raw MinHash term, `minhash_reduction_pre_gate` (section 7.2, before the
+coverage gate): mostly the share of its reads that survive shared-region removal. A congener keeps about half
+(0.3-0.7); true calls keep nearly all (in the MCE truth set, 1,699 of 1,701 true calls are at 0.8 or more).
+
+$$
+\text{TASS} \times= 1 - \text{strength} \cdot \left(1 - \text{clamp}\!\left(\frac{\text{raw MinHash} - \text{low}}{\text{high} - \text{low}}, 0, 1\right)\right)
+$$
+
+Applied at every level after the score (with the mask and rescue penalties), before the roll-up floor. Each call
+records `uniqueness_penalty`; the settings are in `metadata.uniqueness_penalty`.
+
+Fitted on the MCE Illumina set (held-out labs), it removes the _Shigella_ false calls in stool:
+
+| Stool                 | true calls kept (held-out labs) | false calls kept (held-out labs) | _Shigella_ above the cutoff (all-lab fit) |
+| --------------------- | ------------------------------- | -------------------------------- | ----------------------------------------- |
+| without the penalty   | 97.9%           | 7.0%             | 36 of 57                    |
+| with it               | 98.9%           | 0.7%             | 0 of 57                     |
+
+Trade-off: a relative that really is present but is much less abundant than its neighbour also loses many of its
+shared reads, so its raw MinHash is low too, and it is marked down.
+
 ## 10. Full Pipeline Sequence Diagram
 
 ```

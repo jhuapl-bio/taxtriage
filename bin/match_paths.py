@@ -752,6 +752,16 @@ def parse_args(argv=None):
                          "better-supported organism of another species (another genus at genus level): "
                          "TASS *= 1 - strength * ramp(lost_fraction). 0 turns it off. Default: the "
                          "--thresholds_json best_weights value, else 0.5.")
+    parser.add_argument('--uniqueness_penalty_strength', required=False, type=float, default=None,
+                    help="Mark down calls whose reads are mostly shared with a relative: TASS *= 1 - strength * "
+                         "(1 - ramp(minhash_reduction_pre_gate)), the ramp running from 0 at --uniqueness_penalty_low "
+                         "to 1 at --uniqueness_penalty_high. minhash_reduction_pre_gate is the MinHash term before "
+                         "its coverage gate (mostly the share of reads that survive shared-region removal). "
+                         "0 = off. Default: the --thresholds_json best_weights value, else 0 (off).")
+    parser.add_argument('--uniqueness_penalty_low', required=False, type=float, default=None,
+                    help="Raw MinHash at or below which the full uniqueness penalty applies. Default: thresholds JSON, else 0.5.")
+    parser.add_argument('--uniqueness_penalty_high', required=False, type=float, default=None,
+                    help="Raw MinHash at or above which no uniqueness penalty applies. Default: thresholds JSON, else 0.8.")
     parser.add_argument('--rescue_penalty_start', required=False, type=float, default=None,
                     help="Lost-tie fraction where --rescue_penalty_strength starts to apply (the "
                          "penalty ramps linearly from here to its full strength at 1.0). Default: the "
@@ -1871,6 +1881,10 @@ def main():
         # multimapper-rescue penalty (fitted by optimize_mce.py; read from best_weights too)
         "rescue_penalty_strength":     0.5,
         "rescue_penalty_start":        0.5,
+        # shared-read (uniqueness) penalty; off unless a thresholds JSON or the CLI sets it
+        "uniqueness_penalty_strength": 0.0,
+        "uniqueness_penalty_low":      0.5,
+        "uniqueness_penalty_high":     0.8,
     }
     # Which of these did the user pass explicitly on the CLI?
     _cli_provided = {p for p, _ in _WEIGHT_DEFAULTS.items()
@@ -2075,7 +2089,8 @@ def main():
             args.abundance_confidence_weight = _best_w["abundance_confidence_weight"]
         if "score_power" in _best_w and "score_power" not in _cli_provided:
             args.score_power = _best_w["score_power"]
-        for _rk in ("rescue_penalty_strength", "rescue_penalty_start"):
+        for _rk in ("rescue_penalty_strength", "rescue_penalty_start", "uniqueness_penalty_strength",
+                    "uniqueness_penalty_low", "uniqueness_penalty_high"):
             if _rk in _best_w and _rk not in _cli_provided and _best_w[_rk] is not None:
                 setattr(args, _rk, float(_best_w[_rk]))
         print(f"  Applied weights from JSON: breadth={args.breadth_weight:.6g}, "
@@ -2084,7 +2099,9 @@ def main():
               f"plasmid_bonus={args.plasmid_bonus_weight:.6g}, "
               f"abundance_conf={args.abundance_confidence_weight:.6g}, "
               f"score_power={args.score_power:.6g}, "
-              f"rescue_penalty strength={args.rescue_penalty_strength:.6g} start={args.rescue_penalty_start:.6g}")
+              f"rescue_penalty strength={args.rescue_penalty_strength:.6g} start={args.rescue_penalty_start:.6g}, "
+              f"uniqueness_penalty strength={args.uniqueness_penalty_strength:.6g} "
+              f"low={args.uniqueness_penalty_low:.6g} high={args.uniqueness_penalty_high:.6g}")
 
     weights = {
         'mapq_score': args.mapq_weight,
@@ -3422,7 +3439,7 @@ def main():
         if _adaptive is not None:
             _a = _adaptive.score(data, level, _adaptive_weights or weights,
                                  compute_tass_score, standard=raw)
-            data['tass_score_adaptive'] = _scale_tass_value(_rescue_adjust(data, _mask_adjust(data, _a), level))
+            data['tass_score_adaptive'] = _scale_tass_value(_post_adjust(data, _mask_adjust(data, _a), level))
         return raw
 
     def _mask_adjust(data, val):
@@ -3466,6 +3483,33 @@ def main():
             return float(val) * _fac
         except (TypeError, ValueError):
             return val
+
+    def _uniq_adjust(data, val):
+        """--uniqueness_penalty_strength: TASS *= 1 - strength * (1 - ramp(raw MinHash; low, high)).
+
+        Raw MinHash = minhash_reduction_pre_gate, the MinHash term before its coverage gate: mostly the
+        share of the call's reads that survive shared-region removal. Recorded on the organism."""
+        if val is None:
+            return val
+        _st = min(max(float(getattr(args, 'uniqueness_penalty_strength', 0) or 0), 0.0), 1.0)
+        if _st <= 0:
+            return val
+        _lo = float(getattr(args, 'uniqueness_penalty_low', 0.5))
+        _hi = max(float(getattr(args, 'uniqueness_penalty_high', 0.8)), _lo + 1e-6)
+        _pg = data.get('minhash_reduction_pre_gate')
+        if _pg is None:
+            return val
+        _ramp = min(1.0, max(0.0, (float(_pg) - _lo) / (_hi - _lo)))
+        _fac = 1.0 - _st * (1.0 - _ramp)
+        data['uniqueness_penalty'] = round(_fac, 6)
+        try:
+            return float(val) * _fac
+        except (TypeError, ValueError):
+            return val
+
+    def _post_adjust(data, val, level):
+        """Score-level penalties applied after TASS, before the roll-up floor: rescue, then uniqueness."""
+        return _uniq_adjust(data, _rescue_adjust(data, val, level))
 
     def _scale_tass_value(val):
         if val is None:
@@ -3512,7 +3556,7 @@ def main():
             dmnd = dmnd,
             total_reads = total_reads,
         )
-        data['tass_score'] = _scale_tass_value(_rescue_adjust(data, _mask_adjust(data, _tass_raw(data, 'strain')), 'strain'))
+        data['tass_score'] = _scale_tass_value(_post_adjust(data, _mask_adjust(data, _tass_raw(data, 'strain')), 'strain'))
     # : Define a function to calculate disparity for each organism
     i=0
 
@@ -3839,7 +3883,7 @@ def main():
             group_reads=sk_group_reads,
             total_reads=total_reads,
         )
-        sk_data['tass_score'] = _scale_tass_value(_rescue_adjust(sk_data, _mask_adjust(sk_data, _tass_raw(sk_data, 'species')), 'species'))
+        sk_data['tass_score'] = _scale_tass_value(_post_adjust(sk_data, _mask_adjust(sk_data, _tass_raw(sk_data, 'species')), 'species'))
 
     # ── Monotone rollup floor ──────────────────────────────────────────────
     # A parent rank is a strictly WEAKER claim than any of its children:
@@ -3926,7 +3970,7 @@ def main():
             group_reads = group_reads,
             total_reads = total_reads,
         )
-        data['tass_score'] = _scale_tass_value(_rescue_adjust(data, _mask_adjust(data, _tass_raw(data, 'genus')), 'genus'))
+        data['tass_score'] = _scale_tass_value(_post_adjust(data, _mask_adjust(data, _tass_raw(data, 'genus')), 'genus'))
 
     # Genus-level floor.  Runs after the species floor above so the invariant
     # propagates transitively: genus >= max(species) >= max(strain).
@@ -5223,6 +5267,12 @@ def main():
             "in_coverage": bool(getattr(args, "rescue_in_coverage", False)),
             "strength": float(args.rescue_penalty_strength),
             "start": float(args.rescue_penalty_start),
+        },
+        # shared-read (uniqueness) penalty as scored (optimize_mce.py replays it)
+        "uniqueness_penalty": {
+            "strength": float(args.uniqueness_penalty_strength),
+            "low": float(args.uniqueness_penalty_low),
+            "high": float(args.uniqueness_penalty_high),
         },
         "mapq_breadth_power": args.mapq_breadth_power,
         "weights": dict(weights),

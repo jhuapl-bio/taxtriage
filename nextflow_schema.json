@@ -889,6 +889,30 @@
                     "description": "Mark down organisms whose reads are mostly rescued ties shared with a better-supported organism of another species (another genus at genus level): TASS x (1 - strength x ramp). 0 turns it off. Unset: the value in the thresholds JSON (fitted by optimize_mce.py), else 0.5.",
                     "fa_icon": "fas fa-life-ring"
                 },
+                "uniqueness_penalty_strength": {
+                    "type": ["number", "null"],
+                    "default": null,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Mark down calls whose reads are mostly shared with a relative (e.g. Shigella next to E. coli): TASS x (1 - strength x (1 - ramp of the raw, pre-gate MinHash)). 0 = off. Unset: the thresholds JSON value (fitted by optimize_mce.py), else off.",
+                    "fa_icon": "fas fa-life-ring"
+                },
+                "uniqueness_penalty_low": {
+                    "type": ["number", "null"],
+                    "default": null,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Raw (pre-gate) MinHash at or below which the full uniqueness penalty applies. Unset: thresholds JSON, else 0.5.",
+                    "fa_icon": "fas fa-life-ring"
+                },
+                "uniqueness_penalty_high": {
+                    "type": ["number", "null"],
+                    "default": null,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Raw (pre-gate) MinHash at or above which no uniqueness penalty applies. Unset: thresholds JSON, else 0.8.",
+                    "fa_icon": "fas fa-life-ring"
+                },
                 "rescue_penalty_start": {
                     "type": ["number", "null"],
                     "default": null,
