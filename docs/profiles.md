@@ -37,7 +37,7 @@ nextflow run https://github.com/jhuapl-bio/taxtriage \
 | `desktop`               | 6 / 24 GB / 12 h            | `pluspfp16` (~16 GB)        | Mid-tier workstation doing routine bacterial + fungal + protozoan triage. Annotation on, de novo off.               |
 | `local`                 | 4 / 100 GB / 24 h           | `standard` (~80 GB)         | A workstation or HPC node with real memory behind it. Annotation on, full standard DB in RAM.                       |
 | `deep`                  | 32 / 256 GB / 72 h          | `standard` (~80 GB)         | Multi-GB FASTQ (deep WGS, high-output NovaSeq, PromethION). Turns on read reduction see below.                      |
-| `mce`                   | 16 CPUs / 24 h (no RAM cap) | `standard` + pathogen FASTA | MCE-style runs that align against the curated pathogen reference set. `min_conf = 0.4`, `strains = true`.           |
+| `mce`                   | 16 CPUs / 24 h (no RAM cap) | `standard` + pathogen FASTA | MCE-style runs that align against the curated pathogen reference set. `min_conf = 40`, `strains = true`.            |
 | `lite`                  | 16 / 128 GB / 48 h          | `standard` (~80 GB)         | MCE detection settings, Kraken2 references only (no FASTA, no host removal, no read QC) → minimap2 → TASS → report. |
 | `seqera` / `mce_seqera` | 32 / 500 GB / 32 h          | S3-hosted prebuilt DB       | Seqera Platform / AWS Batch. Reads databases and the host reference from S3 rather than downloading.                |
 
