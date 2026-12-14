@@ -291,6 +291,37 @@ def create_fastq_channel(LinkedHashMap row, List resolved = null) {
         }
     }
 
+    // ── Read 1 and Read 2 point at the same file, or share a file name ───────
+    // Every read process stages R1 and R2 into one work dir, so two inputs with
+    // the same file name trip Nextflow's "input file name collision" error
+    // (first seen in PIGZ_COMPRESS). Warn and recover instead of failing:
+    //   * same file for both reads (usually a --fastq_2 typo) -> run single-end
+    //   * different files that share a name -> copy R2 under a unique name
+    if (resolved == null && !meta.is_bam && !meta.single_end && meta.fastq_2) {
+        def r1_paths = meta.fastq_1.split(';').collect { it.trim() }.findAll { it }
+        def r2_file  = file(meta.fastq_2.trim())
+        def r2_real  = r2_file.toRealPath()
+        if (r1_paths.any { file(it).toRealPath() == r2_real }) {
+            log.warn "Sample '${meta.id}': Read 1 and Read 2 are the same file " +
+                     "(${r2_file}). Check --fastq_2 / the fastq_2 column for a typo " +
+                     "(e.g. _1 vs _2). Continuing with this sample as SINGLE-END using Read 1 only."
+            meta.fastq_2    = null
+            meta.single_end = true
+        } else if (r1_paths.any { file(it).getName() == r2_file.getName() }) {
+            def dest_dir = file("${workflow.workDir}/taxtriage_renamed_inputs/${meta.id}")
+            dest_dir.mkdirs()
+            def dest = dest_dir.resolve("R2_${r2_file.getName()}")
+            // Reuse an earlier copy so -resume keeps its cache.
+            if (!dest.exists()) {
+                r2_file.copyTo(dest)
+            }
+            log.warn "Sample '${meta.id}': Read 1 and Read 2 have the same file name " +
+                     "(${r2_file.getName()}) but are different files. Read 2 was copied to " +
+                     "${dest} so the two can be staged together. Rename one of the inputs to avoid the extra copy."
+            meta.fastq_2 = dest.toString()
+        }
+    }
+
     // --skip_trimming is a run-wide override: it turns trimming off even for rows
     // (or a --fastq_1/--trim run) that asked for it.
     if (meta.is_bam || params.skip_trimming) {
