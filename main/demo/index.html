@@ -4900,11 +4900,13 @@ body.has-search #filter-clear {
 }
 
 /* ── Kingdom/Domain dropdown multiselect ─────────────────────────── */
-#filter-kingdom-wrap {
+#filter-kingdom-wrap,
+#filter-mc-wrap {
   position: relative;
   margin-top: 0.5em;
 }
-#filter-kingdom-btn {
+#filter-kingdom-btn,
+#filter-mc-btn {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -4922,17 +4924,20 @@ body.has-search #filter-clear {
     border-color 0.15s,
     background 0.15s;
 }
-#filter-kingdom-btn:hover {
+#filter-kingdom-btn:hover,
+#filter-mc-btn:hover:not(:disabled) {
   border-color: #90caf9;
   background: #edf4fd;
 }
-#filter-kingdom-btn .fk-label {
+#filter-kingdom-btn .fk-label,
+#filter-mc-btn .fk-label {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#filter-kingdom-btn .fk-badge {
+#filter-kingdom-btn .fk-badge,
+#filter-mc-btn .fk-badge {
   display: none;
   background: #1565c0;
   color: #fff;
@@ -4943,10 +4948,12 @@ body.has-search #filter-clear {
   line-height: 1.4;
   flex-shrink: 0;
 }
-#filter-kingdom-btn.has-sel .fk-badge {
+#filter-kingdom-btn.has-sel .fk-badge,
+#filter-mc-btn.has-sel .fk-badge {
   display: inline-block;
 }
-#filter-kingdom-panel {
+#filter-kingdom-panel,
+#filter-mc {
   display: none;
   position: absolute;
   top: calc(100% + 3px);
@@ -4960,7 +4967,8 @@ body.has-search #filter-clear {
   padding: 5px 0;
   min-width: 160px;
 }
-#filter-kingdom-panel.open {
+#filter-kingdom-panel.open,
+#filter-mc.open {
   display: block;
 }
 .fk-option {
@@ -4990,14 +4998,16 @@ body.has-search #filter-clear {
   border-radius: 50%;
   flex-shrink: 0;
 }
-#fk-clear-row {
+#fk-clear-row,
+.fk-clear-row {
   display: flex;
   justify-content: flex-end;
   padding: 3px 10px 1px;
   border-top: 1px solid #eee;
   margin-top: 3px;
 }
-#fk-clear-btn {
+#fk-clear-btn,
+.fk-clear-btn {
   font-size: 0.72em;
   color: #888;
   cursor: pointer;
@@ -5005,8 +5015,69 @@ body.has-search #filter-clear {
   border: none;
   padding: 0;
 }
-#fk-clear-btn:hover {
+#fk-clear-btn:hover,
+.fk-clear-btn:hover {
   color: #1565c0;
+}
+
+/* ── Microbial Category select (shares the Kingdom/Domain look above) ── */
+#filter-mc-wrap {
+  margin-top: 0.2em;
+  margin-bottom: 0.2em;
+}
+/* "#sidebar label" (display:block + margins) out-specified .fk-option, which
+   collapsed the colour dots in both dropdowns — restore the flex row. */
+#sidebar .fk-option {
+  display: flex;
+  margin: 0;
+  font-size: 0.78em;
+  font-weight: 400;
+}
+.fk-dot {
+  display: inline-block;
+}
+#filter-mc-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* ── PDF (ODR) view (62_odr_view.js) ─────────────────────────────────── */
+#filter-odr-row label {
+  font-weight: 600;
+}
+#filter-odr-row .fa-file-pdf {
+  color: #c62828;
+  margin-right: 2px;
+}
+.odr-note {
+  margin: 0.25em 0 0.3em;
+  padding: 5px 8px;
+  font-size: 0.74em;
+  line-height: 1.45;
+  color: #374151;
+  background: #fff5f5;
+  border: 1px solid #f3c7c7;
+  border-left: 3px solid #c62828;
+  border-radius: 5px;
+}
+.odr-note .odr-cat {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--c, #607d8b);
+}
+.odr-note .odr-sub {
+  color: #6b7280;
+}
+/* The PDF fixes category and cutoff, so those controls read as paused. */
+body.odr-view #filter-min-wrap,
+body.odr-view #filter-min-label,
+body.odr-view #per-type-tass-wrap,
+body.odr-view #rollup-row {
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -15239,30 +15310,88 @@ body.wx-docked #content {
             <input type="checkbox" id="filter-mt-both" checked /> Both/Unspecified
           </label>
         </div>
-        <label style="margin-top: 0.6em"
+        <!-- PDF (ODR) view (62_odr_view.js): only the organisms the per-sample PDF lists -->
+        <div class="row" id="filter-odr-row" style="margin-top: 0.6em">
+          <input type="checkbox" id="filter-odr" />
+          <label
+            for="filter-odr"
+            title="Show only the organisms the Organism Discovery Report (PDF) lists — usually just the Primary pathogens that pass each sample's cutoff."
+            ><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF (ODR) view</label
+          >
+          <button
+            class="info-tip-btn"
+            aria-label="About the PDF (ODR) view"
+            data-tip="<b>PDF (ODR) view</b><br>Shows only what the Organism Discovery Report (the per-sample PDF) lists: <b>Primary</b> pathogens — plus any category the run enabled with <code>--show_commensals</code> / <code>--show_potentials</code> / <code>--show_opportunistics</code> / <code>--show_unidentified</code> — that pass the sample's PDF confidence cutoff, on their own TASS or through their species group.<br><br>The selection is made when the report is built, by the same code that writes the PDF, so the two always agree.<br><br>While on, the PDF's rules replace the <b>Microbial Category</b> selection and the <b>TASS cutoff</b> sliders. Search, sample visibility, kingdom, molecular type and High Consequence still narrow the view."
+          >
+            &#x24D8;
+          </button>
+        </div>
+        <div id="filter-odr-note" class="odr-note" hidden></div>
+        <label style="margin-top: 0.5em; font-size: 0.82em; font-weight: 600; color: #374151; display: block"
           >Microbial Category
           <button
             class="info-tip-btn"
             aria-label="About Microbial Category"
-            data-tip="<b>Microbial Category</b><br>Classifies each detected organism by its typical clinical relevance:<br><br><b>Primary</b> — known pathogen, directly associated with disease<br><b>Commensal</b> — normal flora, usually harmless in healthy individuals<br><b>Opportunistic</b> — can cause disease in immunocompromised hosts<br><b>Potential</b> — possible pathogen under certain conditions<br><b>Uncategorized</b> — not listed in the TaxTriage pathogen sheet, so no clinical category has been curated (this says nothing about whether the organism is harmful)<br><br>Hold Ctrl/⌘ to select multiple; deselect all to show every category."
+            data-tip="<b>Microbial Category</b><br>Classifies each detected organism by its typical clinical relevance:<br><br><b>Primary</b> — known pathogen, directly associated with disease<br><b>Commensal</b> — normal flora, usually harmless in healthy individuals<br><b>Opportunistic</b> — can cause disease in immunocompromised hosts<br><b>Potential</b> — possible pathogen under certain conditions<br><b>Uncategorized</b> — not listed in the TaxTriage pathogen sheet, so no clinical category has been curated (this says nothing about whether the organism is harmful)<br><br>Tick one or more; leave all unticked to show every category."
           >
             &#x24D8;
           </button></label
         >
-        <select
-          id="filter-mc"
-          multiple
-          size="5"
-          title="Hold Ctrl/Cmd to select multiple; deselect all to show everything"
-        >
-          <option value="Primary" selected>Primary</option>
-          <option value="Commensal">Commensal</option>
-          <option value="Opportunistic">Opportunistic</option>
-          <option value="Potential">Potential</option>
-          <option value="Uncategorized">Uncategorized</option>
-        </select>
-        <div style="font-size: 0.72em; color: #888; margin-top: -0.15em; margin-bottom: 0.35em">
-          Ctrl/&#8984; click to multi-select; deselect all to show all
+        <!-- Microbial Category select box (62_odr_view.js) — same pattern as Kingdom / Domain -->
+        <div id="filter-mc-wrap">
+          <button
+            type="button"
+            id="filter-mc-btn"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-controls="filter-mc"
+          >
+            <span class="fk-label">Primary</span>
+            <span class="fk-badge">1</span>
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style="flex-shrink: 0; opacity: 0.5">
+              <path d="M2 3.5l3 3 3-3" stroke="#555" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+          </button>
+          <div id="filter-mc" role="listbox" aria-multiselectable="true" aria-label="Microbial Category">
+            <label class="fk-option"
+              ><input type="checkbox" class="mc-cb" id="filter-mc-primary" value="Primary" checked /><span
+                class="fk-dot"
+                style="background: #c62828"
+              ></span
+              ><span style="margin-left: 2px">Primary</span></label
+            >
+            <label class="fk-option"
+              ><input type="checkbox" class="mc-cb" id="filter-mc-opportunistic" value="Opportunistic" /><span
+                class="fk-dot"
+                style="background: #f57c00"
+              ></span
+              ><span style="margin-left: 2px">Opportunistic</span></label
+            >
+            <label class="fk-option"
+              ><input type="checkbox" class="mc-cb" id="filter-mc-potential" value="Potential" /><span
+                class="fk-dot"
+                style="background: #6a1b9a"
+              ></span
+              ><span style="margin-left: 2px">Potential</span></label
+            >
+            <label class="fk-option"
+              ><input type="checkbox" class="mc-cb" id="filter-mc-commensal" value="Commensal" /><span
+                class="fk-dot"
+                style="background: #1565c0"
+              ></span
+              ><span style="margin-left: 2px">Commensal</span></label
+            >
+            <label class="fk-option"
+              ><input type="checkbox" class="mc-cb" id="filter-mc-uncategorized" value="Uncategorized" /><span
+                class="fk-dot"
+                style="background: #555"
+              ></span
+              ><span style="margin-left: 2px">Uncategorized</span></label
+            >
+            <div class="fk-clear-row">
+              <button type="button" id="filter-mc-all" class="fk-clear-btn">Show all</button>
+            </div>
+          </div>
         </div>
 
         <!-- Kingdom / Domain multiselect dropdown -->
@@ -16426,11 +16555,13 @@ function canonMicrobialCategory(c) {
 });
 let DATA = BOOT.records || [];
 let ALL_COLS = (BOOT.all_cols || []).filter(
-  (c) => c !== "High ANI Matches" && c !== "ANI Annotated" && c !== "HMP Ref Key" && c !== "TASS Inputs",
+  (c) =>
+    c !== "High ANI Matches" && c !== "ANI Annotated" && c !== "HMP Ref Key" && c !== "TASS Inputs" && c !== "In ODR",
 );
 // Analysis-only fields carried per-record (ANI list + capability flag, the
 // Weight Explorer's TASS inputs) that must never be exposed as detections-table columns.
-const _NON_DISPLAY_COLS = new Set(["High ANI Matches", "ANI Annotated", "HMP Ref Key", "TASS Inputs"]);
+// "In ODR" (does the PDF list it? — 62_odr_view.js) is a row flag, not a column.
+const _NON_DISPLAY_COLS = new Set(["High ANI Matches", "ANI Annotated", "HMP Ref Key", "TASS Inputs", "In ODR"]);
 let NUMERIC = new Set(BOOT.numeric_cols || []);
 let SAMPLE_META = BOOT.sample_meta || {};
 const PROT = BOOT.prot_data || {};
@@ -17409,6 +17540,15 @@ function _rowKingdomBucket(r) {
 }
 // Search scope + last-known regex validity (surfaced in the sidebar status line).
 let _searchInvalid = false;
+/** Checked Microbial Category values (the sidebar select box; 62_odr_view.js
+ *  wires it). Empty array = no category filter. Every view reads it here. */
+function ttMcSelected() {
+  return Array.from(document.querySelectorAll("#filter-mc .mc-cb:checked")).map((cb) => cb.value);
+}
+/** PDF (ODR) view on? (62_odr_view.js) */
+function _odrViewOn() {
+  return typeof ttOdrActive === "function" && ttOdrActive();
+}
 function filteredData(opts) {
   // opts.ignoreThreshold: skip the TASS-threshold gate (and the pass-only
   // filter + species rollup) so callers can see EVERY detection that clears the
@@ -17423,7 +17563,10 @@ function filteredData(opts) {
   const minV = parseFloat(document.getElementById("filter-min").value) || 0;
   const onlyHC = document.getElementById("filter-hc").checked;
   const onlyP = document.getElementById("filter-pass").checked;
-  const mcSel = Array.from(document.getElementById("filter-mc").selectedOptions).map((o) => o.value);
+  // PDF (ODR) view: the PDF's own category + cutoff rules replace the
+  // Microbial Category selection and the TASS threshold gate.
+  const _odr = _odrViewOn();
+  const mcSel = _odr ? [] : ttMcSelected();
   const mtDNA = document.getElementById("filter-mt-dna") ? document.getElementById("filter-mt-dna").checked : true;
   const mtRNA = document.getElementById("filter-mt-rna") ? document.getElementById("filter-mt-rna").checked : true;
   const mtBoth = document.getElementById("filter-mt-both") ? document.getElementById("filter-mt-both").checked : true;
@@ -17455,6 +17598,7 @@ function filteredData(opts) {
     typeof _hashSpecimenMerge === "function" ? _hashSpecimenMerge() : "",
     typeof ttOFlagFilterKey === "function" ? ttOFlagFilterKey() : "",
     typeof ttCtFilterKey === "function" ? ttCtFilterKey() : "",
+    _odr ? "odr" : "",
   ].join("\u0001");
   const _slot = _ignoreThr ? _FD_CACHE_ALL : _FD_CACHE;
   if (_slot.key === cacheKey && _slot.value) return _slot.value;
@@ -17483,6 +17627,7 @@ function filteredData(opts) {
   const _ctGate = typeof ttCtFilterKey === "function" && ttCtFilterKey() !== "";
   function _basePass(r) {
     if (sampleHidden[r["Specimen ID"]]) return false;
+    if (_odr && !ttOdrRowListed(r)) return false;
     // Organism QC rules (48_organism_flags.js) with a hide action / view.
     if (_oflagGate && ttOFlagRowHidden(r)) return false;
     if (_ctGate && ttCtRowHidden(r)) return false;
@@ -17527,7 +17672,7 @@ function filteredData(opts) {
   const filtered = DATA.filter((r) => {
     if (_lvlOf(r) !== viewLevel) return false;
     if (!_basePass(r)) return false;
-    if (!_ignoreThr) {
+    if (!_ignoreThr && !_odr) {
       const pi = rowPassInfo(r);
       // Threshold gate: when rollup is on, keep a row whose species or
       // genus aggregation passes even if the row itself is below cutoff.
@@ -17549,7 +17694,7 @@ function filteredData(opts) {
   // Species summary row (flagged so the UI can badge it). Species where
   // at least one strain passes keep their detailed strain rows.
   let finalRows = filtered;
-  if (!_ignoreThr && viewLevel === "Strain" && ROLLUP_PASS) {
+  if (!_ignoreThr && !_odr && viewLevel === "Strain" && ROLLUP_PASS) {
     const speciesRowByKey = new Map();
     for (const r of DATA) {
       if ((r["Level"] || "") === "Species") {
@@ -17659,8 +17804,8 @@ function _ttAnyFilterActive() {
   if ((val("filter-text") || "").trim()) return true;
   if (parseFloat(val("filter-min")) > 0) return true;
   if (on("filter-hc") || on("filter-pass")) return true;
-  const mc = document.getElementById("filter-mc");
-  if (mc && mc.selectedOptions && mc.selectedOptions.length) return true;
+  if (_odrViewOn()) return true;
+  if (ttMcSelected().length) return true;
   if (document.querySelectorAll(".fk-cb:checked").length) return true;
   const mt = ["filter-mt-dna", "filter-mt-rna", "filter-mt-both"];
   if (mt.some((id) => document.getElementById(id) && !on(id))) return true;
@@ -22870,9 +23015,12 @@ function _protRowCategories(r) {
 }
 /** The current global Microbial Category selection, or null when unrestricted. */
 function _protCategoryFilter() {
-  const el = document.getElementById("filter-mc");
-  if (!el || !el.selectedOptions) return null;
-  const sel = Array.from(el.selectedOptions).map((o) => o.value);
+  // PDF (ODR) view: the categories the PDF lists stand in for the selection.
+  if (_odrViewOn()) {
+    const c = (typeof BOOT !== "undefined" && BOOT && BOOT.odr && BOOT.odr.categories) || ["Primary"];
+    return new Set(c);
+  }
+  const sel = ttMcSelected();
   return sel.length ? new Set(sel) : null; // nothing selected = show everything
 }
 /** Does this hit's linked organism fall in the selected categories?
@@ -32010,6 +32158,8 @@ function _emptyOnlyMessageHTML(sample, meta) {
 function _belowCutoffExtraRows() {
   const tgl = document.getElementById("filter-below-vfamr");
   if (!HAS_PROT || !tgl || !tgl.checked) return [];
+  // The PDF (ODR) view shows exactly what the PDF lists — no below-cutoff extras.
+  if (_odrViewOn()) return [];
   const onlyP = document.getElementById("filter-pass").checked;
   // "Passes threshold only" is incompatible with showing failing rows.
   if (onlyP) return [];
@@ -32018,7 +32168,7 @@ function _belowCutoffExtraRows() {
   const scope = (document.getElementById("filter-scope") || {}).value || "both";
   const viewLevel = (document.getElementById("view-level") || {}).value || "Strain";
   const onlyHC = document.getElementById("filter-hc").checked;
-  const mcSel = Array.from(document.getElementById("filter-mc").selectedOptions).map((o) => o.value);
+  const mcSel = ttMcSelected();
   const mcFilter = mcSel.length ? new Set(mcSel) : null;
   const kingdomSel2 = Array.from(document.querySelectorAll(".fk-cb:checked")).map((cb) => cb.value);
   const kingdomFilter2 = kingdomSel2.length ? new Set(kingdomSel2) : null;
@@ -32134,12 +32284,13 @@ function _noveltySubThresholdExtraRows() {
   if (!tgl || !tgl.checked) return [];
   const onlyP = document.getElementById("filter-pass").checked;
   if (onlyP) return []; // "passes only" is incompatible with showing failing rows
+  if (_odrViewOn()) return []; // PDF (ODR) view: nothing beyond what the PDF lists
   const txt = document.getElementById("filter-text").value.trim();
   const ic = document.getElementById("filter-ic").checked;
   const scope = (document.getElementById("filter-scope") || {}).value || "both";
   const viewLevel = (document.getElementById("view-level") || {}).value || "Strain";
   const onlyHC = document.getElementById("filter-hc").checked;
-  const mcSel = Array.from(document.getElementById("filter-mc").selectedOptions).map((o) => o.value);
+  const mcSel = ttMcSelected();
   const mcFilter = mcSel.length ? new Set(mcSel) : null;
   const kingdomSel3 = Array.from(document.querySelectorAll(".fk-cb:checked")).map((cb) => cb.value);
   const kingdomFilter3 = kingdomSel3.length ? new Set(kingdomSel3) : null;
@@ -38030,6 +38181,8 @@ function redraw() {
   if (typeof ttMaskCmpRefreshPanel === "function") ttMaskCmpRefreshPanel();
   // Adaptive TASS panel (56_adaptive_tass.js): call changes follow the cutoffs.
   if (typeof ttAdaptRefreshPanel === "function") ttAdaptRefreshPanel();
+  // PDF (ODR) view note + Microbial Category label (62_odr_view.js).
+  if (typeof ttOdrRefreshUi === "function") ttOdrRefreshUi();
   // Cheap shared updates that must reflect filter state immediately.
   // _refreshMapMarkerColors re-evaluates the filter-match set, so the map dims
   // / undims without a full marker rebuild (zoom and selection survive).
@@ -48942,10 +49095,10 @@ function _setMapHitsCount(n) {
       ],
     },
     {
-      sel: ["#filter-kingdom-wrap", "#filter-mc", "#filter-mt-dna"],
+      sel: ["#filter-odr-row", "#filter-mc-wrap", "#filter-kingdom-wrap", "#filter-mt-dna"],
       icon: "fa-filter",
       title: "More filters",
-      desc: "Narrow by kingdom, molecular type (DNA / RNA), high-confidence only and other toggles.",
+      desc: "Narrow by microbial category, kingdom, molecular type (DNA / RNA), high-confidence only and other toggles. 'PDF (ODR) view' shows only what the per-sample PDF lists.",
       tips: [],
     },
     {
@@ -61759,6 +61912,8 @@ function _ttManifestAoa(ids, opts, ctx, pivotTable) {
     rows.push(["Min TASS score", val("filter-min")]);
     rows.push(["High consequence only", chk("filter-hc")]);
     rows.push(["Passing only", chk("filter-pass")]);
+    rows.push(["PDF (ODR) view", chk("filter-odr")]);
+    rows.push(["Microbial categories", ttMcSelected().join("; ") || "all"]);
     rows.push(["Taxonomic level", val("view-level")]);
     const hidden = Object.keys((typeof sampleHidden !== "undefined" && sampleHidden) || {}).filter(
       (k) => sampleHidden[k],
@@ -77232,6 +77387,258 @@ function _wxSaveSvg(txt, name) {
     });
   }
 })();
+    </script>
+    <script>
+/* ═══════════════════════════════════════════════════════════════════════════
+       -  §  PDF (ODR) VIEW + MICROBIAL CATEGORY SELECT
+       -
+       -     PDF (ODR) view — one sidebar switch that limits every tab to the
+       -     organisms the Organism Discovery Report (the per-sample PDF) lists.
+       -     The PDF is deliberately short: Primary pathogens (plus any category
+       -     the run enabled with --show_commensals / --show_potentials /
+       -     --show_opportunistic / --show_unidentified) that pass the sample's
+       -     confidence cutoff on their own TASS or through their species
+       -     (subkey) group. Membership is decided at BUILD time by the same
+       -     Python the PDF uses (bin/odr_selection.py) and arrives as each
+       -     record's "In ODR" flag, so the two can't drift.
+       -
+       -     While the view is on, the PDF's own rules replace the Microbial
+       -     Category selection and the TASS cutoff sliders (those controls are
+       -     dimmed); search, sample visibility, kingdom, molecular type, High
+       -     Consequence and the QC views still narrow it.
+       -
+       -     Records without an "In ODR" flag (added in the browser from an
+       -     upload, or a report built before the flag existed) are matched with
+       -     a JS mirror of the same rules — see _odrFallbackListed().
+       -
+       -     Microbial Category — a select box (same pattern as Kingdom / Domain)
+       -     whose panel is a plain checkbox list: there are only five
+       -     categories, so there is no search box. Nothing checked = every
+       -     category. ttMcSelected() (02_utilities.js) is the one reader every
+       -     view uses.
+═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── ODR configuration baked in by make_report.py (BOOT.odr) ───────────── */
+function _odrConfig() {
+  const o = (typeof BOOT !== "undefined" && BOOT && BOOT.odr) || {};
+  return {
+    categories: Array.isArray(o.categories) && o.categories.length ? o.categories : ["Primary"],
+    minConf: o.min_conf != null && !isNaN(parseFloat(o.min_conf)) ? parseFloat(o.min_conf) : null,
+  };
+}
+
+/** Is the PDF (ODR) view on? Also keeps the dimmed-controls state in step
+ *  with the checkbox, which session restore sets without firing "change". */
+function ttOdrActive() {
+  const el = document.getElementById("filter-odr");
+  const on = !!(el && el.checked);
+  if (document.body && document.body.classList.contains("odr-view") !== on) _odrSyncUi(on);
+  return on;
+}
+/** Fingerprint for filteredData()'s cache. */
+function ttOdrFilterKey() {
+  return ttOdrActive() ? "odr:1" : "";
+}
+
+/* ── Fallback for records without an "In ODR" flag ─────────────────────────
+   Mirrors bin/odr_selection.py (get_sample_min_conf + should_include_strain +
+   get_qualifying_strains) with what a flat record carries. Approximations:
+   a strain promoted by its species group is matched on the record's own
+   category (the group's category isn't on the record), and sample types are
+   matched by name without the full body-site normaliser. */
+const _ODR_TYPE_CONF = {
+  sterile: 10,
+  blood: 10,
+  csf: 10,
+  stool: 50,
+  oral: 45,
+  nasal: 45,
+  skin: 55,
+  wound: 55,
+  vaginal: 50,
+};
+const _ODR_DEFAULT_CONF = 50;
+const _ODR_STERILE_NAMES = new Set([
+  "sterile",
+  "normally sterile",
+  "sterile site",
+  "sterile fluid",
+  "clean",
+  "peritoneal",
+  "peritoneum",
+  "ascites",
+  "pleural fluid",
+  "pericardial",
+  "pericardium",
+  "synovial fluid",
+]);
+
+/** The PDF's confidence cutoff for one sample (get_sample_min_conf). */
+function ttOdrMinConf(sample) {
+  const cfg = _odrConfig();
+  if (cfg.minConf != null) return cfg.minConf;
+  const m = (typeof SAMPLE_META !== "undefined" && SAMPLE_META && SAMPLE_META[sample]) || {};
+  const bc = m.best_cutoffs || {};
+  const pref = m.preferred_granularity || "subkey";
+  for (const lvl of [pref, "subkey", "key", "toplevelkey"]) {
+    const t = (bc[lvl] || {}).best_threshold;
+    if (t != null && !isNaN(parseFloat(t))) return parseFloat(t);
+  }
+  const st = String(m.sample_type || "")
+    .trim()
+    .toLowerCase();
+  return _ODR_TYPE_CONF[st] != null ? _ODR_TYPE_CONF[st] : _ODR_DEFAULT_CONF;
+}
+
+function _odrFallbackListed(r) {
+  const cat = r["Microbial Category"] || UNCATEGORIZED;
+  const st = String(r["Sample Type"] || "")
+    .trim()
+    .toLowerCase();
+  const sterileAnnotated = _ODR_STERILE_NAMES.has(st) && (r["IsAnnotated"] === "Yes" || cat === "Primary");
+  if (!sterileAnnotated && !_odrConfig().categories.includes(cat)) return false;
+  if ((parseFloat(r["# Reads Aligned"]) || 0) < 1) return false;
+  const thr = ttOdrMinConf(r["Specimen ID"]);
+  const own = parseFloat(r["TASS Score"]);
+  const sp = parseFloat(r["Species TASS"]);
+  // Genus summary rows are never listed by the PDF on their own TASS — only
+  // through their strains — so they are judged on the species TASS they carry.
+  return (!isNaN(own) && own >= thr && (r["Level"] || "Strain") !== "Genus") || (!isNaN(sp) && sp >= thr);
+}
+
+const _odrFallbackMemo = new WeakMap();
+/** Does the ODR PDF list this record? Uses the build-time flag when present. */
+function ttOdrRowListed(r) {
+  if (!r) return false;
+  if (typeof r["In ODR"] === "boolean") return r["In ODR"];
+  if (r["In ODR"] != null) return isTruthy(r["In ODR"]);
+  let v = _odrFallbackMemo.get(r);
+  if (v === undefined) {
+    v = _odrFallbackListed(r);
+    _odrFallbackMemo.set(r, v);
+  }
+  return v;
+}
+
+/* ── UI ──────────────────────────────────────────────────────────────────── */
+function _odrSyncUi(on) {
+  document.body.classList.toggle("odr-view", on);
+  // A control that can't change the view while it's on shouldn't look live.
+  ["filter-mc-btn", "filter-rollup", "filter-pass"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = on;
+  });
+  if (on) {
+    const p = document.getElementById("filter-mc");
+    if (p) p.classList.remove("open");
+  }
+  _odrRenderNote();
+}
+
+function _odrRenderNote() {
+  const note = document.getElementById("filter-odr-note");
+  if (!note) return;
+  const on = document.body.classList.contains("odr-view");
+  note.hidden = !on;
+  if (!on) return;
+  const cats = _odrConfig().categories;
+  // Counted at strain level (the PDF's rows), over visible samples only.
+  const samples = new Set();
+  let n = 0;
+  for (const r of DATA) {
+    if ((r["Level"] || "Strain") !== "Strain") continue;
+    if (sampleHidden[r["Specimen ID"]]) continue;
+    if (!ttOdrRowListed(r)) continue;
+    n++;
+    samples.add(r["Specimen ID"]);
+  }
+  const anyFallback = DATA.some((r) => r && r["In ODR"] == null);
+  note.innerHTML =
+    `<b>${n}</b> detection${n === 1 ? "" : "s"} in <b>${samples.size}</b> sample${samples.size === 1 ? "" : "s"}` +
+    ` · PDF lists ${cats.map((c) => `<span class="odr-cat" style="--c:${_odrCatColor(c)}">${c}</span>`).join(" ")}` +
+    `<br><span class="odr-sub">Category &amp; TASS cutoff come from the PDF; other filters still apply.` +
+    (anyFallback ? " Uploaded samples are matched with the same rules." : "") +
+    `</span>`;
+}
+
+function _odrCatColor(c) {
+  return typeof _CAT_COLORS !== "undefined" && _CAT_COLORS[c] ? _CAT_COLORS[c] : "#607d8b";
+}
+
+/* Microbial Category select box (button + checkbox panel). */
+function _mcUpdateBtn() {
+  const btn = document.getElementById("filter-mc-btn");
+  if (!btn) return;
+  const sel = ttMcSelected();
+  const lbl = btn.querySelector(".fk-label");
+  const badge = btn.querySelector(".fk-badge");
+  if (!sel.length) {
+    lbl.textContent = "All categories";
+    btn.classList.remove("has-sel");
+  } else {
+    lbl.textContent = sel.length <= 2 ? sel.join(", ") : sel.slice(0, 2).join(", ") + "…";
+    badge.textContent = sel.length;
+    btn.classList.add("has-sel");
+  }
+  const panel = document.getElementById("filter-mc");
+  btn.setAttribute("aria-expanded", panel && panel.classList.contains("open") ? "true" : "false");
+}
+
+(function () {
+  const btn = document.getElementById("filter-mc-btn");
+  const panel = document.getElementById("filter-mc");
+  if (btn && panel) {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      panel.classList.toggle("open");
+      _mcUpdateBtn();
+    });
+    document.addEventListener("click", (e) => {
+      if (!panel.classList.contains("open")) return;
+      if (!btn.contains(e.target) && !panel.contains(e.target)) {
+        panel.classList.remove("open");
+        _mcUpdateBtn();
+      }
+    });
+    panel.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        panel.classList.remove("open");
+        _mcUpdateBtn();
+        btn.focus();
+      }
+    });
+    // Checkbox changes bubble up to #filter-mc, where 23_filter_listeners.js
+    // (redraw) and 12_tab_histogram.js already listen; just refresh the label.
+    panel.addEventListener("change", () => {
+      _invalidateFilterCache();
+      _mcUpdateBtn();
+    });
+    const all = document.getElementById("filter-mc-all");
+    if (all)
+      all.addEventListener("click", () => {
+        panel.querySelectorAll(".mc-cb").forEach((cb) => (cb.checked = false));
+        panel.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    _mcUpdateBtn();
+  }
+
+  const odr = document.getElementById("filter-odr");
+  if (odr) {
+    odr.addEventListener("change", () => {
+      _odrSyncUi(odr.checked);
+      _invalidateFilterCache();
+      redraw();
+    });
+    _odrSyncUi(odr.checked);
+  }
+})();
+
+/** Called from redraw() (21_compare_coverages.js): sample visibility, uploads
+ *  and session restores change the note's counts and the category label. */
+function ttOdrRefreshUi() {
+  _mcUpdateBtn();
+  if (ttOdrActive()) _odrRenderNote();
+}
     </script>
     <!-- Novelty floating cell tooltip — referenced by _novCellTip() -->
     <div id="nov-cell-tip"></div>
