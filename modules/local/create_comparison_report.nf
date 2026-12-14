@@ -133,6 +133,14 @@ process CREATE_COMPARISON_REPORT {
     // so the HTML report's global AND per-sample-type sliders default to it too,
     // instead of the auto-computed best_cutoffs recommendation.
     def min_conf_arg = params.min_conf != null ? " --min_conf ${params.min_conf} " : " "
+    // Same --show_* flags REPORT_MERGE gives create_report.py, so the HTML report's
+    // "PDF (ODR) view" toggle lists exactly the organisms the ODR PDF lists.
+    def odr_arg = [
+        params.show_potentials     ? "--show_potentials"    : "",
+        params.show_commensals     ? "--show_commensals"    : "",
+        params.show_unidentified   ? "--show_unidentified"  : "",
+        params.show_opportunistics ? "--show_opportunistic" : ""
+    ].findAll { it }.join(' ')
 
     // ── Novelty panel feed + download links ───────────────────────────────────
     // One staged set of files: pick the combined all.novelty.json as the -n feed and expose the
@@ -335,7 +343,7 @@ process CREATE_COMPARISON_REPORT {
     make_report.py -i ${json_inputs} \\
         -t ${template} \\
         -o ${output_html} \\
-        ${prot_arg} ${pident} ${mintass} ${min_conf_arg} \\
+        ${prot_arg} ${pident} ${mintass} ${min_conf_arg} ${odr_arg} \\
         ${nov_arg} ${nov_dl_arg} ${path_arg} ${vfamr_tax_arg} ${annot_arg} ${offline_arg} \\
         ${flag_arg} \\
         ${org_flag_arg} \\

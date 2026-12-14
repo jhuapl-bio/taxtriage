@@ -132,9 +132,12 @@ function _protRowCategories(r) {
 }
 /** The current global Microbial Category selection, or null when unrestricted. */
 function _protCategoryFilter() {
-  const el = document.getElementById("filter-mc");
-  if (!el || !el.selectedOptions) return null;
-  const sel = Array.from(el.selectedOptions).map((o) => o.value);
+  // PDF (ODR) view: the categories the PDF lists stand in for the selection.
+  if (_odrViewOn()) {
+    const c = (typeof BOOT !== "undefined" && BOOT && BOOT.odr && BOOT.odr.categories) || ["Primary"];
+    return new Set(c);
+  }
+  const sel = ttMcSelected();
   return sel.length ? new Set(sel) : null; // nothing selected = show everything
 }
 /** Does this hit's linked organism fall in the selected categories?

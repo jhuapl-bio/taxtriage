@@ -41,6 +41,9 @@ from collections import defaultdict
 import pandas as pd
 
 from microbial_category import normalize_category, canonicalize_categories
+from odr_selection import (
+    ODR_SHOW_FLAGS, odr_categories, get_qualifying_strains, get_sample_min_conf, _scale_tass_in_tree,
+)
 from hmp_outliers import HMP_COLUMNS, HMP_HIDDEN_COLUMNS, annotate_rows, annotate_rows_from_json
 
 # Raw per-organism HMP fields match_paths.py writes into the paths JSON (only
@@ -461,6 +464,20 @@ def parse_args(argv=None):
              "so the Trends > Alignment Trends sub-tab can show the pipeline's cross-sample "
              "comparison next to the live, adjustable analysis.",
     )
+    odr = parser.add_argument_group(
+        "ODR (PDF) view",
+        "Pass the SAME --show_* flags given to create_report.py so the report's "
+        "'PDF (ODR) view' toggle lists exactly the organisms the PDF lists. Primary "
+        "organisms are always listed; --min_conf (above) is shared too.",
+    )
+    odr.add_argument("--show_commensals", action="store_true",
+                     help="The ODR PDF also lists Commensal organisms.")
+    odr.add_argument("--show_potentials", action="store_true",
+                     help="The ODR PDF also lists Potential pathogens.")
+    odr.add_argument("--show_opportunistic", action="store_true",
+                     help="The ODR PDF also lists Opportunistic pathogens.")
+    odr.add_argument("--show_unidentified", action="store_true",
+                     help="The ODR PDF also lists Uncategorized organisms.")
     adm.add_argument(
         "--run_info", default=None, metavar="JSON",
         help="Nextflow run metadata + every param grouped by schema section "
@@ -1429,14 +1446,84 @@ INDEX_HOP_FLAG_RULE = {"on": True, "action": "flag",
                        "conds": [{"source": "col", "field": "Index Hop Suspect", "op": "==", "value": "true"}]}
 
 
-def _iter_organisms(json_data, sample_name, mintass=0, microbial_cats=None):
+# ── ODR (PDF) membership ──────────────────────────────────────────────────────
+# The fields odr_selection reads. The selection runs on a light copy of the tree
+# because create_report.py rescales TASS (<= 1 → x100) and we must not touch the
+# values the HTML report shows.
+_ODR_NODE_FIELDS = (
+    "name", "key", "subkey", "subkeyname", "toplevelkey", "toplevelname", "tass_score",
+    "microbial_category", "numreads", "sampletype", "normalized_sample_site",
+    "is_annotated", "sample_name",
+)
+
+
+def _odr_shadow(node):
+    s = {k: node[k] for k in _ODR_NODE_FIELDS if k in node}
+    s["_orig"] = node
+    if node.get("members"):
+        s["members"] = [_odr_shadow(m) for m in node["members"]]
+    return s
+
+
+def odr_listed_ids(json_data, odr):
+    """id() of every organism node in this paths JSON that the ODR PDF lists in
+    its main table — the same get_qualifying_strains() / get_sample_min_conf()
+    calls create_report.py makes. None when ``odr`` (the parsed args) is None."""
+    if odr is None:
+        return None
+    shadows = [_odr_shadow(g) for g in (json_data.get("organisms") or []) if isinstance(g, dict)]
+    _scale_tass_in_tree(shadows)
+    meta = json_data.get("metadata") or {}
+    per_meta = {meta["sample_name"]: meta} if meta.get("sample_name") else {}
+    by_sample = {}
+    for sg in shadows:
+        by_sample.setdefault(sg.get("sample_name", "Unknown Sample"), []).append(sg)
+    ids = set()
+    for sn, sgs in by_sample.items():
+        min_conf, _src = get_sample_min_conf(sn, sgs, getattr(odr, "min_conf", None), input_metadata=per_meta)
+        for sg in sgs:
+            for strain in get_qualifying_strains(sg, odr, min_conf, min_reads=1):
+                ids.add(id(strain["_orig"]))
+    return ids
+
+
+def odr_payload(args):
+    """BOOT.odr: what the report's PDF (ODR) view needs to explain itself and to
+    tag rows that arrive without an ``In ODR`` flag (browser uploads)."""
+    return {
+        "categories": odr_categories(args),
+        "show": {f: bool(getattr(args, f, False)) for f in ODR_SHOW_FLAGS},
+        "min_conf": getattr(args, "min_conf", None),
+    }
+
+
+def _iter_organisms(json_data, sample_name, mintass=0, microbial_cats=None, odr=None):
     """Yield flat organism dicts from a parsed paths JSON.
 
     microbial_cats: set of accepted microbial_category strings, or None to allow all.
+    odr: parsed args carrying min_conf + the --show_* flags; when given, every row
+         gets an "In ODR" flag (does the ODR PDF list it?). Species/Genus summary
+         rows are In ODR when any strain under them is.
     """
     meta = json_data.get("metadata", {})
     sample_type = meta.get("sample_type", "unknown")
     total_reads = int(meta.get("total_reads", 1) or 1)
+    _odr_ids = odr_listed_ids(json_data, odr)
+
+    def _leaves(node):
+        kids = node.get("members") or []
+        if not kids:
+            return [node]
+        out = []
+        for k in kids:
+            out.extend(_leaves(k))
+        return out
+
+    def _flat(org, *a, **kw):
+        row = _flatten_organism(org, *a, **kw)
+        if _odr_ids is not None:
+            row["In ODR"] = any(id(n) in _odr_ids for n in _leaves(org))
+        return row
 
     def _cat_ok(org):
         if microbial_cats is None:
@@ -1459,36 +1546,36 @@ def _iter_organisms(json_data, sample_name, mintass=0, microbial_cats=None):
             sk_has_members = bool(sk_m.get("members"))
             for strain in sk_m.get("members", []):
                 if float(strain.get("tass_score", 0) or 0) >= mintass and _cat_ok(strain):
-                    yield _flatten_organism(strain, sample_name, sample_type, total_reads,
+                    yield _flat(strain, sample_name, sample_type, total_reads,
                                             species_parent=sk_m, genus_parent=grp,
                                             level="Strain")
             if sk_has_members:
                 # species summary row over its strain members
                 if float(sk_m.get("tass_score", 0) or 0) >= mintass and _cat_ok(sk_m):
-                    yield _flatten_organism(sk_m, sample_name, sample_type, total_reads,
+                    yield _flat(sk_m, sample_name, sample_type, total_reads,
                                             species_parent=sk_m, genus_parent=grp,
                                             level="Species")
             else:
                 # no nested strains: the subkey node is itself the leaf
                 if float(sk_m.get("tass_score", 0) or 0) >= mintass and _cat_ok(sk_m):
-                    yield _flatten_organism(sk_m, sample_name, sample_type, total_reads,
+                    yield _flat(sk_m, sample_name, sample_type, total_reads,
                                             species_parent=sk_m, genus_parent=grp,
                                             level="Strain")
         if grp_has_members:
             # genus summary row over its species/strain members
             if float(grp.get("tass_score", 0) or 0) >= mintass and _cat_ok(grp):
-                yield _flatten_organism(grp, sample_name, sample_type, total_reads,
+                yield _flat(grp, sample_name, sample_type, total_reads,
                                         species_parent=grp, genus_parent=grp,
                                         level="Genus")
         else:
             # no members at all: the genus node is itself the leaf
             if float(grp.get("tass_score", 0) or 0) >= mintass and _cat_ok(grp):
-                yield _flatten_organism(grp, sample_name, sample_type, total_reads,
+                yield _flat(grp, sample_name, sample_type, total_reads,
                                         species_parent=grp, genus_parent=grp,
                                         level="Strain")
 
 
-def load_json_inputs(paths, mintass=0, microbial_cats=None):
+def load_json_inputs(paths, mintass=0, microbial_cats=None, odr=None):
     """Return flat organism rows, per-sample metadata, and per-organism contig data."""
     rows = []
     sample_meta = {}
@@ -1506,7 +1593,7 @@ def load_json_inputs(paths, mintass=0, microbial_cats=None):
                 print(f"[make_report] WARNING: cannot find {path!r}, skipping", file=sys.stderr)
                 continue
             for p in expanded:
-                rows_, sm_, cd_ = load_json_inputs([p], mintass=mintass, microbial_cats=microbial_cats)
+                rows_, sm_, cd_ = load_json_inputs([p], mintass=mintass, microbial_cats=microbial_cats, odr=odr)
                 rows.extend(rows_)
                 sample_meta.update(sm_)
                 contig_data.update(cd_)
@@ -1530,7 +1617,8 @@ def load_json_inputs(paths, mintass=0, microbial_cats=None):
                 sample_meta[s_name] = s_meta
                 for row in _iter_organisms(sample_data, s_name,
                                            mintass=mintass,
-                                           microbial_cats=microbial_cats):
+                                           microbial_cats=microbial_cats,
+                                           odr=odr):
                     rows.append(row)
                 _STRIP = {'members', 'subkey', 'key', 'toplevelkey'}
                 for grp in sample_data.get("organisms", []):
@@ -1567,7 +1655,7 @@ def load_json_inputs(paths, mintass=0, microbial_cats=None):
         sample_name = meta.get("sample_name", os.path.basename(path).split(".")[0])
         sample_meta[sample_name] = meta
 
-        for row in _iter_organisms(data, sample_name, mintass=mintass, microbial_cats=microbial_cats):
+        for row in _iter_organisms(data, sample_name, mintass=mintass, microbial_cats=microbial_cats, odr=odr):
             rows.append(row)
 
         # Extract per-contig and depth-histogram data from each strain
@@ -2947,8 +3035,11 @@ def main():
 
     if is_json_mode:
         rows, sample_meta, contig_data = load_json_inputs(
-            args.input, mintass=mintass, microbial_cats=microbial_cats
+            args.input, mintass=mintass, microbial_cats=microbial_cats, odr=args
         )
+        _n_odr = sum(1 for r in rows if r.get("In ODR") and r.get("Level") == "Strain")
+        print(f"[make_report] ODR (PDF) view: {_n_odr} strain-level detection(s) listed in the PDF "
+              f"(categories: {', '.join(odr_categories(args))})")
         print(f"[make_report] Loaded {len(rows)} organism rows from "
               f"{len(args.input)} JSON file(s); {len(contig_data)} organisms have contig data")
     else:
@@ -3083,7 +3174,7 @@ def main():
     # Feature Compare view + capability detection) but are NOT human-displayable
     # table columns — 'High ANI Matches' is a nested list — so keep them out of
     # the column picker / detections table.
-    _NON_DISPLAY_COLS = {"High ANI Matches", "ANI Annotated", "TASS Inputs"} | set(HMP_HIDDEN_COLUMNS)
+    _NON_DISPLAY_COLS = {"High ANI Matches", "ANI Annotated", "TASS Inputs", "In ODR"} | set(HMP_HIDDEN_COLUMNS)
     all_cols = [c for c in (rows[0].keys() if rows else []) if c not in _NON_DISPLAY_COLS]
     numeric_cols = []
     if rows:
@@ -3470,6 +3561,7 @@ def main():
         "report_config":         report_config,                # tab visibility / Admin dialog options (normalised)
         "run_info":              admin_payload,                # Admin dialog: run metadata, params, versions (None = disabled)
         "alignment_trends":      alignment_trends,             # pipeline --alignment_trends results (None when not run)
+        "odr":                   odr_payload(args),            # PDF (ODR) view: listed categories + --min_conf
     })
 
     # Every category the report shows is one of the five standard labels.

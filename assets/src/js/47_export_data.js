@@ -1283,6 +1283,8 @@ function _ttManifestAoa(ids, opts, ctx, pivotTable) {
     rows.push(["Min TASS score", val("filter-min")]);
     rows.push(["High consequence only", chk("filter-hc")]);
     rows.push(["Passing only", chk("filter-pass")]);
+    rows.push(["PDF (ODR) view", chk("filter-odr")]);
+    rows.push(["Microbial categories", ttMcSelected().join("; ") || "all"]);
     rows.push(["Taxonomic level", val("view-level")]);
     const hidden = Object.keys((typeof sampleHidden !== "undefined" && sampleHidden) || {}).filter(
       (k) => sampleHidden[k],
