@@ -3200,6 +3200,8 @@ function _emptyOnlyMessageHTML(sample, meta) {
 function _belowCutoffExtraRows() {
   const tgl = document.getElementById("filter-below-vfamr");
   if (!HAS_PROT || !tgl || !tgl.checked) return [];
+  // The PDF (ODR) view shows exactly what the PDF lists — no below-cutoff extras.
+  if (_odrViewOn()) return [];
   const onlyP = document.getElementById("filter-pass").checked;
   // "Passes threshold only" is incompatible with showing failing rows.
   if (onlyP) return [];
@@ -3208,7 +3210,7 @@ function _belowCutoffExtraRows() {
   const scope = (document.getElementById("filter-scope") || {}).value || "both";
   const viewLevel = (document.getElementById("view-level") || {}).value || "Strain";
   const onlyHC = document.getElementById("filter-hc").checked;
-  const mcSel = Array.from(document.getElementById("filter-mc").selectedOptions).map((o) => o.value);
+  const mcSel = ttMcSelected();
   const mcFilter = mcSel.length ? new Set(mcSel) : null;
   const kingdomSel2 = Array.from(document.querySelectorAll(".fk-cb:checked")).map((cb) => cb.value);
   const kingdomFilter2 = kingdomSel2.length ? new Set(kingdomSel2) : null;
@@ -3324,12 +3326,13 @@ function _noveltySubThresholdExtraRows() {
   if (!tgl || !tgl.checked) return [];
   const onlyP = document.getElementById("filter-pass").checked;
   if (onlyP) return []; // "passes only" is incompatible with showing failing rows
+  if (_odrViewOn()) return []; // PDF (ODR) view: nothing beyond what the PDF lists
   const txt = document.getElementById("filter-text").value.trim();
   const ic = document.getElementById("filter-ic").checked;
   const scope = (document.getElementById("filter-scope") || {}).value || "both";
   const viewLevel = (document.getElementById("view-level") || {}).value || "Strain";
   const onlyHC = document.getElementById("filter-hc").checked;
-  const mcSel = Array.from(document.getElementById("filter-mc").selectedOptions).map((o) => o.value);
+  const mcSel = ttMcSelected();
   const mcFilter = mcSel.length ? new Set(mcSel) : null;
   const kingdomSel3 = Array.from(document.querySelectorAll(".fk-cb:checked")).map((cb) => cb.value);
   const kingdomFilter3 = kingdomSel3.length ? new Set(kingdomSel3) : null;

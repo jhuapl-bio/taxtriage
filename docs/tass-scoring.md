@@ -941,10 +941,10 @@ records `uniqueness_penalty`; the settings are in `metadata.uniqueness_penalty`.
 
 Fitted on the MCE Illumina set (held-out labs), it removes the _Shigella_ false calls in stool:
 
-| Stool                 | true calls kept (held-out labs) | false calls kept (held-out labs) | _Shigella_ above the cutoff (all-lab fit) |
-| --------------------- | ------------------------------- | -------------------------------- | ----------------------------------------- |
-| without the penalty   | 97.9%           | 7.0%             | 36 of 57                    |
-| with it               | 98.9%           | 0.7%             | 0 of 57                     |
+| Stool               | true calls kept (held-out labs) | false calls kept (held-out labs) | _Shigella_ above the cutoff (all-lab fit) |
+| ------------------- | ------------------------------- | -------------------------------- | ----------------------------------------- |
+| without the penalty | 97.9%                           | 7.0%                             | 36 of 57                                  |
+| with it             | 98.9%                           | 0.7%                             | 0 of 57                                   |
 
 Trade-off: a relative that really is present but is much less abundant than its neighbour also loses many of its
 shared reads, so its raw MinHash is low too, and it is marked down.

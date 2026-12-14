@@ -84,6 +84,15 @@ function _rowKingdomBucket(r) {
 }
 // Search scope + last-known regex validity (surfaced in the sidebar status line).
 let _searchInvalid = false;
+/** Checked Microbial Category values (the sidebar select box; 62_odr_view.js
+ *  wires it). Empty array = no category filter. Every view reads it here. */
+function ttMcSelected() {
+  return Array.from(document.querySelectorAll("#filter-mc .mc-cb:checked")).map((cb) => cb.value);
+}
+/** PDF (ODR) view on? (62_odr_view.js) */
+function _odrViewOn() {
+  return typeof ttOdrActive === "function" && ttOdrActive();
+}
 function filteredData(opts) {
   // opts.ignoreThreshold: skip the TASS-threshold gate (and the pass-only
   // filter + species rollup) so callers can see EVERY detection that clears the
@@ -98,7 +107,10 @@ function filteredData(opts) {
   const minV = parseFloat(document.getElementById("filter-min").value) || 0;
   const onlyHC = document.getElementById("filter-hc").checked;
   const onlyP = document.getElementById("filter-pass").checked;
-  const mcSel = Array.from(document.getElementById("filter-mc").selectedOptions).map((o) => o.value);
+  // PDF (ODR) view: the PDF's own category + cutoff rules replace the
+  // Microbial Category selection and the TASS threshold gate.
+  const _odr = _odrViewOn();
+  const mcSel = _odr ? [] : ttMcSelected();
   const mtDNA = document.getElementById("filter-mt-dna") ? document.getElementById("filter-mt-dna").checked : true;
   const mtRNA = document.getElementById("filter-mt-rna") ? document.getElementById("filter-mt-rna").checked : true;
   const mtBoth = document.getElementById("filter-mt-both") ? document.getElementById("filter-mt-both").checked : true;
@@ -130,6 +142,7 @@ function filteredData(opts) {
     typeof _hashSpecimenMerge === "function" ? _hashSpecimenMerge() : "",
     typeof ttOFlagFilterKey === "function" ? ttOFlagFilterKey() : "",
     typeof ttCtFilterKey === "function" ? ttCtFilterKey() : "",
+    _odr ? "odr" : "",
   ].join("\u0001");
   const _slot = _ignoreThr ? _FD_CACHE_ALL : _FD_CACHE;
   if (_slot.key === cacheKey && _slot.value) return _slot.value;
@@ -158,6 +171,7 @@ function filteredData(opts) {
   const _ctGate = typeof ttCtFilterKey === "function" && ttCtFilterKey() !== "";
   function _basePass(r) {
     if (sampleHidden[r["Specimen ID"]]) return false;
+    if (_odr && !ttOdrRowListed(r)) return false;
     // Organism QC rules (48_organism_flags.js) with a hide action / view.
     if (_oflagGate && ttOFlagRowHidden(r)) return false;
     if (_ctGate && ttCtRowHidden(r)) return false;
@@ -202,7 +216,7 @@ function filteredData(opts) {
   const filtered = DATA.filter((r) => {
     if (_lvlOf(r) !== viewLevel) return false;
     if (!_basePass(r)) return false;
-    if (!_ignoreThr) {
+    if (!_ignoreThr && !_odr) {
       const pi = rowPassInfo(r);
       // Threshold gate: when rollup is on, keep a row whose species or
       // genus aggregation passes even if the row itself is below cutoff.
@@ -224,7 +238,7 @@ function filteredData(opts) {
   // Species summary row (flagged so the UI can badge it). Species where
   // at least one strain passes keep their detailed strain rows.
   let finalRows = filtered;
-  if (!_ignoreThr && viewLevel === "Strain" && ROLLUP_PASS) {
+  if (!_ignoreThr && !_odr && viewLevel === "Strain" && ROLLUP_PASS) {
     const speciesRowByKey = new Map();
     for (const r of DATA) {
       if ((r["Level"] || "") === "Species") {
@@ -334,8 +348,8 @@ function _ttAnyFilterActive() {
   if ((val("filter-text") || "").trim()) return true;
   if (parseFloat(val("filter-min")) > 0) return true;
   if (on("filter-hc") || on("filter-pass")) return true;
-  const mc = document.getElementById("filter-mc");
-  if (mc && mc.selectedOptions && mc.selectedOptions.length) return true;
+  if (_odrViewOn()) return true;
+  if (ttMcSelected().length) return true;
   if (document.querySelectorAll(".fk-cb:checked").length) return true;
   const mt = ["filter-mt-dna", "filter-mt-rna", "filter-mt-both"];
   if (mt.some((id) => document.getElementById(id) && !on(id))) return true;

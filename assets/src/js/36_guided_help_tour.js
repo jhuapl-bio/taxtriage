@@ -928,10 +928,10 @@
       ],
     },
     {
-      sel: ["#filter-kingdom-wrap", "#filter-mc", "#filter-mt-dna"],
+      sel: ["#filter-odr-row", "#filter-mc-wrap", "#filter-kingdom-wrap", "#filter-mt-dna"],
       icon: "fa-filter",
       title: "More filters",
-      desc: "Narrow by kingdom, molecular type (DNA / RNA), high-confidence only and other toggles.",
+      desc: "Narrow by microbial category, kingdom, molecular type (DNA / RNA), high-confidence only and other toggles. 'PDF (ODR) view' shows only what the per-sample PDF lists.",
       tips: [],
     },
     {
