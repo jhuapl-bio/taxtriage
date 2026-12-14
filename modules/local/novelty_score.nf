@@ -13,8 +13,8 @@ process NOVELTY_SCORE {
 
     conda (params.enable_conda ? "conda-forge::python=3.8.3" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://depot.galaxyproject.org/singularity/biopython:1.78' :
-        'biocontainers/biopython:1.75' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
+        'jhuaplbio/taxtriage_confidence:2.2' }"
 
     input:
     // meta carries the read-accounting ints folded on by EXTRACT_UNMAPPED (see subworkflow)

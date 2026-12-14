@@ -20,8 +20,8 @@ process DOWNLOAD_PATHOGENS {
 
     conda (params.enable_conda ? "conda-forge::python=3.8.3" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://depot.galaxyproject.org/singularity/gnu-wget%3A1.18--h7132678_6' :
-        'biocontainers/gnu-wget:1.18--h36e9172_9' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
+        'jhuaplbio/taxtriage_confidence:2.2' }"
 
     output:
         path("pathogens.fasta.gz"), optional: false, emit: fasta

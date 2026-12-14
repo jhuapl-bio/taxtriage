@@ -7,8 +7,8 @@ process PARSE_SPIKEIN {
 
     conda (params.enable_conda ? "conda-forge::openpyxl" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.1' :
-        'jhuaplbio/taxtriage_confidence:2.1' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
+        'jhuaplbio/taxtriage_confidence:2.2' }"
 
     input:
     path(sheet)

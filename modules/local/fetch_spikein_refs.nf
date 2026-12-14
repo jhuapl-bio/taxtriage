@@ -16,8 +16,8 @@ process FETCH_SPIKEIN_REFS {
     maxForks 3          // be polite to NCBI; matches the pipeline's other fetches
 
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.1' :
-        'jhuaplbio/taxtriage_confidence:2.1' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
+        'jhuaplbio/taxtriage_confidence:2.2' }"
 
     input:
     // One or more assembly_summary tables (RefSeq, GenBank). Staged into numbered

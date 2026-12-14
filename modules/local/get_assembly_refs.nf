@@ -19,8 +19,8 @@ process GET_ASSEMBLIES {
 
     conda (params.enable_conda ? "conda-forge::python=3.8.3" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://depot.galaxyproject.org/singularity/gnu-wget%3A1.18--h7132678_6' :
-        'biocontainers/gnu-wget:1.18--h36e9172_9' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
+        'jhuaplbio/taxtriage_confidence:2.2' }"
 
 
     output:
@@ -64,7 +64,7 @@ process GET_ASSEMBLIES {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        wget: \$(wget --version 2>&1)
+        wget: \$(wget --version 2>/dev/null | head -n1 | grep -oE '[0-9][0-9.]+' | head -1 || echo unknown)
     END_VERSIONS
 
     """

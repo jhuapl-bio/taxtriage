@@ -4,8 +4,8 @@ process COMBINE_MAPFILES {
 
     conda (params.enable_conda ? "conda-forge::python=3.8.3" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://depot.galaxyproject.org/singularity/gawk:4.2.0' :
-        'biocontainers/gawk:4.2.0' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
+        'jhuaplbio/taxtriage_confidence:2.2' }"
 
     input:
     tuple val(meta), path(gcfmaps), path(gcfids)
@@ -29,7 +29,7 @@ process COMBINE_MAPFILES {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        wget: \$(wget --version 2>&1)
+        sort: \$(sort --version 2>/dev/null | head -n1 | grep -oE '[0-9.]+\$' || echo busybox)
     END_VERSIONS
     """
 }

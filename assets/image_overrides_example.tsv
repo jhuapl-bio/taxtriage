@@ -1,0 +1,11 @@
+# Example --image_overrides file: process <TAB> image <TAB> ext_args (one row per process).
+# Blank image = keep the default image; blank ext_args = keep the default task.ext.args.
+# A row on a module name (SAMTOOLS_INDEX) also covers its aliases (FILTERED_SAMTOOLS_INDEX)
+# unless the alias has its own row. Regexes work as in withName: (e.g. .*_DOWNLOADDB).
+# For ext_args name the alias exactly: alias-level settings in conf/modules.config win over a module-name row.
+# Full list with current images: python3 scripts/image_manifest.py -> image_manifest/image_overrides.template.tsv
+process	image	ext_args
+SAMTOOLS_INDEX	myregistry.local/biocontainers/samtools:1.19.2-patched	
+TOP_HITS	myregistry.local/jhuaplbio/reportlab-pdf:4.0.9-site	
+ALIGNMENT_PER_SAMPLE	/shared/containers/taxtriage_confidence_2.2-local.sif	
+SAMTOOLS_HIST_COVERAGE		-w 120

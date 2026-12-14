@@ -107,6 +107,40 @@ python3 scripts/image_manifest.py --engine singularity --mode lite-k2 --mode lit
     --core-only --offline --pull --cache-dir $NXF_SINGULARITY_CACHEDIR
 ```
 
+### Site-specific images (`--image_overrides`)
+
+When some steps have to run from images you maintain yourself (a locally patched
+build, a mirror on an internal registry, a pre-built `.sif` on shared storage), list
+them in a 3-column, long-format file and pass it with `--image_overrides`:
+
+| column     | meaning                                                                                                                                                                                                                                                                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `process`  | Process name as in `image_manifest/modules.tsv`. A module name (`SAMTOOLS_INDEX`) also covers its aliases (`FILTERED_SAMTOOLS_INDEX`) unless the alias has its own row. Regexes work as in `withName:`. For `ext_args`, name the alias exactly: an alias-level selector in `conf/modules.config` wins over a module-name row. |
+| `image`    | Container to use instead. Use the full registry name (`docker.io/...`, `myregistry.local/...`), since `docker.registry` is `quay.io`; with Singularity/Apptainer an absolute `.sif` path also works.                                                                                                                          |
+| `ext_args` | Replaces the step's `task.ext.args` (defaults are in `conf/modules.config`). Only modules that read `task.ext.args` use it.                                                                                                                                                                                                   |
+
+Blank cells keep the pipeline default. A header row and `#` comment lines are
+optional. `.csv` files are comma-separated, anything else tab-separated.
+
+```tsv
+process	image	ext_args
+SAMTOOLS_INDEX	myregistry.local/biocontainers/samtools:1.19.2-patched
+ALIGNMENT_PER_SAMPLE	/shared/containers/taxtriage_confidence_2.2-local.sif
+SAMTOOLS_HIST_COVERAGE		-w 120
+```
+
+```bash
+nextflow run jhuapl-bio/taxtriage -profile lite,singularity --input samples.csv \
+    --image_overrides site_images.tsv
+```
+
+The run log lists every override it applied. `assets/image_overrides_example.tsv` is a
+small example; `scripts/image_manifest.py` also writes
+`image_manifest/image_overrides.template.tsv`, every process with its current image,
+to start from (delete the rows you don't change). Pass the same file to the manifest
+script, `--image-overrides site_images.tsv`, and its image lists and pull script use
+your images instead of the defaults.
+
 ---
 
 ## What `deep` does differently

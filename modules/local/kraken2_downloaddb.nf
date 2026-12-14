@@ -41,8 +41,8 @@ process KRAKEN2_DOWNLOADDB {
 
     conda "conda-forge::gnu-wget=1.18"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://depot.galaxyproject.org/singularity/gnu-wget:1.18--h7132678_6' :
-        'biocontainers/gnu-wget:1.18--h36e9172_9' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
+        'jhuaplbio/taxtriage_confidence:2.2' }"
 
     input:
     val(db_name)

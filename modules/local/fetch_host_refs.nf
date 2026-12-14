@@ -19,8 +19,8 @@ process FETCH_HOST_REFS {
     storeDir params.host_reference_dir ?: "${params.outdir}/host_references"
 
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.1' :
-        'jhuaplbio/taxtriage_confidence:2.1' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
+        'jhuaplbio/taxtriage_confidence:2.2' }"
 
     input:
     tuple val(target), val(accessions), path(assembly_summary)
@@ -36,6 +36,15 @@ process FETCH_HOST_REFS {
     """
     set -o pipefail
     mkdir -p parts
+
+    # fetch URL -> FILE with curl, or wget when the image has no curl
+    fetch() {
+        if command -v curl >/dev/null 2>&1; then
+            curl -sSL --retry 3 --retry-delay 5 "\$1" -o "\$2"
+        else
+            wget -q --tries=3 -O "\$2" "\$1"
+        fi
+    }
     : > ${target}.host.accessions.tsv
 
     for ACC in ${accessions}; do
@@ -62,9 +71,8 @@ process FETCH_HOST_REFS {
         if [ ! -s \$OUT ]; then
             echo "[host-refs] \$ACC: trying datasets REST API" >&2
             rm -rf ds ds.zip
-            curl -sSL --retry 3 --retry-delay 5 \\
-                "https://api.ncbi.nlm.nih.gov/datasets/v2alpha/genome/accession/\${ACC}/download?include_annotation_type=GENOME_FASTA" \\
-                -o ds.zip \\
+            fetch "https://api.ncbi.nlm.nih.gov/datasets/v2alpha/genome/accession/\${ACC}/download?include_annotation_type=GENOME_FASTA" \\
+                ds.zip \\
                 && unzip -o -q ds.zip -d ds >/dev/null 2>&1 \\
                 && cat ds/ncbi_dataset/data/*/*.fna > \$OUT 2>/dev/null || true
         fi
@@ -76,7 +84,7 @@ process FETCH_HOST_REFS {
                 BASE=\$(basename "\$FTP")
                 HTTP=\$(echo "\$FTP" | sed 's|^ftp://|https://|')
                 echo "[host-refs] \$ACC: assembly_summary -> \$HTTP" >&2
-                curl -sSL --retry 3 --retry-delay 5 "\$HTTP/\${BASE}_genomic.fna.gz" -o ref.fna.gz \\
+                fetch "\$HTTP/\${BASE}_genomic.fna.gz" ref.fna.gz \\
                     && zcat ref.fna.gz > \$OUT || true
                 rm -f ref.fna.gz
             fi

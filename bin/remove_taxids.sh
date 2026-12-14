@@ -89,7 +89,12 @@ fi
 echo >&2 "filtering taxids"
 #        based on MAPQ
 
-gawk -v filtertaxids="${TAXIDS[@]}" -F '\t' '
+awk -v filtertaxids="${TAXIDS[@]}" -F '\t' '
+    # Plain POSIX awk (busybox, mawk, BSD awk, gawk). Same output as the old gawk version:
+    # parents[depth, taxid] replaces gawk arrays of arrays, depths[] lists the depths seen
+    # (what `for (depth in parents)` walked), and rows are printed in input order instead of
+    # via PROCINFO["sorted_in"]. Note `depth < markedpos` compares an array subscript (a
+    # string) with a number, i.e. as strings - exactly what gawk did, so results are unchanged.
     function join(array, start, end, sep,    result, i)
     {
         if (sep == "")
@@ -108,67 +113,51 @@ gawk -v filtertaxids="${TAXIDS[@]}" -F '\t' '
             seen[arr[f]]=1
         }
         start=0
-        idx=1+0
-        globalidx=0+0
-        markedpos=0+0
-        lastdepth=0+0
+        globalidx=0
+        markedpos=0
         subtract = 0
     }
     {
         taxidDepth=$6
-        n=gsub(/\s{2}|\t/, "_", taxidDepth )
+        # indentation level = number of 2-whitespace runs in the name column
+        n=gsub(/[[:space:]][[:space:]]|\t/, "_", taxidDepth )
         if (seen[$5]==1){
             start=1
             subtract=$3
-            first=1
             markedpos=n
         } else if (start == 1 && markedpos < n){
             start=1
-            first=0
-            dontremove[$5]=1
             subtract=$3
         } else {
             start=0
             n=n+0
-            first=0
             latest[n]=$5
             saved[globalidx]=n
-            parents[n][$5]=$2
+            parents[n, $5]=$2
+            depths[n]=1
             taxids[globalidx]=$5
             fulline[$5]=$0
-            idx+=1
-            total_remain_raw+=$3
         }
 
         globalidx+=1
         if (start == 1 && markedpos <= n  ){
-            for (depth in parents){
+            for (depth in depths){
                 if (depth < markedpos){
-                    latesttaxidatdepth=latest[depth]
-                    parents[depth][latesttaxidatdepth]-=subtract
-
+                    parents[depth, latest[depth]]-=subtract
                 }
             }
         }
         total_raw+=$3
-        lastdepth=n
-        lasttaxid=$5
-
     } END{
         divided=total_raw
-        PROCINFO["sorted_in"] = "@ind_num_asc"
-        for (position in taxids){
+        for (position = 0; position < globalidx; position++){
+            if (!(position in taxids)) continue
             taxid=taxids[position]
-            # print "taxid: ", taxid, "line number: ", position, "Value new: ", parents[saved[position]][taxid]
-            full=fulline[taxid]
-            split(full, linee, "\t")
-            linee[2]=parents[saved[position]][taxid]
+            nf=split(fulline[taxid], linee, "\t")
+            linee[2]=parents[saved[position], taxid]
             linee[1]=sprintf("%.2f",linee[2]*100/divided)
-            g=join(linee,1,length(linee),"\t")
-            print g
+            print join(linee,1,nf,"\t")
         }
-        # print "@TOTAL_RAW:"total_raw"\t@TOTAL_REMAIN_RAW:"total_remain_raw
-
     }
 
     ' $REPORT 2>&1 | tee $OUTPUT

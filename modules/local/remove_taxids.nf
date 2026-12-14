@@ -20,8 +20,8 @@ process REMOVETAXIDSCLASSIFICATION  {
 
     conda (params.enable_conda ? "conda-forge::python=3.8.3" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://depot.galaxyproject.org/singularity/gawk:4.2.0' :
-        'biocontainers/gawk:4.2.0' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
+        'jhuaplbio/taxtriage_confidence:2.2' }"
 
     input:
     tuple val(meta), path(report), val(taxids)
@@ -41,7 +41,7 @@ process REMOVETAXIDSCLASSIFICATION  {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        awk: \$(awk --version)
+        awk: \$(awk --version 2>/dev/null | head -n1 | grep . || echo busybox)
     END_VERSIONS
 
     """

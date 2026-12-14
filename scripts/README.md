@@ -21,14 +21,15 @@ Many workflow scripts in `../bin/` also work standalone (`download_fastas.py`, `
 
 ## Containers
 
-| Script              | Purpose                                                                                                                                                                                                                                                               |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `image_manifest.py` | Images a run mode needs (Docker / Singularity / Apptainer / Podman), resolved by `nextflow run -preview` + `nextflow inspect`; writes `manifest.xlsx` (images × mode, and a red/green module × mode grid incl. `mce` and `all`) plus a pull script; `--pull` runs it. |
+| Script              | Purpose                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `image_manifest.py` | Images a run mode needs (Docker / Singularity / Apptainer / Podman), resolved by `nextflow run -preview` + `nextflow inspect`; writes `manifest.xlsx` (images × mode, and a red/green module × mode grid incl. `mce` and `all`) plus a pull script (`--pull` runs it) and `image_overrides.template.tsv`, the 3-column starting point for `--image_overrides`. |
 
 ```bash
 python3 scripts/image_manifest.py                                  # full, lite-k2/fasta/both, mce, all -> manifest.xlsx
 python3 scripts/image_manifest.py --engine singularity --mode lite-k2 --core-only --offline --pull
 python3 scripts/image_manifest.py --custom "denovo=--db {DB} --use_denovo"   # any param combination
+python3 scripts/image_manifest.py --image-overrides site_images.tsv  # manifest + pulls with your own images
 ```
 
 ## Developer helpers

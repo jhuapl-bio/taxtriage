@@ -1278,6 +1278,13 @@
             "fa_icon": "fas fa-terminal",
             "description": "",
             "properties": {
+                "image_overrides": {
+                    "type": "string",
+                    "format": "file-path",
+                    "description": "3-column TSV/CSV (process, image, ext_args) that swaps the container and/or task.ext.args for the listed processes, e.g. locally patched builds or an internal registry mirror.",
+                    "help_text": "One row per process (long format). `process` is the name from image_manifest/modules.tsv (aliases such as FILTERED_SAMTOOLS_INDEX, fully qualified names or a regex all work, as with `withName:`). `image` replaces the container; use a full registry name (docker.io/..., myregistry.local/...) because docker.registry is quay.io, or an absolute .sif path with Singularity/Apptainer. `ext_args` replaces the step's ext.args. Blank cells keep the default. A header row and `#` comments are allowed. Example: assets/image_overrides_example.tsv; `scripts/image_manifest.py` writes a full template (every process with its current image) to image_manifest/image_overrides.template.tsv.",
+                    "fa_icon": "fab fa-docker"
+                },
                 "email": {
                     "type": "string",
                     "description": "Email address for completion summary.",

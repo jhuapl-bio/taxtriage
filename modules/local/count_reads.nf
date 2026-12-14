@@ -4,8 +4,8 @@ process COUNT_READS {
 
     conda ( params.enable_conda ? "conda-forge::pigz=2.8" : null )
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://depot.galaxyproject.org/singularity/pigz:2.8' :
-        'biocontainers/pigz:2.8' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
+        'jhuaplbio/taxtriage_confidence:2.2' }"
 
     input:
     tuple val(meta), path(reads)
@@ -29,7 +29,12 @@ process COUNT_READS {
         idx=\$(( idx + 1 ))
         (
             if [[ "\$f" == *.gz ]]; then
-                lines=\$(pigz -dc -p ${per_file_cpus} "\$f" | wc -l)
+                # pigz when the image has it, otherwise plain gzip
+                if command -v pigz >/dev/null 2>&1; then
+                    lines=\$(pigz -dc -p ${per_file_cpus} "\$f" | wc -l)
+                else
+                    lines=\$(gzip -dc "\$f" | wc -l)
+                fi
             else
                 lines=\$(wc -l < "\$f")
             fi
