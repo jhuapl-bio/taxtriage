@@ -149,8 +149,7 @@ function _odrFallbackSample(sample) {
     const sp = g.species;
     const spShows = shows(sp);
     // get_qualifying_strains: own pass, or promotion through the species.
-    const anyQualifies =
-      g.strains.some((r) => shows(r)) || (spShows && g.strains.some((r) => include(r) && reads(r)));
+    const anyQualifies = g.strains.some((r) => shows(r)) || (spShows && g.strains.some((r) => include(r) && reads(r)));
     if (!anyQualifies) continue;
     // subkey_display_rows: own-TASS strains, never the species-level record.
     const visible = g.strains.filter((r) => shows(r) && String(r["Taxonomic ID #"]) !== sk);
