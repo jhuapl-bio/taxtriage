@@ -159,6 +159,12 @@ A **"Show sub-threshold & novelty-supported organisms"** checkbox (off by defaul
 
 Rows already shown by the VF/AMR toggle are de-duplicated, all sidebar filters apply, and, as with the other rescues, these rows appear only in the detection tables. See [Detection Rescue](detection-rescue.md) for the full description of all three rescue toggles.
 
+### Microbial Category and the PDF (ODR) view
+
+**Microbial Category** is a select box like _Kingdom / Domain_: click it and tick one or more of Primary, Opportunistic, Potential, Commensal and Uncategorized. It opens on **Primary**; untick everything (or **Show all**) to show every category.
+
+**PDF (ODR) view** (checkbox just above it) limits every tab to exactly the organisms the per-sample Organism Discovery Report PDF lists: Primary pathogens, plus any category the run enabled with `--show_commensals` / `--show_potentials` / `--show_opportunistics` / `--show_unidentified`, that pass the sample's PDF confidence cutoff. In the Strain view it shows the PDF's exact rows: within a species, the strains that pass on their own TASS (one such strain is shown in place of its species), otherwise the species summary row followed by those strains. The species-level record itself (e.g. _Pseudomonas aeruginosa_ alongside _P. aeruginosa_ PA1) is never a separate row, as in the PDF. The Species and Genus views show every taxon with a PDF row under it. The selection is made when the report is built, by the same code that writes the PDF (`bin/odr_selection.py`), and stored on each record as `ODR Row` / `In ODR`, so the two always agree. While it is on, the PDF's rules replace the Microbial Category selection and the TASS cutoff sliders (both are dimmed); search, sample visibility, kingdom, molecular type and High Consequence still apply. Samples added in the browser from an upload are matched with a JavaScript mirror of the same rules.
+
 ### Right panel and cross-sample charts
 
 - **Every sample is listed** in the right panel, including those with no hits / no alignments / everything filtered out, so they can still be coloured, hidden, renamed, or inspected. Samples with few reads or no alignments carry an amber ⚠ icon whose hover warns that their plots/scores may be unreliable.

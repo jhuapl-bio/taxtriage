@@ -3763,30 +3763,88 @@
             <input type="checkbox" id="filter-mt-both" checked /> Both/Unspecified
           </label>
         </div>
-        <label style="margin-top: 0.6em"
+        <!-- PDF (ODR) view (62_odr_view.js): only the organisms the per-sample PDF lists -->
+        <div class="row" id="filter-odr-row" style="margin-top: 0.6em">
+          <input type="checkbox" id="filter-odr" />
+          <label
+            for="filter-odr"
+            title="Show only the organisms the Organism Discovery Report (PDF) lists — usually just the Primary pathogens that pass each sample's cutoff."
+            ><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF (ODR) view</label
+          >
+          <button
+            class="info-tip-btn"
+            aria-label="About the PDF (ODR) view"
+            data-tip="<b>PDF (ODR) view</b><br>Shows only what the Organism Discovery Report (the per-sample PDF) lists: <b>Primary</b> pathogens — plus any category the run enabled with <code>--show_commensals</code> / <code>--show_potentials</code> / <code>--show_opportunistics</code> / <code>--show_unidentified</code> — that pass the sample's PDF confidence cutoff, on their own TASS or through their species group.<br><br>The selection is made when the report is built, by the same code that writes the PDF, so the two always agree.<br><br>While on, the PDF's rules replace the <b>Microbial Category</b> selection and the <b>TASS cutoff</b> sliders. Search, sample visibility, kingdom, molecular type and High Consequence still narrow the view."
+          >
+            &#x24D8;
+          </button>
+        </div>
+        <div id="filter-odr-note" class="odr-note" hidden></div>
+        <label style="margin-top: 0.5em; font-size: 0.82em; font-weight: 600; color: #374151; display: block"
           >Microbial Category
           <button
             class="info-tip-btn"
             aria-label="About Microbial Category"
-            data-tip="<b>Microbial Category</b><br>Classifies each detected organism by its typical clinical relevance:<br><br><b>Primary</b> — known pathogen, directly associated with disease<br><b>Commensal</b> — normal flora, usually harmless in healthy individuals<br><b>Opportunistic</b> — can cause disease in immunocompromised hosts<br><b>Potential</b> — possible pathogen under certain conditions<br><b>Uncategorized</b> — not listed in the TaxTriage pathogen sheet, so no clinical category has been curated (this says nothing about whether the organism is harmful)<br><br>Hold Ctrl/⌘ to select multiple; deselect all to show every category."
+            data-tip="<b>Microbial Category</b><br>Classifies each detected organism by its typical clinical relevance:<br><br><b>Primary</b> — known pathogen, directly associated with disease<br><b>Commensal</b> — normal flora, usually harmless in healthy individuals<br><b>Opportunistic</b> — can cause disease in immunocompromised hosts<br><b>Potential</b> — possible pathogen under certain conditions<br><b>Uncategorized</b> — not listed in the TaxTriage pathogen sheet, so no clinical category has been curated (this says nothing about whether the organism is harmful)<br><br>Tick one or more; leave all unticked to show every category."
           >
             &#x24D8;
           </button></label
         >
-        <select
-          id="filter-mc"
-          multiple
-          size="5"
-          title="Hold Ctrl/Cmd to select multiple; deselect all to show everything"
-        >
-          <option value="Primary" selected>Primary</option>
-          <option value="Commensal">Commensal</option>
-          <option value="Opportunistic">Opportunistic</option>
-          <option value="Potential">Potential</option>
-          <option value="Uncategorized">Uncategorized</option>
-        </select>
-        <div style="font-size: 0.72em; color: #888; margin-top: -0.15em; margin-bottom: 0.35em">
-          Ctrl/&#8984; click to multi-select; deselect all to show all
+        <!-- Microbial Category select box (62_odr_view.js) — same pattern as Kingdom / Domain -->
+        <div id="filter-mc-wrap">
+          <button
+            type="button"
+            id="filter-mc-btn"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-controls="filter-mc"
+          >
+            <span class="fk-label">Primary</span>
+            <span class="fk-badge">1</span>
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style="flex-shrink: 0; opacity: 0.5">
+              <path d="M2 3.5l3 3 3-3" stroke="#555" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+          </button>
+          <div id="filter-mc" role="listbox" aria-multiselectable="true" aria-label="Microbial Category">
+            <label class="fk-option"
+              ><input type="checkbox" class="mc-cb" id="filter-mc-primary" value="Primary" checked /><span
+                class="fk-dot"
+                style="background: #c62828"
+              ></span
+              ><span style="margin-left: 2px">Primary</span></label
+            >
+            <label class="fk-option"
+              ><input type="checkbox" class="mc-cb" id="filter-mc-opportunistic" value="Opportunistic" /><span
+                class="fk-dot"
+                style="background: #f57c00"
+              ></span
+              ><span style="margin-left: 2px">Opportunistic</span></label
+            >
+            <label class="fk-option"
+              ><input type="checkbox" class="mc-cb" id="filter-mc-potential" value="Potential" /><span
+                class="fk-dot"
+                style="background: #6a1b9a"
+              ></span
+              ><span style="margin-left: 2px">Potential</span></label
+            >
+            <label class="fk-option"
+              ><input type="checkbox" class="mc-cb" id="filter-mc-commensal" value="Commensal" /><span
+                class="fk-dot"
+                style="background: #1565c0"
+              ></span
+              ><span style="margin-left: 2px">Commensal</span></label
+            >
+            <label class="fk-option"
+              ><input type="checkbox" class="mc-cb" id="filter-mc-uncategorized" value="Uncategorized" /><span
+                class="fk-dot"
+                style="background: #555"
+              ></span
+              ><span style="margin-left: 2px">Uncategorized</span></label
+            >
+            <div class="fk-clear-row">
+              <button type="button" id="filter-mc-all" class="fk-clear-btn">Show all</button>
+            </div>
+          </div>
         </div>
 
         <!-- Kingdom / Domain multiselect dropdown -->
@@ -4815,6 +4873,7 @@
     <script src="src/js/59_contamination.js"></script>
     <script src="src/js/60_version_compat.js"></script>
     <script src="src/js/61_weight_explorer.js"></script>
+    <script src="src/js/62_odr_view.js"></script>
     <!-- Novelty floating cell tooltip — referenced by _novCellTip() -->
     <div id="nov-cell-tip"></div>
   </body>

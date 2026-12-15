@@ -4502,11 +4502,13 @@ body.has-search #filter-clear {
 }
 
 /* ── Kingdom/Domain dropdown multiselect ─────────────────────────── */
-#filter-kingdom-wrap {
+#filter-kingdom-wrap,
+#filter-mc-wrap {
   position: relative;
   margin-top: 0.5em;
 }
-#filter-kingdom-btn {
+#filter-kingdom-btn,
+#filter-mc-btn {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -4524,17 +4526,20 @@ body.has-search #filter-clear {
     border-color 0.15s,
     background 0.15s;
 }
-#filter-kingdom-btn:hover {
+#filter-kingdom-btn:hover,
+#filter-mc-btn:hover:not(:disabled) {
   border-color: #90caf9;
   background: #edf4fd;
 }
-#filter-kingdom-btn .fk-label {
+#filter-kingdom-btn .fk-label,
+#filter-mc-btn .fk-label {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#filter-kingdom-btn .fk-badge {
+#filter-kingdom-btn .fk-badge,
+#filter-mc-btn .fk-badge {
   display: none;
   background: #1565c0;
   color: #fff;
@@ -4545,10 +4550,12 @@ body.has-search #filter-clear {
   line-height: 1.4;
   flex-shrink: 0;
 }
-#filter-kingdom-btn.has-sel .fk-badge {
+#filter-kingdom-btn.has-sel .fk-badge,
+#filter-mc-btn.has-sel .fk-badge {
   display: inline-block;
 }
-#filter-kingdom-panel {
+#filter-kingdom-panel,
+#filter-mc {
   display: none;
   position: absolute;
   top: calc(100% + 3px);
@@ -4562,7 +4569,8 @@ body.has-search #filter-clear {
   padding: 5px 0;
   min-width: 160px;
 }
-#filter-kingdom-panel.open {
+#filter-kingdom-panel.open,
+#filter-mc.open {
   display: block;
 }
 .fk-option {
@@ -4592,14 +4600,16 @@ body.has-search #filter-clear {
   border-radius: 50%;
   flex-shrink: 0;
 }
-#fk-clear-row {
+#fk-clear-row,
+.fk-clear-row {
   display: flex;
   justify-content: flex-end;
   padding: 3px 10px 1px;
   border-top: 1px solid #eee;
   margin-top: 3px;
 }
-#fk-clear-btn {
+#fk-clear-btn,
+.fk-clear-btn {
   font-size: 0.72em;
   color: #888;
   cursor: pointer;
@@ -4607,8 +4617,69 @@ body.has-search #filter-clear {
   border: none;
   padding: 0;
 }
-#fk-clear-btn:hover {
+#fk-clear-btn:hover,
+.fk-clear-btn:hover {
   color: #1565c0;
+}
+
+/* ── Microbial Category select (shares the Kingdom/Domain look above) ── */
+#filter-mc-wrap {
+  margin-top: 0.2em;
+  margin-bottom: 0.2em;
+}
+/* "#sidebar label" (display:block + margins) out-specified .fk-option, which
+   collapsed the colour dots in both dropdowns — restore the flex row. */
+#sidebar .fk-option {
+  display: flex;
+  margin: 0;
+  font-size: 0.78em;
+  font-weight: 400;
+}
+.fk-dot {
+  display: inline-block;
+}
+#filter-mc-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* ── PDF (ODR) view (62_odr_view.js) ─────────────────────────────────── */
+#filter-odr-row label {
+  font-weight: 600;
+}
+#filter-odr-row .fa-file-pdf {
+  color: #c62828;
+  margin-right: 2px;
+}
+.odr-note {
+  margin: 0.25em 0 0.3em;
+  padding: 5px 8px;
+  font-size: 0.74em;
+  line-height: 1.45;
+  color: #374151;
+  background: #fff5f5;
+  border: 1px solid #f3c7c7;
+  border-left: 3px solid #c62828;
+  border-radius: 5px;
+}
+.odr-note .odr-cat {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--c, #607d8b);
+}
+.odr-note .odr-sub {
+  color: #6b7280;
+}
+/* The PDF fixes category and cutoff, so those controls read as paused. */
+body.odr-view #filter-min-wrap,
+body.odr-view #filter-min-label,
+body.odr-view #per-type-tass-wrap,
+body.odr-view #rollup-row {
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
