@@ -66,6 +66,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from depth_profile import decode_profile, rebin  # noqa: E402
 
 CLASSES = ("zero", "low", "high")
+_fmean = getattr(statistics, "fmean", statistics.mean)
 
 
 def parse_args(argv=None):
@@ -209,24 +210,25 @@ def _common_grid(sample_infos, force_window=0):
 
 
 def _sample_track(decoded_one, wmax, layout):
-    """Rebin one sample onto the common grid -> (depth[], breadth[], winlen[])."""
+    """Rebin one sample onto the common grid -> (depth[], breadth[])."""
     w, contigs = decoded_one
     f = max(1, wmax // w)
-    dep, br, wl = [], [], []
+    dep, br = [], []
     for acc, L, n in layout:
-        if acc in contigs:
-            length, d, b = contigs[acc]
-            d2 = rebin(d, f, length, w)
-            b2 = rebin(b, f, length, w)
+        entry = contigs.get(acc)
+        if entry is not None:
+            length, d, b = entry
+            if f > 1:
+                d = rebin(d, f, length, w)
+                b = rebin(b, f, length, w)
+            ld, lb = len(d), len(b)
+            dep.extend(d[:n] if ld >= n else d + [0.0] * (n - ld))
+            br.extend(b[:n] if lb >= n else b + [0.0] * (n - lb))
         else:
-            d2, b2 = [], []
-        d2 = (d2 + [0.0] * n)[:n]
-        b2 = (b2 + [0.0] * n)[:n]
-        dep.extend(d2)
-        br.extend(b2)
-        for i in range(n):
-            wl.append(max(1, min((i + 1) * wmax, L) - i * wmax))
-    return dep, br, wl
+            zeros = [0.0] * n
+            dep.extend(zeros)
+            br.extend(zeros)
+    return dep, br
 
 
 def classify(dep, br, mean_depth, args):
@@ -249,44 +251,66 @@ def analyse_reference(ref, args):
     wmax, layout, decoded = _common_grid(ref["samples"], args.window)
     if not layout:
         return None
-    # per-window coordinates
-    coords = []
+    # per-window coordinates and window bp lengths
+    coords, wl, contig_len = [], [], {}
     for acc, L, n in layout:
+        contig_len[acc] = L
         for i in range(n):
-            coords.append((acc, i * wmax, min((i + 1) * wmax, L)))
+            st = i * wmax
+            en = min((i + 1) * wmax, L)
+            coords.append((acc, st, en))
+            wl.append(max(1, en - st))
     nwin = len(coords)
     # Full reference size. Fragmented assemblies only list zero-read contigs up
     # to a cap (bin/depth_profile.py), so contigs no sample covered may be
     # missing from the layout: they are counted here as never-covered bp.
-    layout_len = sum(L for _, L, _ in layout)
+    layout_len = sum(contig_len.values())
     full_len = max([layout_len] + [int(i["profile"].get("total_len") or 0) for i in ref["samples"].values()])
     full_contigs = max([len(layout)] + [int(i["profile"].get("n_contigs") or 0) for i in ref["samples"].values()])
     never_bp = max(0, full_len - layout_len)
     never_contigs = max(0, full_contigs - len(layout))
 
     tracks, sample_rows = {}, []
+    zero_br = args.zero_breadth
+    low_abs, high_abs = args.low_abs, args.high_abs
+    low_frac, high_frac = args.low_frac, args.high_frac
+    min_rpw = args.min_reads_per_window
+    tot = float(full_len)
+
     for s, info in sorted(ref["samples"].items()):
         if s not in decoded:
             continue
-        dep, br, wl = _sample_track(decoded[s], wmax, layout)
-        tot = float(full_len)
+        dep, br = _sample_track(decoded[s], wmax, layout)
         mean_d = sum(d * l for d, l in zip(dep, wl)) / tot if tot else 0.0
         breadth = sum(b * l for b, l in zip(br, wl)) / tot if tot else 0.0
         # Reads expected per bp: the sample's reads spread evenly over the
         # reference (falls back to depth / read length for older profiles).
         _reads = info.get("profile_reads") or info["numreads"]
-        tot_len = float(full_len)
-        per_bp = (_reads / tot_len) if (_reads and tot_len) else \
+        per_bp = (_reads / tot) if (_reads and tot) else \
             mean_d / max(1.0, info.get("read_len") or 150.0)
         exp_reads = per_bp * wmax
         informative = (info["numreads"] >= args.min_reads and mean_d >= args.min_mean_depth
-                       and exp_reads >= args.min_reads_per_window)
-        cls = classify(dep, br, mean_d, args)
-        counts = {c: cls.count(c) for c in CLASSES + ("normal",)}
+                       and exp_reads >= min_rpw)
+        lo = low_abs if low_abs is not None else low_frac * mean_d
+        hi = high_abs if high_abs is not None else high_frac * mean_d
+        cls = []
+        c_zero = c_low = c_high = 0
+        for d, b in zip(dep, br):
+            if b <= zero_br or d <= 0:
+                cls.append("zero")
+                c_zero += 1
+            elif d < lo:
+                cls.append("low")
+                c_low += 1
+            elif d > hi:
+                cls.append("high")
+                c_high += 1
+            else:
+                cls.append("normal")
         # Reads expected in each window at this sample's mean depth: short
         # windows (small contigs, contig ends) need the same evidence as full
         # ones before an empty window is believed.
-        win_ok = [informative and per_bp * l >= args.min_reads_per_window for l in wl]
+        win_ok = [per_bp * l >= min_rpw for l in wl] if informative else [False] * nwin
         tracks[s] = dict(dep=dep, br=br, mean=mean_d, cls=cls, informative=informative, win_ok=win_ok)
         sample_rows.append({
             "key": ref["key"], "organism": ref["name"], "sample": s,
@@ -294,52 +318,69 @@ def analyse_reference(ref, args):
             "breadth_pct": round(breadth, 3), "tass_score": info.get("tass"),
             "exp_reads_per_window": round(exp_reads, 2),
             "informative": informative, "n_windows": nwin,
-            "pct_zero": round(100.0 * counts["zero"] / nwin, 2),
-            "pct_low": round(100.0 * counts["low"] / nwin, 2),
-            "pct_high": round(100.0 * counts["high"] / nwin, 2),
+            "pct_zero": round(100.0 * c_zero / nwin, 2),
+            "pct_low": round(100.0 * c_low / nwin, 2),
+            "pct_high": round(100.0 * c_high / nwin, 2),
         })
 
     inf = [s for s, t in tracks.items() if t["informative"]]
     if len(inf) < args.min_samples:
         return {"skipped": True, "samples": sample_rows, "n_informative": len(inf)}
 
+    inf_tuples = [(s, tracks[s]["win_ok"], tracks[s]["cls"], tracks[s]["mean"], tracks[s]["dep"]) for s in inf]
+    ref_key, ref_name = ref["key"], ref["name"]
+    min_samples = args.min_samples
+    fsum = math.fsum
+    log2 = math.log2
+    median = statistics.median
+
     windows = []
     for wi, (acc, st, en) in enumerate(coords):
-        cnt = {c: 0 for c in CLASSES}
+        n_zero = n_low = n_high = 0
         norm = []
-        win_inf = [s for s in inf if tracks[s]["win_ok"][wi]]
-        for s in win_inf:
-            t = tracks[s]
-            c = t["cls"][wi]
-            if c in cnt:
-                cnt[c] += 1
-            if t["mean"] > 0:
-                norm.append(t["dep"][wi] / t["mean"])
-        n = len(win_inf)
-        if n < args.min_samples:
+        n = 0
+        for _, w_ok, w_cls, w_mean, w_dep in inf_tuples:
+            if not w_ok[wi]:
+                continue
+            n += 1
+            c = w_cls[wi]
+            if c == "zero":
+                n_zero += 1
+            elif c == "low":
+                n_low += 1
+            elif c == "high":
+                n_high += 1
+            if w_mean > 0:
+                norm.append(w_dep[wi] / w_mean)
+        if n < min_samples:
             # Too little evidence in this window (e.g. a tiny contig): report
             # it, but it never seeds a recurrent region.
             windows.append({
-                "key": ref["key"], "organism": ref["name"], "contig": acc,
+                "key": ref_key, "organism": ref_name, "contig": acc,
                 "start": st, "end": en, "n_samples": n,
-                "n_zero": cnt["zero"], "n_low": cnt["low"], "n_high": cnt["high"],
+                "n_zero": n_zero, "n_low": n_low, "n_high": n_high,
                 "freq_zero": None, "freq_low": None, "freq_high": None,
                 "mean_norm_depth": None, "median_norm_depth": None,
                 "sd_log2_norm_depth": None, "mean_log2_norm_depth": None,
             })
             continue
-        logs = [math.log2(x + 0.01) for x in norm]
-        mu = statistics.mean(logs) if logs else 0.0
-        sd = statistics.pstdev(logs) if len(logs) > 1 else 0.0
+        if norm:
+            logs = [log2(x + 0.01) for x in norm]
+            mu = _fmean(logs)
+            sd = (fsum((x - mu) ** 2 for x in logs) / len(logs)) ** 0.5 if len(logs) > 1 else 0.0
+            mean_nd = round(_fmean(norm), 4)
+            med_nd = round(median(norm), 4)
+        else:
+            mu = sd = mean_nd = med_nd = 0.0
         windows.append({
-            "key": ref["key"], "organism": ref["name"], "contig": acc,
+            "key": ref_key, "organism": ref_name, "contig": acc,
             "start": st, "end": en, "n_samples": n,
-            "n_zero": cnt["zero"], "n_low": cnt["low"], "n_high": cnt["high"],
-            "freq_zero": round(cnt["zero"] / n, 4),
-            "freq_low": round((cnt["low"] + cnt["zero"]) / n, 4),   # low INCLUDES zero
-            "freq_high": round(cnt["high"] / n, 4),
-            "mean_norm_depth": round(statistics.mean(norm), 4) if norm else 0.0,
-            "median_norm_depth": round(statistics.median(norm), 4) if norm else 0.0,
+            "n_zero": n_zero, "n_low": n_low, "n_high": n_high,
+            "freq_zero": round(n_zero / n, 4),
+            "freq_low": round((n_low + n_zero) / n, 4),   # low INCLUDES zero
+            "freq_high": round(n_high / n, 4),
+            "mean_norm_depth": mean_nd,
+            "median_norm_depth": med_nd,
             "sd_log2_norm_depth": round(sd, 4),
             "mean_log2_norm_depth": round(mu, 4),
         })
@@ -348,24 +389,25 @@ def analyse_reference(ref, args):
     for rtype, fkey, member in (("zero", "freq_zero", ("zero",)),
                                 ("low", "freq_low", ("zero", "low")),
                                 ("high", "freq_high", ("high",))):
+        member_set = set(member)
         run = []
 
         def flush():
             if len(run) >= args.min_region_windows:
                 ws = [windows[i] for i in run]
-                affected = sorted({s for i in run for s in inf
-                                   if tracks[s]["win_ok"][i] and tracks[s]["cls"][i] in member})
+                affected = [s for s, w_ok, w_cls, _, _ in inf_tuples
+                            if any(w_ok[i] and w_cls[i] in member_set for i in run)]
+                c0 = ws[0]["contig"]
                 regions.append({
-                    "key": ref["key"], "organism": ref["name"], "type": rtype,
-                    "contig": ws[0]["contig"], "start": ws[0]["start"], "end": ws[-1]["end"],
+                    "key": ref_key, "organism": ref_name, "type": rtype,
+                    "contig": c0, "start": ws[0]["start"], "end": ws[-1]["end"],
                     "length": ws[-1]["end"] - ws[0]["start"], "n_windows": len(run),
                     "mean_freq": round(statistics.mean(w[fkey] for w in ws), 4),
                     "max_freq": max(w[fkey] for w in ws),
                     "n_samples": max(w["n_samples"] for w in ws),
                     "mean_norm_depth": round(statistics.mean(w["mean_norm_depth"] for w in ws), 4),
                     "samples_affected": ",".join(affected),
-                    "whole_contig": ws[0]["start"] == 0 and
-                                    ws[-1]["end"] == next(L for a, L, _ in layout if a == ws[0]["contig"]),
+                    "whole_contig": ws[0]["start"] == 0 and ws[-1]["end"] == contig_len[c0],
                 })
             run.clear()
 
@@ -442,14 +484,13 @@ def _write_xlsx(path, sheets):
         from openpyxl import Workbook
     except ImportError:
         return False
-    wb = Workbook()
-    wb.remove(wb.active)
+    wb = Workbook(write_only=True)
     for title, cols, rows in sheets:
         ws = wb.create_sheet(title)
+        ws.freeze_panes = "A2"
         ws.append(cols)
         for r in rows[:1_000_000]:
             ws.append([r.get(c) if not isinstance(r.get(c), (list, dict)) else str(r.get(c)) for c in cols])
-        ws.freeze_panes = "A2"
     wb.save(path)
     return True
 
