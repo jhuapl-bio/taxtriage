@@ -139,7 +139,8 @@ process CREATE_COMPARISON_REPORT {
         params.show_potentials     ? "--show_potentials"    : "",
         params.show_commensals     ? "--show_commensals"    : "",
         params.show_unidentified   ? "--show_unidentified"  : "",
-        params.show_opportunistics ? "--show_opportunistic" : ""
+        params.show_opportunistics ? "--show_opportunistic" : "",
+        params.no_subkey           ? "--no_subkey"          : ""
     ].findAll { it }.join(' ')
 
     // ── Novelty panel feed + download links ───────────────────────────────────

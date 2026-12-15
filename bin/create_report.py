@@ -56,6 +56,7 @@ from odr_selection import (  # noqa: F401  (re-exported; used throughout this fi
     get_all_strains, get_subkey_groups, get_qualifying_strains, canonical_category,
     should_include_strain, passes_confidence_threshold, has_min_reads,
     get_sample_min_conf, _scale_tass_in_tree, _SAMPLETYPE_CONF_MAP, _DEFAULT_CONF,
+    get_direct_qualifying_strains, subkey_display_rows, odr_use_subkey,
 )
 
 # ── Unicode font registration ──────────────────────────────────────────────
@@ -94,19 +95,6 @@ def strain_passes_with_subkey_promotion(strain, species_group, min_conf):
         if grp_sk == sk and passes_confidence_threshold(sk_grp, min_conf):
             return True
     return False
-
-
-def get_direct_qualifying_strains(species_group, args, min_conf, min_reads=1):
-    """Return only strain members that pass the confidence threshold directly."""
-    qualified = []
-    for strain in get_all_strains(species_group):
-        if not should_include_strain(strain, args):
-            continue
-        if not has_min_reads(strain, min_reads):
-            continue
-        if passes_confidence_threshold(strain, min_conf):
-            qualified.append(strain)
-    return qualified
 
 
 # Blank, unrecognised or legacy ("Unknown") categories are read as
@@ -167,18 +155,9 @@ def build_subkey_display_lookup(species_group, args, min_conf, min_reads=1,
     lookup = {}
     for sk_grp in get_subkey_groups(species_group):
         sk = str(sk_grp.get('subkey', sk_grp.get('key', 'unknown')))
-        species_visible = (
-            should_include_strain(sk_grp, args)
-            and has_min_reads(sk_grp, min_reads)
-            and passes_confidence_threshold(sk_grp, min_conf)
-        )
-        visible_strains = [
-            strain for strain in get_direct_qualifying_strains(sk_grp, args, min_conf, min_reads=min_reads)
-            if str(strain.get('key', '')) != sk
-        ]
-        visible_strains.sort(key=lambda s: s.get('tass_score', 0), reverse=True)
-        if max_members is not None and max_members > 0:
-            visible_strains = visible_strains[:max_members]
+        # Which rows this species draws — shared with make_report's "In ODR" flag.
+        species_visible, visible_strains = subkey_display_rows(
+            sk_grp, args, min_conf, min_reads=min_reads, max_members=max_members)
 
         if not species_visible and not visible_strains:
             continue
@@ -4408,18 +4387,13 @@ def create_pdf_template(output_path, samples_dict, args):
     else:
         show_ani_column = check_if_any_high_ani_in_dataset(all_strains)
     show_k2_column = check_if_k2_reads_present(all_strains)
-    use_subkey = not args.no_subkey
-    if use_subkey:
-        # Auto-disable subkey columns if ALL strains have subkey == key
-        any_subkey_differs = any(
-            str(strain.get('subkey', strain.get('key', ''))) != str(strain.get('key', ''))
-            for species_groups in samples_dict.values()
-            for sg in species_groups
-            for strain in get_all_strains(sg)
-        )
-        if not any_subkey_differs:
-            use_subkey = False
-            print("Auto-disabled subkey grouping: all subkeys match their keys")
+    # Auto-disable subkey columns if ALL strains have subkey == key (odr_selection).
+    use_subkey = odr_use_subkey(
+        [sg for species_groups in samples_dict.values() for sg in species_groups],
+        no_subkey=args.no_subkey,
+    )
+    if not args.no_subkey and not use_subkey:
+        print("Auto-disabled subkey grouping: all subkeys match their keys")
 
     show_strains_table = getattr(args, 'show_strains_table', False)
     show_strain_appendix = (not show_strains_table) and (not use_subkey)

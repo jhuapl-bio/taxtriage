@@ -171,7 +171,7 @@ function filteredData(opts) {
   const _ctGate = typeof ttCtFilterKey === "function" && ttCtFilterKey() !== "";
   function _basePass(r) {
     if (sampleHidden[r["Specimen ID"]]) return false;
-    if (_odr && !ttOdrRowListed(r)) return false;
+    if (_odr && !ttOdrRowVisible(r, viewLevel)) return false;
     // Organism QC rules (48_organism_flags.js) with a hide action / view.
     if (_oflagGate && ttOFlagRowHidden(r)) return false;
     if (_ctGate && ttCtRowHidden(r)) return false;
@@ -214,7 +214,12 @@ function filteredData(opts) {
   const _lvlOf = (r) => r["Level"] || "Strain";
 
   const filtered = DATA.filter((r) => {
-    if (_lvlOf(r) !== viewLevel) return false;
+    if (_lvlOf(r) !== viewLevel) {
+      // PDF (ODR) view, Strain level: a species the PDF draws as a summary row
+      // (no single strain of its own stands in for it) is shown here too, as
+      // the PDF does. _basePass keeps only the rows the PDF draws.
+      if (!(_odr && viewLevel === "Strain" && _lvlOf(r) === "Species")) return false;
+    }
     if (!_basePass(r)) return false;
     if (!_ignoreThr && !_odr) {
       const pi = rowPassInfo(r);

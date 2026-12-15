@@ -42,7 +42,8 @@ import pandas as pd
 
 from microbial_category import normalize_category, canonicalize_categories
 from odr_selection import (
-    ODR_SHOW_FLAGS, odr_categories, get_qualifying_strains, get_sample_min_conf, _scale_tass_in_tree,
+    ODR_SHOW_FLAGS, odr_categories, odr_listed_rows, odr_use_subkey, get_sample_min_conf,
+    _scale_tass_in_tree,
 )
 from hmp_outliers import HMP_COLUMNS, HMP_HIDDEN_COLUMNS, annotate_rows, annotate_rows_from_json
 
@@ -478,6 +479,8 @@ def parse_args(argv=None):
                      help="The ODR PDF also lists Opportunistic pathogens.")
     odr.add_argument("--show_unidentified", action="store_true",
                      help="The ODR PDF also lists Uncategorized organisms.")
+    odr.add_argument("--no_subkey", action="store_true",
+                     help="The ODR PDF uses the flat one-row-per-strain layout (create_report.py --no_subkey).")
     adm.add_argument(
         "--run_info", default=None, metavar="JSON",
         help="Nextflow run metadata + every param grouped by schema section "
@@ -1466,9 +1469,10 @@ def _odr_shadow(node):
 
 
 def odr_listed_ids(json_data, odr):
-    """id() of every organism node in this paths JSON that the ODR PDF lists in
-    its main table — the same get_qualifying_strains() / get_sample_min_conf()
-    calls create_report.py makes. None when ``odr`` (the parsed args) is None."""
+    """id() of every organism node in this paths JSON that the ODR PDF draws as
+    a row of its main table — a strain row, or a species (subkey) summary row —
+    via the same odr_selection calls create_report.py makes. None when ``odr``
+    (the parsed args) is None."""
     if odr is None:
         return None
     shadows = [_odr_shadow(g) for g in (json_data.get("organisms") or []) if isinstance(g, dict)]
@@ -1479,11 +1483,15 @@ def odr_listed_ids(json_data, odr):
     for sg in shadows:
         by_sample.setdefault(sg.get("sample_name", "Unknown Sample"), []).append(sg)
     ids = set()
+    # The PDF picks its layout per create_report.py call; the pipeline makes one
+    # per sample, so decide it per paths JSON.
+    use_subkey = odr_use_subkey(shadows, no_subkey=bool(getattr(odr, "no_subkey", False)))
     for sn, sgs in by_sample.items():
         min_conf, _src = get_sample_min_conf(sn, sgs, getattr(odr, "min_conf", None), input_metadata=per_meta)
-        for sg in sgs:
-            for strain in get_qualifying_strains(sg, odr, min_conf, min_reads=1):
-                ids.add(id(strain["_orig"]))
+        for _kind, node in odr_listed_rows(sgs, odr, min_conf, use_subkey=use_subkey):
+            orig = node.get("_orig")  # None for legacy flat data's synthetic groups
+            if orig is not None:
+                ids.add(id(orig))
     return ids
 
 
@@ -1494,6 +1502,7 @@ def odr_payload(args):
         "categories": odr_categories(args),
         "show": {f: bool(getattr(args, f, False)) for f in ODR_SHOW_FLAGS},
         "min_conf": getattr(args, "min_conf", None),
+        "no_subkey": bool(getattr(args, "no_subkey", False)),
     }
 
 
@@ -1502,27 +1511,28 @@ def _iter_organisms(json_data, sample_name, mintass=0, microbial_cats=None, odr=
 
     microbial_cats: set of accepted microbial_category strings, or None to allow all.
     odr: parsed args carrying min_conf + the --show_* flags; when given, every row
-         gets an "In ODR" flag (does the ODR PDF list it?). Species/Genus summary
-         rows are In ODR when any strain under them is.
+         gets two flags:
+           "ODR Row" — the ODR PDF draws a row for exactly this record (a strain
+                       row, or a species summary row);
+           "In ODR"  — this record or anything under it is drawn (what the
+                       Species / Genus views filter on).
     """
     meta = json_data.get("metadata", {})
     sample_type = meta.get("sample_type", "unknown")
     total_reads = int(meta.get("total_reads", 1) or 1)
     _odr_ids = odr_listed_ids(json_data, odr)
 
-    def _leaves(node):
-        kids = node.get("members") or []
-        if not kids:
-            return [node]
-        out = []
-        for k in kids:
-            out.extend(_leaves(k))
+    def _subtree(node):
+        out = [node]
+        for k in node.get("members") or []:
+            out.extend(_subtree(k))
         return out
 
     def _flat(org, *a, **kw):
         row = _flatten_organism(org, *a, **kw)
         if _odr_ids is not None:
-            row["In ODR"] = any(id(n) in _odr_ids for n in _leaves(org))
+            row["ODR Row"] = id(org) in _odr_ids
+            row["In ODR"] = any(id(n) in _odr_ids for n in _subtree(org))
         return row
 
     def _cat_ok(org):
@@ -3037,8 +3047,8 @@ def main():
         rows, sample_meta, contig_data = load_json_inputs(
             args.input, mintass=mintass, microbial_cats=microbial_cats, odr=args
         )
-        _n_odr = sum(1 for r in rows if r.get("In ODR") and r.get("Level") == "Strain")
-        print(f"[make_report] ODR (PDF) view: {_n_odr} strain-level detection(s) listed in the PDF "
+        _n_odr = sum(1 for r in rows if r.get("ODR Row"))
+        print(f"[make_report] ODR (PDF) view: {_n_odr} row(s) drawn in the PDF main tables "
               f"(categories: {', '.join(odr_categories(args))})")
         print(f"[make_report] Loaded {len(rows)} organism rows from "
               f"{len(args.input)} JSON file(s); {len(contig_data)} organisms have contig data")
@@ -3174,7 +3184,7 @@ def main():
     # Feature Compare view + capability detection) but are NOT human-displayable
     # table columns — 'High ANI Matches' is a nested list — so keep them out of
     # the column picker / detections table.
-    _NON_DISPLAY_COLS = {"High ANI Matches", "ANI Annotated", "TASS Inputs", "In ODR"} | set(HMP_HIDDEN_COLUMNS)
+    _NON_DISPLAY_COLS = {"High ANI Matches", "ANI Annotated", "TASS Inputs", "In ODR", "ODR Row"} | set(HMP_HIDDEN_COLUMNS)
     all_cols = [c for c in (rows[0].keys() if rows else []) if c not in _NON_DISPLAY_COLS]
     numeric_cols = []
     if rows:

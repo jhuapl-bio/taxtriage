@@ -11,7 +11,19 @@ used by:
 Moved verbatim out of create_report.py; keep this module free of
 reportlab / matplotlib so make_report.py can import it cheaply.
 
-A strain is listed when (get_qualifying_strains):
+Which ROWS the main table draws (odr_listed_rows — the PDF table loop in
+create_report.create_combined_sample_table follows the same steps):
+  * strains are first gathered per genus with get_qualifying_strains (below);
+  * flat layout (--no_subkey, or every subkey == key): one row per strain;
+  * species layout (default): per species (subkey) group, the strains that
+    pass on their OWN TASS and are not the species-level record itself
+    (key == subkey) are "visible" (subkey_display_rows). One visible strain
+    is drawn alone in place of the species row; otherwise the species row is
+    drawn, followed by every visible strain. A species-level record such as
+    "Pseudomonas aeruginosa" (key 287 under subkey 287) is therefore never a
+    row of its own: it is what the species row summarises.
+
+A strain is a candidate when (get_qualifying_strains):
   1. its microbial category is reportable (should_include_strain): Primary
      always; Opportunistic / Potential / Commensal / Uncategorized only with
      the matching --show_* flag; on sterile sample types any annotated
@@ -237,3 +249,92 @@ def has_min_reads(strain, min_reads=1):
     except Exception:
         reads = 0
     return reads >= min_reads
+
+
+def get_direct_qualifying_strains(species_group, args, min_conf, min_reads=1):
+    """Return only strain members that pass the confidence threshold directly."""
+    qualified = []
+    for strain in get_all_strains(species_group):
+        if not should_include_strain(strain, args):
+            continue
+        if not has_min_reads(strain, min_reads):
+            continue
+        if passes_confidence_threshold(strain, min_conf):
+            qualified.append(strain)
+    return qualified
+
+
+def odr_use_subkey(species_groups, no_subkey=False):
+    """Species (subkey) layout unless --no_subkey or every strain's subkey == key."""
+    if no_subkey:
+        return False
+    return any(
+        str(strain.get('subkey', strain.get('key', ''))) != str(strain.get('key', ''))
+        for sg in species_groups
+        for strain in get_all_strains(sg)
+    )
+
+
+def subkey_display_rows(sk_grp, args, min_conf, min_reads=1, max_members=None):
+    """``(species_visible, visible_strains)`` for one species (subkey) group.
+
+    species_visible: the species row itself passes (category, reads, TASS).
+    visible_strains: strains passing on their OWN TASS, excluding the
+    species-level record (key == subkey), TASS-descending, capped at max_members.
+    """
+    sk = str(sk_grp.get('subkey', sk_grp.get('key', 'unknown')))
+    species_visible = (
+        should_include_strain(sk_grp, args)
+        and has_min_reads(sk_grp, min_reads)
+        and passes_confidence_threshold(sk_grp, min_conf)
+    )
+    visible_strains = [
+        strain for strain in get_direct_qualifying_strains(sk_grp, args, min_conf, min_reads=min_reads)
+        if str(strain.get('key', '')) != sk
+    ]
+    visible_strains.sort(key=lambda s: s.get('tass_score', 0), reverse=True)
+    if max_members is not None and max_members > 0:
+        visible_strains = visible_strains[:max_members]
+    return species_visible, visible_strains
+
+
+def odr_listed_rows(species_groups, args, min_conf, use_subkey=True, max_members=None):
+    """Every row the ODR main table draws for one sample, in table order:
+    a list of ``("species", subkey_group)`` / ``("strain", strain)`` pairs.
+
+    Mirrors create_report.py: the per-sample loop (get_qualifying_strains,
+    TASS sort, max_members) and create_combined_sample_table's row emission.
+    """
+    rows = []
+    for sg in species_groups:
+        group_strains = get_qualifying_strains(sg, args, min_conf, min_reads=1)
+        if not group_strains:
+            continue
+        group_strains.sort(key=lambda s: s.get('tass_score', 0), reverse=True)
+        if max_members is not None and max_members > 0:
+            group_strains = group_strains[:max_members]
+        if not use_subkey:
+            rows.extend(("strain", s) for s in group_strains)
+            continue
+        sk_groups = {}
+        for sk_grp in get_subkey_groups(sg):
+            sk_groups[str(sk_grp.get('subkey', sk_grp.get('key', 'unknown')))] = sk_grp
+        emitted = set()
+        for strain in group_strains:
+            sk = str(strain.get('subkey', strain.get('key', 'unknown')))
+            if sk in emitted:
+                continue
+            emitted.add(sk)
+            sk_grp = sk_groups.get(sk)
+            if sk_grp is None:
+                continue
+            species_visible, visible = subkey_display_rows(
+                sk_grp, args, min_conf, min_reads=1, max_members=max_members)
+            if not species_visible and not visible:
+                continue
+            if len(visible) == 1:
+                rows.append(("strain", visible[0]))
+            else:
+                rows.append(("species", sk_grp))
+                rows.extend(("strain", v) for v in visible)
+    return rows
