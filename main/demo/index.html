@@ -17627,7 +17627,7 @@ function filteredData(opts) {
   const _ctGate = typeof ttCtFilterKey === "function" && ttCtFilterKey() !== "";
   function _basePass(r) {
     if (sampleHidden[r["Specimen ID"]]) return false;
-    if (_odr && !ttOdrRowListed(r)) return false;
+    if (_odr && !ttOdrRowVisible(r, viewLevel)) return false;
     // Organism QC rules (48_organism_flags.js) with a hide action / view.
     if (_oflagGate && ttOFlagRowHidden(r)) return false;
     if (_ctGate && ttCtRowHidden(r)) return false;
@@ -17670,7 +17670,12 @@ function filteredData(opts) {
   const _lvlOf = (r) => r["Level"] || "Strain";
 
   const filtered = DATA.filter((r) => {
-    if (_lvlOf(r) !== viewLevel) return false;
+    if (_lvlOf(r) !== viewLevel) {
+      // PDF (ODR) view, Strain level: a species the PDF draws as a summary row
+      // (no single strain of its own stands in for it) is shown here too, as
+      // the PDF does. _basePass keeps only the rows the PDF draws.
+      if (!(_odr && viewLevel === "Strain" && _lvlOf(r) === "Species")) return false;
+    }
     if (!_basePass(r)) return false;
     if (!_ignoreThr && !_odr) {
       const pi = rowPassInfo(r);
@@ -77397,10 +77402,13 @@ function _wxSaveSvg(txt, name) {
        -     The PDF is deliberately short: Primary pathogens (plus any category
        -     the run enabled with --show_commensals / --show_potentials /
        -     --show_opportunistic / --show_unidentified) that pass the sample's
-       -     confidence cutoff on their own TASS or through their species
-       -     (subkey) group. Membership is decided at BUILD time by the same
-       -     Python the PDF uses (bin/odr_selection.py) and arrives as each
-       -     record's "In ODR" flag, so the two can't drift.
+       -     confidence cutoff. In the Strain view it shows the PDF's exact
+       -     rows: a species' strains that pass on their own TASS, a single one
+       -     standing in for its species, else the species summary row above
+       -     them — never the species-level record itself (e.g. "Pseudomonas
+       -     aeruginosa" next to "… PA1"). Decided at BUILD time by the same
+       -     Python the PDF uses (bin/odr_selection.py) and carried on each
+       -     record as "ODR Row" / "In ODR", so the two can't drift.
        -
        -     While the view is on, the PDF's own rules replace the Microbial
        -     Category selection and the TASS cutoff sliders (those controls are
@@ -77409,7 +77417,7 @@ function _wxSaveSvg(txt, name) {
        -
        -     Records without an "In ODR" flag (added in the browser from an
        -     upload, or a report built before the flag existed) are matched with
-       -     a JS mirror of the same rules — see _odrFallbackListed().
+       -     a JS mirror of the same rules — see _odrFallbackSample().
        -
        -     Microbial Category — a select box (same pattern as Kingdom / Domain)
        -     whose panel is a plain checkbox list: there are only five
@@ -77440,12 +77448,17 @@ function ttOdrFilterKey() {
   return ttOdrActive() ? "odr:1" : "";
 }
 
-/* ── Fallback for records without an "In ODR" flag ─────────────────────────
-   Mirrors bin/odr_selection.py (get_sample_min_conf + should_include_strain +
-   get_qualifying_strains) with what a flat record carries. Approximations:
-   a strain promoted by its species group is matched on the record's own
-   category (the group's category isn't on the record), and sample types are
-   matched by name without the full body-site normaliser. */
+/* ── Fallback for records without the build-time flags ─────────────────────
+   make_report.py stamps two flags on every record (bin/odr_selection.py):
+     "ODR Row" — the PDF draws a row for exactly this record (a strain row,
+                 or a species summary row);
+     "In ODR"  — this record or anything under it is drawn (Species / Genus
+                 views filter on this).
+   Records without them (browser uploads, reports built before the flags)
+   get both from this JS mirror of odr_listed_rows(), run per sample over the
+   flat records. It follows the same steps, with two approximations: sample
+   types are matched by name (no full body-site normaliser) and a genus row
+   is matched to its strains by genus name. */
 const _ODR_TYPE_CONF = {
   sterile: 10,
   blood: 10,
@@ -77490,34 +77503,102 @@ function ttOdrMinConf(sample) {
   return _ODR_TYPE_CONF[st] != null ? _ODR_TYPE_CONF[st] : _ODR_DEFAULT_CONF;
 }
 
-function _odrFallbackListed(r) {
-  const cat = r["Microbial Category"] || UNCATEGORIZED;
-  const st = String(r["Sample Type"] || "")
-    .trim()
-    .toLowerCase();
-  const sterileAnnotated = _ODR_STERILE_NAMES.has(st) && (r["IsAnnotated"] === "Yes" || cat === "Primary");
-  if (!sterileAnnotated && !_odrConfig().categories.includes(cat)) return false;
-  if ((parseFloat(r["# Reads Aligned"]) || 0) < 1) return false;
-  const thr = ttOdrMinConf(r["Specimen ID"]);
-  const own = parseFloat(r["TASS Score"]);
-  const sp = parseFloat(r["Species TASS"]);
-  // Genus summary rows are never listed by the PDF on their own TASS — only
-  // through their strains — so they are judged on the species TASS they carry.
-  return (!isNaN(own) && own >= thr && (r["Level"] || "Strain") !== "Genus") || (!isNaN(sp) && sp >= thr);
+const _odrFallbackMemo = new WeakMap(); // record → { drawn, listed }
+
+function _odrFallbackSample(sample) {
+  const rows = DATA.filter((r) => r && r["Specimen ID"] === sample);
+  const thr = ttOdrMinConf(sample);
+  const cats = _odrConfig().categories;
+  const tassOf = (r) => {
+    const v = parseFloat(r["TASS Score"]);
+    // create_report rescales a 0–1 TASS to 0–100 before comparing.
+    return isNaN(v) ? 0 : v <= 1 ? v * 100 : v;
+  };
+  const include = (r) => {
+    const cat = r["Microbial Category"] || UNCATEGORIZED;
+    const st = String(r["Sample Type"] || "")
+      .trim()
+      .toLowerCase();
+    if (_ODR_STERILE_NAMES.has(st) && (r["IsAnnotated"] === "Yes" || cat === "Primary")) return true;
+    return cats.includes(cat);
+  };
+  const reads = (r) => (parseFloat(r["# Reads Aligned"]) || 0) >= 1;
+  const passes = (r) => tassOf(r) >= thr;
+  const shows = (r) => include(r) && reads(r) && passes(r);
+
+  const bySk = new Map(); // subkey → { species, strains }
+  for (const r of rows) {
+    const lvl = r["Level"] || "Strain";
+    if (lvl === "Genus") continue;
+    const sk = String(r["Subkey"] != null && r["Subkey"] !== "" ? r["Subkey"] : r["Taxonomic ID #"]);
+    if (!bySk.has(sk)) bySk.set(sk, { species: null, strains: [] });
+    if (lvl === "Species") bySk.get(sk).species = r;
+    else bySk.get(sk).strains.push(r);
+  }
+  const drawn = new Set();
+  for (const [sk, g] of bySk) {
+    if (!g.species) {
+      // No species summary record: the subkey node is itself the leaf.
+      for (const r of g.strains) if (shows(r)) drawn.add(r);
+      continue;
+    }
+    const sp = g.species;
+    const spShows = shows(sp);
+    // get_qualifying_strains: own pass, or promotion through the species.
+    const anyQualifies = g.strains.some((r) => shows(r)) || (spShows && g.strains.some((r) => include(r) && reads(r)));
+    if (!anyQualifies) continue;
+    // subkey_display_rows: own-TASS strains, never the species-level record.
+    const visible = g.strains.filter((r) => shows(r) && String(r["Taxonomic ID #"]) !== sk);
+    if (!spShows && !visible.length) continue;
+    if (visible.length === 1) drawn.add(visible[0]);
+    else {
+      drawn.add(sp);
+      visible.forEach((r) => drawn.add(r));
+    }
+  }
+  const drawnGenera = new Set();
+  for (const r of drawn) if (r["Genus"]) drawnGenera.add(String(r["Genus"]));
+  for (const r of rows) {
+    if (_odrFallbackMemo.has(r)) continue;
+    const lvl = r["Level"] || "Strain";
+    let listed = drawn.has(r);
+    if (!listed && lvl === "Species") {
+      const sk = String(r["Subkey"] || r["Taxonomic ID #"]);
+      listed = (bySk.get(sk) || { strains: [] }).strains.some((s) => drawn.has(s));
+    } else if (!listed && lvl === "Genus") {
+      listed = drawnGenera.has(String(r["Genus"] || r["Detected Organism"] || ""));
+    }
+    _odrFallbackMemo.set(r, { drawn: drawn.has(r), listed });
+  }
 }
 
-const _odrFallbackMemo = new WeakMap();
-/** Does the ODR PDF list this record? Uses the build-time flag when present. */
-function ttOdrRowListed(r) {
-  if (!r) return false;
-  if (typeof r["In ODR"] === "boolean") return r["In ODR"];
-  if (r["In ODR"] != null) return isTruthy(r["In ODR"]);
+function _odrFlags(r) {
   let v = _odrFallbackMemo.get(r);
-  if (v === undefined) {
-    v = _odrFallbackListed(r);
-    _odrFallbackMemo.set(r, v);
+  if (!v) {
+    _odrFallbackSample(r["Specimen ID"]);
+    v = _odrFallbackMemo.get(r) || { drawn: false, listed: false };
   }
   return v;
+}
+const _odrBool = (v) => (typeof v === "boolean" ? v : isTruthy(v));
+
+/** Does the ODR PDF draw a row for exactly this record? */
+function ttOdrRowDrawn(r) {
+  if (!r) return false;
+  if (r["ODR Row"] != null) return _odrBool(r["ODR Row"]);
+  return _odrFlags(r).drawn;
+}
+/** Is this record, or anything under it, drawn in the ODR PDF? */
+function ttOdrRowListed(r) {
+  if (!r) return false;
+  if (r["In ODR"] != null && r["ODR Row"] != null) return _odrBool(r["In ODR"]);
+  return _odrFlags(r).listed;
+}
+/** The PDF (ODR) view's row test for the current view level: Strain view
+ *  shows exactly the PDF's rows (strain rows + species summary rows);
+ *  Species / Genus views show every taxon with a drawn row under it. */
+function ttOdrRowVisible(r, viewLevel) {
+  return viewLevel === "Strain" ? ttOdrRowDrawn(r) : ttOdrRowListed(r);
 }
 
 /* ── UI ──────────────────────────────────────────────────────────────────── */
@@ -77542,19 +77623,18 @@ function _odrRenderNote() {
   note.hidden = !on;
   if (!on) return;
   const cats = _odrConfig().categories;
-  // Counted at strain level (the PDF's rows), over visible samples only.
+  // The PDF's own rows (strain + species summary rows), visible samples only.
   const samples = new Set();
   let n = 0;
   for (const r of DATA) {
-    if ((r["Level"] || "Strain") !== "Strain") continue;
     if (sampleHidden[r["Specimen ID"]]) continue;
-    if (!ttOdrRowListed(r)) continue;
+    if (!ttOdrRowDrawn(r)) continue;
     n++;
     samples.add(r["Specimen ID"]);
   }
-  const anyFallback = DATA.some((r) => r && r["In ODR"] == null);
+  const anyFallback = DATA.some((r) => r && r["ODR Row"] == null);
   note.innerHTML =
-    `<b>${n}</b> detection${n === 1 ? "" : "s"} in <b>${samples.size}</b> sample${samples.size === 1 ? "" : "s"}` +
+    `<b>${n}</b> PDF row${n === 1 ? "" : "s"} in <b>${samples.size}</b> sample${samples.size === 1 ? "" : "s"}` +
     ` · PDF lists ${cats.map((c) => `<span class="odr-cat" style="--c:${_odrCatColor(c)}">${c}</span>`).join(" ")}` +
     `<br><span class="odr-sub">Category &amp; TASS cutoff come from the PDF; other filters still apply.` +
     (anyFallback ? " Uploaded samples are matched with the same rules." : "") +
