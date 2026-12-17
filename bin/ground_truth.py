@@ -23,7 +23,7 @@ import re
 import numpy as np
 import json
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Dict, Iterable, Optional, Set, Tuple
 import pandas as pd
 import pysam
@@ -144,9 +144,24 @@ def build_confusion_dataframe(
     prefix: "OLD_" or "NEW_" for side-by-side merge later.
     """
     ref_meta = ref_meta or {}
-    read_to_truth = {rid: ground_truth_from_read_id(rid) for rid in all_reads}
+    truth_counts: Counter = Counter()
+    tp_counts: Counter = Counter()
+    fp_counts: Counter = Counter()
+    refs: Set[str] = set()
 
-    refs = set(read_to_truth.values())
+    for rid in all_reads:
+        truth = ground_truth_from_read_id(rid)
+        truth_counts[truth] += 1
+        refs.add(truth)
+        rset = read_to_refs.get(rid)
+        if rset:
+            refs.update(rset)
+            for ref in rset:
+                if ref == truth:
+                    tp_counts[ref] += 1
+                else:
+                    fp_counts[ref] += 1
+
     for rset in read_to_refs.values():
         refs.update(rset)
 
@@ -154,22 +169,14 @@ def build_confusion_dataframe(
     rows = []
 
     for ref in sorted(refs):
-        tp = fp = fn = 0
-
-        for rid in all_reads:
-            truth = read_to_truth[rid]
-            aligned = ref in read_to_refs.get(rid, set())
-
-            if truth == ref and aligned:
-                tp += 1
-            elif truth != ref and aligned:
-                fp += 1
-            elif truth == ref and not aligned:
-                fn += 1
-
+        tp = tp_counts[ref]
+        fp = fp_counts[ref]
+        truth_support = truth_counts[ref]
+        fn = truth_support - tp
         tn = total - tp - fp - fn
-        precision = tp / (tp + fp) if (tp + fp) else 0.0
-        recall = tp / (tp + fn) if (tp + fn) else 0.0
+        pred_support = tp + fp
+        precision = tp / pred_support if pred_support else 0.0
+        recall = tp / truth_support if truth_support else 0.0
         f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) else 0.0
 
         taxid, org = meta_for_ref(ref, ref_meta)
@@ -186,8 +193,8 @@ def build_confusion_dataframe(
                 f"{prefix}Precision": precision,
                 f"{prefix}Recall": recall,
                 f"{prefix}F1": f1,
-                f"{prefix}TruthSupport": sum(1 for rid in all_reads if read_to_truth[rid] == ref),
-                f"{prefix}PredSupport": sum(1 for rid in all_reads if ref in read_to_refs.get(rid, set())),
+                f"{prefix}TruthSupport": truth_support,
+                f"{prefix}PredSupport": pred_support,
             }
         )
 
@@ -283,12 +290,20 @@ def write_confusion_xlsx(out_xlsx_path: str, confusion_df: pd.DataFrame, fp_read
         else:
             summary_df[c] = summary_df[c].astype(int)
 
-    # Sort summary so TOTAL is last
+    # Sort on Reference_Organism alphabetically while keeping TOTAL last
     summary_df["__is_total"] = summary_df["Reference"].eq("TOTAL")
-    summary_df = summary_df.sort_values("__is_total").drop(columns="__is_total").reset_index(drop=True)
-    # sort on the Reference_Organism column alphabetically, keeping TOTAL last
-    summary_df = summary_df.sort_values(by=["Reference_Organism"], na_position="last").reset_index(drop=True)
-    confusion_df = confusion_df.sort_values(by=["Reference_Organism"]).reset_index(drop=True)
+    summary_df = (
+        summary_df.sort_values(by=["__is_total", "Reference_Organism"], na_position="last")
+        .drop(columns="__is_total")
+        .reset_index(drop=True)
+    )
+    confusion_df = confusion_df.copy()
+    confusion_df["__is_total"] = confusion_df["Reference"].eq("TOTAL")
+    confusion_df = (
+        confusion_df.sort_values(by=["__is_total", "Reference_Organism"], na_position="last")
+        .drop(columns="__is_total")
+        .reset_index(drop=True)
+    )
     # Write all sheets
     with pd.ExcelWriter(out_xlsx_path, engine="openpyxl") as writer:
 
@@ -422,11 +437,16 @@ def optimize_weights(
 
     _abundance_gate = bool(abundance_gate)
 
-    tp_fp_counts = compute_tp_fp_counts_by_taxid(
-        input_bam,
-        accession_to_taxid=accession_to_taxid,
-        debug_n=10,
-    )
+    _scan_maps = [("taxid", accession_to_taxid or {})]
+    if accession_to_key and accession_to_key is not accession_to_taxid:
+        _scan_maps.append(("key", accession_to_key))
+    if accession_to_subkey:
+        _scan_maps.append(("subkey", accession_to_subkey))
+    if accession_to_toplevelkey:
+        _scan_maps.append(("toplevelkey", accession_to_toplevelkey))
+
+    _multi_counts = _compute_tp_fp_counts_multi(input_bam, _scan_maps, debug_n=10)
+    tp_fp_counts = _multi_counts["taxid"]
     metrics_df = build_metrics_df_from_final_json(final_json, tp_fp_counts)
 
     # ── Category filter: restrict optimization to selected categories ────
@@ -439,25 +459,11 @@ def optimize_weights(
               f"{_before} → {len(metrics_df)} taxa retained")
     accession_col = "taxid"
 
-    gran_tp_fp_counts = {"key": tp_fp_counts}
-    if accession_to_key and accession_to_key is not accession_to_taxid:
-        gran_tp_fp_counts["key"] = compute_tp_fp_counts_by_taxid(
-            input_bam,
-            accession_to_taxid=accession_to_key,
-            debug_n=10,
-        )
-    if accession_to_subkey:
-        gran_tp_fp_counts["subkey"] = compute_tp_fp_counts_by_taxid(
-            input_bam,
-            accession_to_taxid=accession_to_subkey,
-            debug_n=10,
-        )
-    if accession_to_toplevelkey:
-        gran_tp_fp_counts["toplevelkey"] = compute_tp_fp_counts_by_taxid(
-            input_bam,
-            accession_to_taxid=accession_to_toplevelkey,
-            debug_n=10,
-        )
+    gran_tp_fp_counts = {"key": _multi_counts.get("key", tp_fp_counts)}
+    if "subkey" in _multi_counts:
+        gran_tp_fp_counts["subkey"] = _multi_counts["subkey"]
+    if "toplevelkey" in _multi_counts:
+        gran_tp_fp_counts["toplevelkey"] = _multi_counts["toplevelkey"]
 
     start_w = dict(
         breadth_weight=float(breadth_weight),
@@ -1628,9 +1634,30 @@ def compute_tp_fp_counts_by_taxid(
     Returns:
       dict[taxid_str] = (tp_reads, fp_reads)
     """
-    counts = defaultdict(lambda: [0, 0])
-    debug = []
+    return _compute_tp_fp_counts_multi(
+        bam_path,
+        [("single", accession_to_taxid)],
+        skip_secondary=skip_secondary,
+        skip_supplementary=skip_supplementary,
+        debug_n=debug_n,
+    )["single"]
+
+
+def _compute_tp_fp_counts_multi(
+    bam_path: str,
+    named_maps: list,
+    *,
+    skip_secondary: bool = True,
+    skip_supplementary: bool = True,
+    debug_n: int = 10,
+):
+    """Single-pass BAM TP/FP counter across one or more accession->group mappings."""
+    per_map_counts = {name: defaultdict(lambda: [0, 0]) for name, _ in named_maps}
+    per_map_debug = {name: [] for name, _ in named_maps}
+    qname_cache: Dict[str, Optional[str]] = {}
+
     with pysam.AlignmentFile(bam_path, "rb") as bam:
+        ref_accs = [canonical_accession(r) for r in bam.references]
         for aln in bam.fetch(until_eof=True):
             if aln.is_unmapped:
                 continue
@@ -1639,37 +1666,44 @@ def compute_tp_fp_counts_by_taxid(
             if skip_supplementary and aln.is_supplementary:
                 continue
 
-            raw_ref = bam.get_reference_name(aln.reference_id)
-
-            aligned_acc = canonical_accession(raw_ref)
-            truth_acc = canonical_accession(aln.query_name)
-
-            if not aligned_acc or not truth_acc:
+            rid = aln.reference_id
+            aligned_acc = ref_accs[rid] if 0 <= rid < len(ref_accs) else None
+            if not aligned_acc:
                 continue
 
-            aligned_taxid = accession_to_taxid.get(aligned_acc)
-            truth_taxid = accession_to_taxid.get(truth_acc)
-
-            # if we can't map aligned ref -> taxid, we can't assign this alignment
-            if aligned_taxid is None:
+            qn = aln.query_name
+            truth_acc = qname_cache.get(qn)
+            if truth_acc is None and qn not in qname_cache:
+                truth_acc = canonical_accession(qn)
+                if len(qname_cache) < 65536:
+                    qname_cache[qn] = truth_acc
+            if not truth_acc:
                 continue
 
-            aligned_taxid = str(aligned_taxid)
-            truth_taxid = str(truth_taxid) if truth_taxid is not None else None
+            for name, acc_map in named_maps:
+                aligned_taxid = acc_map.get(aligned_acc)
+                if aligned_taxid is None:
+                    continue
+                truth_taxid = acc_map.get(truth_acc)
+                aligned_str = str(aligned_taxid)
+                truth_str = str(truth_taxid) if truth_taxid is not None else None
+                if truth_str is not None and truth_str == aligned_str:
+                    per_map_counts[name][aligned_str][0] += 1
+                else:
+                    per_map_counts[name][aligned_str][1] += 1
+                    dbg = per_map_debug[name]
+                    if len(dbg) < debug_n:
+                        dbg.append((truth_acc, truth_str, aligned_acc, aligned_str))
 
-            if truth_taxid is not None and truth_taxid == aligned_taxid:
-                counts[aligned_taxid][0] += 1
-            else:
-                counts[aligned_taxid][1] += 1
-                if len(debug) < debug_n:
-                    debug.append((truth_acc, truth_taxid, aligned_acc, aligned_taxid))
-
-    if debug:
-        print("[debug] first mismatches (truth_acc, truth_taxid -> aligned_acc, aligned_taxid):")
-        for tacc, ttx, aacc, atx in debug:
-            print(f"  {tacc} ({ttx})  ->  {aacc} ({atx})")
-
-    return {k: (v[0], v[1]) for k, v in counts.items()}
+    out = {}
+    for name, _ in named_maps:
+        dbg = per_map_debug[name]
+        if dbg:
+            print("[debug] first mismatches (truth_acc, truth_taxid -> aligned_acc, aligned_taxid):")
+            for tacc, ttx, aacc, atx in dbg:
+                print(f"  {tacc} ({ttx})  ->  {aacc} ({atx})")
+        out[name] = {k: (v[0], v[1]) for k, v in per_map_counts[name].items()}
+    return out
 
 
 def build_metrics_df_from_final_json(
@@ -1806,77 +1840,6 @@ def build_metrics_df_from_final_json(
     df = df.sort_values(["fp_reads", "tp_reads"], ascending=[False, False]).reset_index(drop=True)
     return df
 
-def build_ground_truth_metrics_df(
-    bam_path: str,
-    *,
-    skip_secondary: bool = True,
-    skip_supplementary: bool = True,
-    debug_n: int = 10,
-) -> pd.DataFrame:
-    """
-    Build per-aligned-reference TP/FP counts using BAM-derived ground truth.
-
-    Truth accession is extracted from QNAME (first accession-looking token).
-    Aligned accession is extracted from RNAME (reference name in BAM).
-      TP if aligned_accession == truth_accession else FP
-
-    Returns DataFrame:
-      accession | tp_reads | fp_reads | total_reads | fp_fraction
-    """
-
-    counts = defaultdict(lambda: [0, 0])  # aligned_acc -> [tp, fp]
-    debug_examples: list[Tuple[str, str]] = []  # (truth, aligned)
-
-    with pysam.AlignmentFile(bam_path, "rb") as bam:
-        for aln in bam.fetch(until_eof=True):
-            if aln.is_unmapped:
-                continue
-            if skip_secondary and aln.is_secondary:
-                continue
-            if skip_supplementary and aln.is_supplementary:
-                continue
-
-            # aligned ref name from BAM header
-            raw_ref = bam.get_reference_name(aln.reference_id)
-            aligned_acc = _canonical_accession(raw_ref)
-
-            # truth accession from read id
-            truth_acc = _canonical_accession(aln.query_name)
-
-            # If we can't canonicalize, skip (or you could count separately)
-            if not aligned_acc or not truth_acc:
-                continue
-
-            if aligned_acc == truth_acc:
-                counts[aligned_acc][0] += 1
-            else:
-                counts[aligned_acc][1] += 1
-                if len(debug_examples) < debug_n:
-                    debug_examples.append((truth_acc, aligned_acc))
-
-    if debug_examples:
-        print("[debug] first mismatches (truth -> aligned):")
-        for t, a in debug_examples:
-            print(f"  {t}  ->  {a}")
-
-    rows = []
-    for accession, (tp, fp) in counts.items():
-        total = tp + fp
-        rows.append({
-            "accession": accession,
-            "tp_reads": tp,
-            "fp_reads": fp,
-            "total_reads": total,
-            "fp_fraction": (fp / total) if total else 0.0,
-        })
-
-    df = pd.DataFrame(rows)
-    if not df.empty:
-        df = df.sort_values(["fp_reads", "tp_reads"], ascending=[False, False]).reset_index(drop=True)
-
-    return df
-
-
 
 def _canonical_accession(s: str) -> Optional[str]:
     """
@@ -1925,6 +1888,7 @@ def build_ground_truth_metrics_df(
     debug_examples: list[Tuple[str, str]] = []  # (truth, aligned)
 
     with pysam.AlignmentFile(bam_path, "rb") as bam:
+        ref_accs = [_canonical_accession(r) for r in bam.references]
         for aln in bam.fetch(until_eof=True):
             if aln.is_unmapped:
                 continue
@@ -1933,9 +1897,8 @@ def build_ground_truth_metrics_df(
             if skip_supplementary and aln.is_supplementary:
                 continue
 
-            # aligned ref name from BAM header
-            raw_ref = bam.get_reference_name(aln.reference_id)
-            aligned_acc = _canonical_accession(raw_ref)
+            rid = aln.reference_id
+            aligned_acc = ref_accs[rid] if 0 <= rid < len(ref_accs) else None
 
             # truth accession from read id
             truth_acc = _canonical_accession(aln.query_name)
