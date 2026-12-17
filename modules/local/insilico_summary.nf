@@ -10,8 +10,8 @@ process INSILICO_SUMMARY {
 
     conda (params.enable_conda ? "conda-forge::python=3.11" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.1' :
-        'jhuaplbio/taxtriage_confidence:2.1' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
+        'jhuaplbio/taxtriage_confidence:2.2' }"
 
     input:
     path(datasets)                              // insilico_datasets.tsv (one row per dataset)

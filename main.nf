@@ -66,6 +66,9 @@ workflow NFCORE_TAXTRIAGE {
 
 workflow {
     WorkflowMain.initialise(workflow, params, log)
+    // --image_overrides: per-process container / ext.args from a 3-column file (lib/ImageOverrides.groovy).
+    // Must run before any process is invoked.
+    ImageOverrides.apply(params, log)
     NFCORE_TAXTRIAGE ()
 }
 

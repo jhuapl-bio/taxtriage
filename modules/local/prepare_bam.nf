@@ -29,10 +29,10 @@ process PREPARE_BAM {
     tag "$meta.id"
     label 'process_medium'
 
-    conda (params.enable_conda ? "bioconda::samtools=1.19.2" : null)
-    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://depot.galaxyproject.org/singularity/samtools:1.19.2--h50ea8bc_0' :
-        'biocontainers/samtools:1.19.2--h50ea8bc_0' }"
+    conda (params.enable_conda ? "bioconda::samtools=1.24" : null)
+    container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
+        'https://depot.galaxyproject.org/singularity/mulled-v2-66534bcbb7031a148b13e2ad42583020b9cd25c4:ad4c240457048f1d3cc0bd8c8fa39bf27d222eb7-0' :
+        'biocontainers/mulled-v2-66534bcbb7031a148b13e2ad42583020b9cd25c4:ad4c240457048f1d3cc0bd8c8fa39bf27d222eb7-0' }"
 
     input:
     tuple val(meta), path(alignment)
@@ -60,6 +60,13 @@ process PREPARE_BAM {
 
     IN="${alignment}"
     OUT="${prefix}.prepared.bam"
+
+    # CRAM without --cram_reference: HTSlib >= 1.22 no longer falls back to EBI's reference
+    # server by default, so restore that fallback (what samtools <= 1.21 did) unless the
+    # environment already sets REF_PATH (e.g. a local ref-cache for offline sites).
+    if [ -z "${ref_arg.trim()}" ] && [ -z "\${REF_PATH:-}" ]; then
+        export REF_PATH="https://www.ebi.ac.uk/ena/cram/md5/%s"
+    fi
     IDX="${prefix}.prepared.bam.csi"
 
     sort_order=\$(samtools view -H ${ref_arg} "\${IN}" | awk -F'\\t' '/^@HD\\t/ && !seen { seen = 1; for (i = 2; i <= NF; i++) if (substr(\$i, 1, 3) == "SO:") print substr(\$i, 4) }')

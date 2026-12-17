@@ -4,8 +4,8 @@ process MAP_LOCAL_ASSEMBLY_TO_FASTA {
 
     conda (params.enable_conda ? "conda-forge::python=3.8.3" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://depot.galaxyproject.org/singularity/biopython%3A1.75' :
-        'biocontainers/biopython:1.75' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
+        'jhuaplbio/taxtriage_confidence:2.2' }"
 
     input:
     tuple val(meta), path(fasta)

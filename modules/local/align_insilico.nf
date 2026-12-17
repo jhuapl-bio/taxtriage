@@ -7,8 +7,8 @@ process ALIGN_INSILICO_READS {
 
     conda (params.enable_conda ? "bioconda::minimap2 bioconda::samtools bioconda::pysam" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.1' :
-        'jhuaplbio/taxtriage_confidence:2.1' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
+        'jhuaplbio/taxtriage_confidence:2.2' }"
 
     input:
     tuple val(meta), path(reads), path(reference_fasta), path(mapping)

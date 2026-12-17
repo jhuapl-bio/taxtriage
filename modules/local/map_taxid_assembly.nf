@@ -13,8 +13,8 @@ process MAP_TAXID_ASSEMBLY {
 
     conda (params.enable_conda ? "bioconda::pysam" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'library://bmerritt1762/jhuaplbio/reportlab-pdf:4.0.7' :
-        'jhuaplbio/reportlab-pdf:4.0.7' }"
+        'docker://quay.io/jhuaplbio/reportlab-pdf:4.0.9' :
+        'jhuaplbio/reportlab-pdf:4.0.9' }"
 
 
     input:

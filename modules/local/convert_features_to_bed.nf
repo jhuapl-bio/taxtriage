@@ -4,8 +4,8 @@ process FEATURES_TO_BED {
 
     conda (params.enable_conda ? "conda-forge::gawk" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://depot.galaxyproject.org/singularity/gawk:4.2.0' :
-        'biocontainers/gawk:4.2.0' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
+        'jhuaplbio/taxtriage_confidence:2.2' }"
 
     input:
     tuple val(meta), path(features)
@@ -27,7 +27,7 @@ process FEATURES_TO_BED {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        gawk: \$(awk --version | sed -n '1s/^GNU Awk //; 1s/,.*//; 1p')
+        awk: \$(awk --version 2>/dev/null | sed -n '1s/^GNU Awk //; 1s/,.*//; 1p' | grep . || echo busybox)
     END_VERSIONS
     """
 }
