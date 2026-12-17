@@ -4,8 +4,8 @@ process PREPARE_NANOSIM_INPUTS {
 
     conda (params.enable_conda ? "bioconda::seqkit" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
-        'jhuaplbio/taxtriage_confidence:2.2' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.3' :
+        'jhuaplbio/taxtriage_confidence:2.3' }"
 
     input:
     tuple val(meta), path(abundance_tsv), path(reference_fasta), path(merged_taxid)

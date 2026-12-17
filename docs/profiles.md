@@ -125,7 +125,7 @@ optional. `.csv` files are comma-separated, anything else tab-separated.
 ```tsv
 process	image	ext_args
 SAMTOOLS_INDEX	myregistry.local/biocontainers/samtools:1.19.2-patched
-ALIGNMENT_PER_SAMPLE	/shared/containers/taxtriage_confidence_2.2-local.sif
+ALIGNMENT_PER_SAMPLE	/shared/containers/taxtriage_confidence_2.3-local.sif
 SAMTOOLS_HIST_COVERAGE		-w 120
 ```
 

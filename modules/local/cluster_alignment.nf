@@ -20,8 +20,8 @@ process CLUSTER_ALIGNMENT {
 
     conda (params.enable_conda ? "bioconda::pandas" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
-        'jhuaplbio/taxtriage_confidence:2.2' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.3' :
+        'jhuaplbio/taxtriage_confidence:2.3' }"
 
     input:
     tuple val(meta), path(bamfile)

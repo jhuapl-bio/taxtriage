@@ -21,8 +21,8 @@ process CREATE_COMPARISON_REPORT {
 
     conda (params.enable_conda ? "bioconda::pysam" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'docker://quay.io/jhuaplbio/reportlab-pdf:4.0.9' :
-        'jhuaplbio/reportlab-pdf:4.0.9' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.3' :
+        'jhuaplbio/taxtriage_confidence:2.3' }"
 
     input:
     // One or more .paths.json files from ALIGNMENT_PER_SAMPLE (collected across all samples)

@@ -13,8 +13,8 @@ process NOVELTY_COLLECT {
 
     conda (params.enable_conda ? "conda-forge::pandas conda-forge::openpyxl" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'docker://quay.io/jhuaplbio/reportlab-pdf:4.0.9' :
-        'jhuaplbio/reportlab-pdf:4.0.9' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.3' :
+        'jhuaplbio/taxtriage_confidence:2.3' }"
 
     input:
     // Collected across all samples. When novelty is enabled but produced nothing, each
