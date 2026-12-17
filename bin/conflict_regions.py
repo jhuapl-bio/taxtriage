@@ -1676,29 +1676,107 @@ def load_shared_windows_csv(
     return dict(idx)
 
 
-def _windows_overlapping(windows_sorted: List[SharedWindow], pos_start: int, pos_end: int) -> List[SharedWindow]:
+def _build_shared_window_index(
+    shared_idx: Dict[str, List[SharedWindow]],
+) -> Dict[str, Tuple[List[SharedWindow], List[int], List[int]]]:
+    """Precompute per-contig (windows, starts, prefix_max_end) for O(log W + k) overlap queries."""
+    out: Dict[str, Tuple[List[SharedWindow], List[int], List[int]]] = {}
+    for contig, ws in shared_idx.items():
+        if not ws:
+            continue
+        starts = [w.start for w in ws]
+        pmax: List[int] = []
+        m = ws[0].end
+        for w in ws:
+            if w.end > m:
+                m = w.end
+            pmax.append(m)
+        out[contig] = (ws, starts, pmax)
+    return out
+
+
+def _windows_overlapping(
+    windows_sorted: List[SharedWindow],
+    pos_start: int,
+    pos_end: int,
+    *,
+    starts: Optional[List[int]] = None,
+    prefix_max_end: Optional[List[int]] = None,
+) -> List[SharedWindow]:
     """Return windows that overlap [pos_start, pos_end). windows_sorted must be sorted by start."""
     if not windows_sorted:
         return []
-    starts = [w.start for w in windows_sorted]
-    i = np.searchsorted(starts, pos_end, side="left")
+    if starts is None:
+        starts = [w.start for w in windows_sorted]
+    i = bisect.bisect_left(starts, pos_end)
+    if i == 0:
+        return []
 
     hits = []
-    for w in reversed(windows_sorted[:i]):
-        if w.end <= pos_start:
-            break
-        if w.start < pos_end and w.end > pos_start:
-            hits.append(w)
+    if prefix_max_end is not None:
+        for j in range(i - 1, -1, -1):
+            if prefix_max_end[j] <= pos_start:
+                break
+            w = windows_sorted[j]
+            if w.end > pos_start:
+                hits.append(w)
+    else:
+        for j in range(i - 1, -1, -1):
+            w = windows_sorted[j]
+            if w.end > pos_start:
+                hits.append(w)
     return hits
 
 
-def alignment_alt_contigs(shared_idx: Dict[str, List[SharedWindow]], contig: str, aln_s: int, aln_e: int):
-    """Return (alt_contigs, overlapped_bp) for an alignment on contig."""
-    windows = shared_idx.get(contig)
-    if not windows:
-        return set(), 0
+def _alignment_alt_contigs_indexed(
+    win_idx: Dict[str, Tuple[List[SharedWindow], List[int], List[int]]],
+    contig: str,
+    aln_s: int,
+    aln_e: int,
+) -> set:
+    """Fast zero-list-allocation alt_contig set for [aln_s, aln_e) on contig."""
+    if aln_s >= aln_e:
+        return set()
+    entry = win_idx.get(contig)
+    if entry is None:
+        return set()
+    ws, starts, pmax = entry
+    i = bisect.bisect_left(starts, aln_e)
+    if i == 0:
+        return set()
+    alt_set = set()
+    for j in range(i - 1, -1, -1):
+        if pmax[j] <= aln_s:
+            break
+        w = ws[j]
+        if w.end > aln_s and w.start < w.end:
+            ac = w.alt_contig
+            if ac != contig:
+                alt_set.add(ac)
+    return alt_set
 
-    overlaps = _windows_overlapping(windows, aln_s, aln_e)
+
+def alignment_alt_contigs(
+    shared_idx: Dict[str, List[SharedWindow]],
+    contig: str,
+    aln_s: int,
+    aln_e: int,
+    *,
+    win_idx: Optional[Dict[str, Tuple[List[SharedWindow], List[int], List[int]]]] = None,
+):
+    """Return (alt_contigs, overlapped_bp) for an alignment on contig."""
+    if win_idx is not None:
+        entry = win_idx.get(contig)
+        if entry is None:
+            return set(), 0
+        windows, starts, pmax = entry
+        overlaps = _windows_overlapping(windows, aln_s, aln_e, starts=starts, prefix_max_end=pmax)
+    else:
+        windows = shared_idx.get(contig)
+        if not windows:
+            return set(), 0
+        overlaps = _windows_overlapping(windows, aln_s, aln_e)
+
     if not overlaps:
         return set(), 0
 
@@ -1879,6 +1957,9 @@ def build_removed_ids_best_alignment(
                     _pmj[_c][_w.alt_contig] = _w.jaccard
         pair_max_jaccard = {k: dict(v) for k, v in _pmj.items()}
 
+    # Precompute per-contig (starts, prefix_max_end) once for O(log W + k) overlap queries.
+    win_idx = _build_shared_window_index(shared_idx)
+
     per_read = defaultdict(list)
     bam = pysam.AlignmentFile(bam_path, "rb")
 
@@ -1894,7 +1975,7 @@ def build_removed_ids_best_alignment(
         s = int(r.reference_start)
         e = int(r.reference_end)
 
-        alt_set, _ = alignment_alt_contigs(shared_idx, contig, s, e)
+        alt_set = _alignment_alt_contigs_indexed(win_idx, contig, s, e)
         alt_n = len(alt_set)
 
         try:
