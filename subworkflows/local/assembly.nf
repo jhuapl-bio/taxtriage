@@ -57,9 +57,13 @@ workflow ASSEMBLY {
                 ch_versions = ch_versions.mix(MEGAHIT_LONG.out.versions)
                 ch_longreads_assembled = MEGAHIT_LONG.out.contigs
             } else {
+                ch_flye_in = branchedChannels.longreads.multiMap { meta, bam, bai, mapping, bed, cds, features, mapcd, reads ->
+                    reads: [meta, reads]
+                    mode:  WorkflowTaxtriage.resolveFlyeMode(meta, params)
+                }
                 FLYE(
-                    branchedChannels.longreads.map{ meta, bam, bai, mapping, bed, cds, features, mapcd,  reads -> [meta, reads] },
-                    '--nano-raw'
+                    ch_flye_in.reads,
+                    ch_flye_in.mode
                 )
                 ch_versions = ch_versions.mix(FLYE.out.versions)
                 ch_longreads_assembled = FLYE.out.fasta

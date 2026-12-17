@@ -102,6 +102,84 @@ class WorkflowTaxtriage {
     }
 
     //
+    // ── Flye preset normalization & resolution ────────────────────────────────
+    //
+    // Accepted bare Flye mode names (without leading `--`, matching minimap2_preset).
+    // Leading `--` is stripped during normalization so config/samplesheet values like
+    // `--nano-hq` and `nano-hq` both work seamlessly.
+    //
+    public static final List<String> VALID_FLYE_PRESETS = [
+        'nano-raw', 'nano-corr', 'nano-hq',
+        'pacbio-raw', 'pacbio-corr', 'pacbio-hifi'
+    ]
+
+    public static String normalizeFlyePreset(value) {
+        if (value == null) {
+            return ''
+        }
+        def s = value.toString().trim()
+        if (!s || s.equalsIgnoreCase('null')) {
+            return ''
+        }
+        def bare = s.toLowerCase().replaceFirst('^--?', '')
+        return VALID_FLYE_PRESETS.contains(bare) ? bare : null
+    }
+
+    public static String requireFlyePreset(value, String source) {
+        def canonical = normalizeFlyePreset(value)
+        if (canonical == null) {
+            Nextflow.error(
+                "Invalid Flye preset '${value.toString().trim()}' (${source}).\n" +
+                "Valid presets are: ${VALID_FLYE_PRESETS.join(', ')} " +
+                "(e.g. 'nano-hq' for ONT R10/Q20+, 'nano-raw' for legacy R9 ONT, 'pacbio-hifi' for PacBio HiFi)."
+            )
+        }
+        return canonical
+    }
+
+    public static void normalizeFlyePresetParam(params) {
+        if (params.containsKey('flye_preset') && params.flye_preset != null) {
+            def canonical = requireFlyePreset(params.flye_preset, '--flye_preset')
+            params.put('flye_preset', canonical ?: null)
+        }
+    }
+
+    // Resolve the Flye CLI mode flag (e.g. '--nano-hq') for a long-read sample.
+    // Priority:
+    //   1. meta.flye_preset     (per-sample samplesheet column)
+    //   2. params.flye_preset   (run-wide --flye_preset CLI param)
+    //   3. meta.minimap2_preset (lr:hq -> --nano-hq, map-hifi -> --pacbio-hifi,
+    //                            map-pb -> --pacbio-raw, map-ont -> --nano-raw)
+    //   4. meta.platform        (PACBIO -> --pacbio-hifi, OXFORD/default -> --nano-raw)
+    public static String resolveFlyeMode(Map meta, params) {
+        def metaPreset = requireFlyePreset(meta?.flye_preset, "samplesheet 'flye_preset' for sample '${meta?.id}'")
+        if (metaPreset) {
+            return '--' + metaPreset
+        }
+        def paramPreset = requireFlyePreset(params?.flye_preset, '--flye_preset')
+        if (paramPreset) {
+            return '--' + paramPreset
+        }
+        def mm2 = meta?.minimap2_preset ? meta.minimap2_preset.toString().trim().toLowerCase() : ''
+        if (mm2 == 'lr:hq' || mm2 == 'lr:hqae') {
+            return '--nano-hq'
+        }
+        if (mm2 == 'map-hifi') {
+            return '--pacbio-hifi'
+        }
+        if (mm2 == 'map-pb') {
+            return '--pacbio-raw'
+        }
+        if (mm2 == 'map-ont') {
+            return '--nano-raw'
+        }
+        if (meta?.platform && (meta.platform.toString() =~ /(?i)pacbio/)) {
+            return '--pacbio-hifi'
+        }
+        return '--nano-raw'
+    }
+
+    //
     // Check and validate parameters
     //
     //

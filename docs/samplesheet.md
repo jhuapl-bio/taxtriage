@@ -33,6 +33,7 @@ shortreads,ILLUMINA,examples/data/iss_reads_R1.fastq.gz,examples/data/iss_reads_
 | `trim`               | OPTIONAL                            | `TRUE` or `FALSE` - whether to run adapter trimming on this sample. No CLI flag is needed; `--skip_trimming` turns trimming off for every row.                                                                                                                                                                                                                                                                                                         |
 | `type`               | OPTIONAL (Recommended)              | Sample body site (e.g., `blood`, `stool`). Used for HMP-based filtering and pathogen annotation. See [Sample Types](#sample-types) below.                                                                                                                                                                                                                                                                                                              |
 | `minimap2_preset`    | OPTIONAL                            | Override the minimap2 alignment preset for this sample. See [minimap2 Presets](#minimap2-presets) below.                                                                                                                                                                                                                                                                                                                                               |
+| `flye_preset`        | OPTIONAL                            | Override the Flye de novo assembly read-type preset for this sample (`nano-raw`, `nano-corr`, `nano-hq`, `pacbio-raw`, `pacbio-corr`, `pacbio-hifi`). See [Flye Presets](#flye-presets) below.                                                                                                                                                                                                                                                         |
 | `fasta`              | OPTIONAL                            | Alignment reference for **this row only** (one FASTA, `.gz` ok). Replaces `--reference_fasta` for the row; rows without it keep `--reference_fasta`. See [Per-Sample References and Masks](#per-sample-references-and-masks).                                                                                                                                                                                                                          |
 | `mask_fasta`         | OPTIONAL                            | Masked copy of the reference(s) for this row: masked bases are not scored (post-alignment, in `match_paths.py`). Several files: `;`-separated.                                                                                                                                                                                                                                                                                                         |
 | `mask_bed`           | OPTIONAL                            | BED of regions to ignore (`exclude`) or to score (`target`) for this row. Several files: `;`-separated.                                                                                                                                                                                                                                                                                                                                                |
@@ -263,6 +264,36 @@ iso_seq,PACBIO,iso_seq.fq.gz,lung,splice:hq
 rna_short,ILLUMINA,r1.fq.gz;r2.fq.gz,gut,splice:sr
 ont_q20,OXFORD,q20_reads.fq.gz,blood,lr:hq
 asm_vs_ref,ILLUMINA,assembly.fa,sterile,asm5
+```
+
+---
+
+## Flye Presets
+
+When de novo assembly is enabled for long reads (`--use_denovo`, `--use_diamond`, or `--annotate`, without `--use_megahit_longreads`), Flye's read-type mode is resolved per sample in the following priority order:
+
+1. **`flye_preset` samplesheet column** (per-sample override)
+2. **`--flye_preset` CLI parameter** (run-wide override for all long-read samples without a row-level `flye_preset`)
+3. **`minimap2_preset` column** (`lr:hq` / `lr:hqae` → `nano-hq`, `map-hifi` → `pacbio-hifi`, `map-pb` → `pacbio-raw`, `map-ont` → `nano-raw`)
+4. **`platform` fallback** (`PACBIO` → `pacbio-hifi`, `OXFORD` → `nano-raw`)
+
+| Preset        | Flye flag       | Best for                                                   |
+| ------------- | --------------- | ---------------------------------------------------------- |
+| `nano-hq`     | `--nano-hq`     | ONT R10.4+ / Q20+ high-quality reads (<5% error; much faster than `nano-raw`) |
+| `nano-raw`    | `--nano-raw`    | Legacy ONT R9 / regular raw reads (default for `OXFORD`)   |
+| `nano-corr`   | `--nano-corr`   | Error-corrected ONT reads                                  |
+| `pacbio-hifi` | `--pacbio-hifi` | PacBio HiFi / CCS reads (default for `PACBIO`)             |
+| `pacbio-raw`  | `--pacbio-raw`  | Legacy PacBio CLR raw reads                                |
+| `pacbio-corr` | `--pacbio-corr` | Error-corrected PacBio reads                               |
+
+### Example (mixed R9, R10, and PacBio HiFi sheet)
+
+```
+sample,platform,fastq_1,type,minimap2_preset,flye_preset
+ont_r9,OXFORD,r9_reads.fastq.gz,nasal,map-ont,
+ont_r10_auto,OXFORD,r10_reads.fastq.gz,nasal,lr:hq,
+ont_r10_explicit,OXFORD,r10_b.fastq.gz,stool,,nano-hq
+pb_hifi,PACBIO,hifi_reads.fastq.gz,blood,,
 ```
 
 ---
