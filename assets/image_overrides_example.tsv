@@ -5,7 +5,6 @@
 # For ext_args name the alias exactly: alias-level settings in conf/modules.config win over a module-name row.
 # Full list with current images: python3 scripts/image_manifest.py -> image_manifest/image_overrides.template.tsv
 process	image	ext_args
-SAMTOOLS_INDEX	myregistry.local/biocontainers/samtools:1.19.2-patched	
-TOP_HITS	myregistry.local/jhuaplbio/reportlab-pdf:4.0.9-site	
-ALIGNMENT_PER_SAMPLE	/shared/containers/taxtriage_confidence_2.2-local.sif	
+SAMTOOLS_INDEX	quay.io/biocontainers/samtools:1.25--h9dcdb79_0
 SAMTOOLS_HIST_COVERAGE		-w 120
+MINIMAP2_ALIGN	docker.io/nanozoo/minimap2:2.31--c2b4c91
