@@ -628,6 +628,7 @@ workflow TAXTRIAGE {
         workflow.commitId = 'local'
     }
     println "Commit ID: ${workflow.commitId}"
+    println "Pipeline version: ${PipelineVersion.resolve(workflow)} (from ${PipelineVersion.info(workflow).source})"
     if (!workflow.repository) {
         workflow.repository = 'local'
     }
@@ -1405,7 +1406,8 @@ workflow TAXTRIAGE {
     // report's Admin dialog reads ch_versions directly. --skip_versions_dump turns it off.
     if (!params.skip_versions_dump) {
         CUSTOM_DUMPSOFTWAREVERSIONS(
-            ch_collated_versions
+            ch_collated_versions,
+            PipelineVersion.resolve(workflow)   // tag / git describe / commit, not just manifest.version
         )
     }
     // // //
