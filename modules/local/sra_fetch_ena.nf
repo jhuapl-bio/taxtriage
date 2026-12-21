@@ -36,8 +36,8 @@ process SRA_FETCH_ENA {
 
     conda (params.enable_conda ? "conda-forge::python=3.8.3" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
-        'jhuaplbio/taxtriage_confidence:2.2' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.3' :
+        'jhuaplbio/taxtriage_confidence:2.3' }"
 
     errorStrategy { task.attempt <= 2 ? 'retry' : 'terminate' }
     maxRetries 2

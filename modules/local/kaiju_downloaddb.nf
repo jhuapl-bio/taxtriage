@@ -34,8 +34,8 @@ process KAIJU_DOWNLOADDB {
 
     conda "conda-forge::gnu-wget=1.18"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.2' :
-        'jhuaplbio/taxtriage_confidence:2.2' }"
+        'docker://quay.io/jhuaplbio/taxtriage_confidence:2.3' :
+        'jhuaplbio/taxtriage_confidence:2.3' }"
 
     input:
     val(db_name)
