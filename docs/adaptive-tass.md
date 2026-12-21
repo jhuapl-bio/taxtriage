@@ -1,5 +1,7 @@
 # Adaptive TASS Weighting (opt-in)
 
+> **New to adaptive TASS?** Start with [In plain terms](#in-plain-terms): two diagrams and an example, no formulas.
+
 By default TaxTriage scores every organism in a sample with **one** weight vector, chosen per sample type and platform from `assets/sampletype_best_thresholds.json` (or set on the command line). This **TASS (default)** is always computed. `--adaptive_tass` adds a second, **adaptive TASS** per organism: its weights are shifted according to the situation the organism is in **within that sample**, and ambiguous calls with weak unique support are marked down.
 
 In the pipeline outputs (`tass_score`, cutoffs, `.odr.txt` / PDF reports) TASS (default) stays the score; the adaptive score is written beside it. In the HTML report you can switch the whole report to the adaptive score (see below).
@@ -11,6 +13,77 @@ nextflow run jhuapl-bio/taxtriage ... --adaptive_tass --enable_matrix
 ```
 
 `--enable_matrix` is optional but needed for the `ani` term (the main reason to use this), see [Terms](#terms).
+
+---
+
+## In plain terms
+
+!!! tip "In one sentence"
+    Adaptive TASS uses **the same evidence** as TASS (default). It changes **how much each piece of evidence counts**, depending on what else is in the sample, and marks down calls that could just be a close relative's reads.
+
+**An analogy.** TASS (default) marks every exam with the same rubric. Adaptive TASS first checks who sat at the next desk. If the student's twin was there, it gives credit mainly for the answers that only this student could have written.
+
+### The idea in one picture
+
+```mermaid
+flowchart TB
+    E["<b>Evidence for one organism</b><br/>breadth · MinHash · Gini · disparity · HMP"]
+    S["<b>The rest of the sample</b><br/>other calls · ANI · abundance"]
+
+    E -->|"TASS (default), always"| D1["One fixed recipe of weights<br/>(sample type + platform)"]
+    D1 --> D2["TASS formula"] --> D3["<b>TASS (default)</b><br/>drives every cutoff and output"]
+
+    E -->|"Adaptive TASS (opt-in)"| A1["<b>Step 1:</b> ask five questions<br/>about the neighbourhood"]
+    S --> A1
+    A1 --> A2["Recipe adjusted<br/>for this organism"] --> A3["Same TASS formula"] --> A4["<b>Step 2:</b> look-alike check<br/>(may mark the score down)"] --> A5["<b>Adaptive TASS</b><br/>written beside it"]
+```
+
+### Step 1: five questions about the neighbourhood
+
+For each organism, adaptive TASS looks at the other calls in the same sample and asks:
+
+| Question                                                                     | If yes, trust more | Trust less | Why                                                                                        |
+| ---------------------------------------------------------------------------- | ------------------ | ---------- | ------------------------------------------------------------------------------------------ |
+| **Is the sample crowded?** (many species, evenly spread)                     | MinHash, Gini      |            | In a busy community, read counts and coverage say less about any one organism.            |
+| **Is a look-alike here?** (a _different_ species with a near-identical genome) | MinHash, Gini      | Breadth    | The look-alike's reads can cover this genome too. Unique k-mers are hard for it to fake. |
+| **Are other species of the same genus here?**                                | MinHash            | Breadth    | Same idea as the look-alike, but weaker (applies at strain level).                         |
+| **Is this organism rare?** (under 3% of the reads)                           | MinHash, Gini      |            | A trace call should rest on distinctive, evenly spread evidence.                           |
+| **Is this a species or genus built from 2+ children?**                       | Breadth, Gini      | MinHash    | Its reads are pooled from several references, so their combined coverage says more.       |
+
+The weight only moves between the pieces of evidence; the total stays the same. For example, with a close relative in the sample:
+
+![Weights shift from breadth to MinHash when a close relative is present](images/svgs/adaptive_tass_weights.svg)
+
+### Step 2: the look-alike check
+
+After scoring with the adjusted recipe, adaptive TASS asks whether the call could just be a relative's reads:
+
+```mermaid
+flowchart LR
+    Q1{"Close relative<br/>in the sample?"}
+    Q1 -- No --> K1["Score kept"]
+    Q1 -- Yes --> Q2{"Strong unique<br/>(MinHash) evidence<br/>of its own?"}
+    Q2 -- Yes --> K2["Score kept<br/>(little or no mark-down)"]
+    Q2 -- No --> K3["Score marked down<br/>(up to 35% by default)"]
+```
+
+A "close relative" means a **different species** with high ANI (needs `--enable_matrix`) or another species of the **same genus**. Strains of the same species never count against each other.
+
+### What that looks like
+
+![Vaccinia keeps 88 while the Cowpox decoy drops from 78.6 to 62.0](images/svgs/adaptive_tass_example.svg)
+
+The real organism keeps its score. The decoy passed the cutoff under TASS (default) only because it borrowed Vaccinia's reads, and adaptive TASS drops it below the cutoff. (Numbers from the prototype scenario; see [Measured effect](#measured-effect).)
+
+### What does _not_ change
+
+- **It is off by default.** Without `--adaptive_tass`, nothing about a run changes.
+- **TASS (default) stays in charge.** It drives every cutoff, filter and pipeline output. The adaptive score is written beside it.
+- **The report can switch.** In the HTML report, **TASS used in report** can show adaptive scores everywhere instead ([details](#in-the-html-report)).
+- **No MinHash, no adapting.** If the MinHash comparison did not run (for example with `--fast`), the sample keeps the default weights.
+- **The amounts are heuristics.** They have not been fitted on labelled data yet ([Calibration](#calibration)).
+
+The rest of this page is the reference: the exact terms, the formula, parameters and outputs.
 
 ---
 
