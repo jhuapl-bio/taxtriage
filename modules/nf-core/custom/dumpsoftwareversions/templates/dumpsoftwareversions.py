@@ -68,7 +68,7 @@ for process, process_versions in versions_by_process.items():
 
 versions_by_module["Workflow"] = {
     "Nextflow": "$workflow.nextflow.version",
-    "$workflow.manifest.name": "$workflow.manifest.version",
+    "$workflow.manifest.name": "${pipeline_version ?: workflow.manifest.version}",
 }
 
 versions_mqc = {

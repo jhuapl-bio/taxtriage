@@ -447,6 +447,7 @@ const TTAdmin = (function () {
     ["resume", "Resumed"],
     ["pipeline", "Pipeline"],
     ["pipelineVersion", "Pipeline version"],
+    ["pipelineVersionSource", "Version from"],
     ["repository", "Repository"],
     ["revision", "Revision"],
     ["commitId", "Commit"],
