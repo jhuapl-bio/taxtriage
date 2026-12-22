@@ -12,8 +12,8 @@
   <text x="20" y="50" class="sub">EBV-only reference test: almost nothing aligns to the reference, so MMseqs rescue and dark matter dominate. The rescue bucket is what the candidate table lists.</text>
 
   <!-- bar geometry: x start 150, width 700 = 100% -->
-  <!-- Miseq_Run_A -->
-  <text x="20" y="112" class="name">Miseq_Run_A</text>
+  <!-- Short-read sample -->
+  <text x="20" y="112" class="name">Short-read sample</text>
   <text x="20" y="128" class="axis">117,322 reads</text>
   <!-- align 0.01% (sliver), k2only 0, species 14.7%, highrank 5.0%, dark 80.3% -->
   <rect x="150" y="95" width="2"  height="34" fill="#1c7ed6"/>
@@ -24,8 +24,8 @@
   <text x="272" y="116" text-anchor="middle" class="pct">5%</text>
   <text x="570" y="116" text-anchor="middle" class="pct">dark 80.3%</text>
 
-  <!-- Nanopore_Run_A -->
-  <text x="20" y="184" class="name">Nanopore_Run_A</text>
+  <!-- Long-read sample -->
+  <text x="20" y="184" class="name">Long-read sample</text>
   <text x="20" y="200" class="axis">3,000 reads</text>
   <!-- align 0.07%, species ~3.9%, highrank 1.4%, dark 94.6% -->
   <rect x="150" y="167" width="2"  height="34" fill="#1c7ed6"/>
