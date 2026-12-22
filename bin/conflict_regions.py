@@ -481,21 +481,28 @@ def create_signatures_for_regions(
     # adds up to hundreds of millions of string comparisons and causes the
     # progressive slowdown seen toward the end of a large run.
     chrom_to_fasta_path: Dict[str, str] = {}
-    for fp in fasta_paths:
+    chrom_order: Dict[str, Tuple[int, int]] = {}
+    for fp_idx, fp in enumerate(fasta_paths):
         fa = _open_fasta(fp)
-        for ref in fa.references:
-            if ref not in chrom_to_fasta_path:
-                chrom_to_fasta_path[ref] = fp
-        fa.close()
+        try:
+            for ref_idx, ref in enumerate(fa.references):
+                if ref not in chrom_to_fasta_path:
+                    chrom_to_fasta_path[ref] = fp
+                    chrom_order[ref] = (fp_idx, ref_idx)
+        finally:
+            fa.close()
     print(f"  Region sketching: {len(chrom_to_fasta_path)} contig(s) across "
           f"{len(fasta_paths)} FASTA file(s)")
 
-    # ── build row list once ───────────────────────────────────────────────
+    # ── build row list once (sorted by FASTA file + contig file order so
+    # GzFastaReader streams forward without rewinds) ────────────────────
     df = regions_df[["chrom", "start", "end"]].copy()
     df["chrom"] = df["chrom"].astype(str)
     df["start"] = df["start"].astype(int)
     df["end"] = df["end"].astype(int)
     rows: List[Tuple] = list(df.itertuples(index=False, name=None))
+    _default_order = (len(fasta_paths), 0)
+    rows.sort(key=lambda r: (chrom_order.get(r[0], _default_order), r[1], r[2]))
     n_rows = len(rows)
 
     # ── choose batch size: aim for ~4× more chunks than workers ──────────
@@ -992,35 +999,39 @@ def _iter_window_tasks(fasta_path, fasta_label, ksize, window, step, max_n_frac,
     contig's worth of data is live at a time.
     """
     fa = _open_fasta(fasta_path)
-    contig_list = contigs if contigs is not None else list(fa.references)
-    for contig in contig_list:
-        if contig not in fa.references:
-            continue
-
-        seq = fa.fetch(contig).upper()
-        L = len(seq)
-        if L < ksize:
-            del seq
-            continue
-
-        if L < window:
-            win_list = [(0, L)]
+    try:
+        if contigs is not None:
+            allowed = set(contigs)
+            # Preserve fa.references file order so GzFastaReader streams in ONE
+            # forward pass and avoid O(M) `contig not in fa.references` scans.
+            contig_list = [c for c in fa.references if c in allowed]
         else:
-            win_list = list(iter_windows(L, window, step))
-
-        for s, e in win_list:
-            subseq = seq[s:e]
-            if len(subseq) < ksize:
+            contig_list = list(fa.references)
+        for contig in contig_list:
+            seq = fa.fetch(contig).upper()
+            L = len(seq)
+            if L < ksize:
+                del seq
                 continue
-            if max_n_frac is not None and max_n_frac >= 0:
-                if subseq.count("N") / len(subseq) > max_n_frac:
+
+            if L < window:
+                win_list = [(0, L)]
+            else:
+                win_list = list(iter_windows(L, window, step))
+
+            for s, e in win_list:
+                subseq = seq[s:e]
+                if len(subseq) < ksize:
                     continue
-            wid = make_window_id(fasta_label, contig, s, e)
-            yield wid, subseq
+                if max_n_frac is not None and max_n_frac >= 0:
+                    if subseq.count("N") / len(subseq) > max_n_frac:
+                        continue
+                wid = make_window_id(fasta_label, contig, s, e)
+                yield wid, subseq
 
-        del seq  # free contig memory before moving to next
-
-    fa.close()
+            del seq  # free contig memory before moving to next
+    finally:
+        fa.close()
 
 
 def window_sigs_from_fasta(
@@ -1533,15 +1544,6 @@ def report_shared_windows_across_fastas(
     # (unchanged), while a 200-organism DB with ~400 contigs gives cap≈40 —
     # enough to surface cross-genus hits that would otherwise be crowded out.
     # The 10% factor keeps memory and output size manageable even for large DBs.
-    _n_unique_contigs = len({
-        sig.split("::")[1] if "::" in sig else sig
-        for sig in (wid for wid, _, _, _ in (
-            # re-use the (wid, hashes, ksize, scaled) tuples we're about to build
-            (wid, None, None, None) for wid in (s.name if hasattr(s, "name") else k
-                                                  for k, s in all_sigs.items())
-        ))
-    }) if all_sigs else 0
-    # Simpler: count distinct contig names from the sig keys
     _n_unique_contigs = len({
         parse_window_id(wid)[1]          # index 1 = contig name
         for wid in all_sigs.keys()
@@ -3113,6 +3115,13 @@ def determine_conflicts(
                   "shared_windows_report.csv not written.")
 
     if compare_to_reference_windows:
+        # Apply the split-threshold removal cutoff consistently on both cold
+        # and cached (reused CSV) runs when find_optimal_windows is off.
+        _write_j_thresh = 0.05
+        _removal_j_thresh = 0.20
+        if not find_optimal_windows:
+            sim_ani_threshold = _removal_j_thresh
+
         print(f"Shared-window report path: {report_path}")
         if os.path.exists(report_path) and os.path.getsize(report_path) > 0:
             print(f"Reusing cached shared-window report: {report_path}")
@@ -3158,26 +3167,6 @@ def determine_conflicts(
                     )
             else:
                 print("Creating shared FASTA report from scratch")
-                # ── Split-threshold strategy ──────────────────────────────────
-                # We use two different Jaccard thresholds:
-                #
-                #   _write_j_thresh  (0.05) — written to the CSV.
-                #     Captures cross-genus pairs like E. coli O104:H4 vs Shigella
-                #     (ANI ≈ 95%, ksize=31 → J ≈ 0.11).  These pairs are used
-                #     ONLY for building the union-find conflict cluster IDs in
-                #     match_paths.py, NOT for actual read removal.
-                #
-                #   _removal_j_thresh (0.20) — used when loading shared_idx for
-                #     read-removal decisions.  Only strong window similarity
-                #     (intra-Shigella, intra-Klebsiella, etc.) drives removal;
-                #     weaker cross-genus links do not.
-                #
-                # Without this split, organisms separated by ~95% ANI were never
-                # placed in the same conflict cluster, so the winner/loser minhash
-                # adjustment in optimize_weights.py had no effect between them.
-                _write_j_thresh   = 0.05   # write threshold: capture cross-genus links
-                _removal_j_thresh = 0.20   # removal threshold: only strong similarity
-                sim_ani_threshold = _removal_j_thresh  # used below for shared_idx load
                 report_shared_windows_across_fastas(
                     fasta_files=fasta_files,
                     output_csv=report_path,

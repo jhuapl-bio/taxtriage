@@ -49,11 +49,14 @@ Accepted extensions (case-insensitive), each optionally followed by .gz or
 from __future__ import annotations
 
 import gzip
+import hashlib
 import os
 import re
 import shutil
+import socket
 import sys
 import tempfile
+import uuid
 
 FASTA_EXTENSIONS = (".fa", ".fasta", ".fna", ".fas", ".fsa", ".ffn", ".frn", ".mfa")
 COMPRESSED_SUFFIXES = (".gz", ".bgz")
@@ -97,10 +100,23 @@ def open_fasta_text(path: str):
     return gzip.open(path, "rt") if is_gzip(path) else open(path, "r")
 
 
+def _path_hash(path: str) -> str:
+    """Deterministic short hash of an absolute path (independent of PYTHONHASHSEED)."""
+    return hashlib.sha256(path.encode("utf-8")).hexdigest()[:16]
+
+
 def _cache_dir() -> str:
     d = os.environ.get("TAXTRIAGE_FASTA_CACHE") or os.path.join(tempfile.gettempdir(), "taxtriage_fasta_cache")
-    os.makedirs(d, exist_ok=True)
+    try:
+        os.makedirs(d, exist_ok=True)
+    except OSError:
+        pass  # read-only TMPDIR: cache reads/writes fail softly and we rescan
     return d
+
+
+def _tmp_suffix() -> str:
+    """Unique temp-file suffix, safe across hosts sharing an NFS cache dir."""
+    return f"{socket.gethostname()}.{os.getpid()}.{uuid.uuid4().hex[:8]}"
 
 
 def _writable_dir(path: str) -> str:
@@ -160,7 +176,7 @@ def _decompress(path: str) -> str:
         return out
     with _Lock(out):
         if not _fresh(out, path):              # re-check: another process may have done it
-            tmp = f"{out}.tmp.{os.getpid()}"
+            tmp = f"{out}.tmp.{_tmp_suffix()}"
             with gzip.open(path, "rb") as src, open(tmp, "wb") as dst:
                 shutil.copyfileobj(src, dst, 1 << 20)
             os.replace(tmp, out)               # atomic: nobody sees a partial file
@@ -204,7 +220,7 @@ def pysam_fasta_path(path: str) -> str:
         out = p
         if not _indexable(p):
             # .fai cannot be written next to the file: index a symlink instead
-            link = os.path.join(_cache_dir(), f"{abs(hash(key))}_{os.path.basename(p)}")
+            link = os.path.join(_cache_dir(), f"{_path_hash(key)}_{os.path.basename(p)}")
             if not os.path.exists(link):
                 try:
                     os.symlink(os.path.abspath(p), link)
@@ -327,7 +343,7 @@ def _gz_index(path: str):
     import json
     st = os.stat(path)
     sig = [os.path.abspath(path), st.st_size, int(st.st_mtime)]
-    side = os.path.join(_cache_dir(), f"{abs(hash(sig[0]))}_{os.path.basename(path)}.gzindex.json")
+    side = os.path.join(_cache_dir(), f"{_path_hash(sig[0])}_{os.path.basename(path)}.gzindex.json")
     try:
         with open(side) as fh:
             data = json.load(fh)
@@ -336,7 +352,7 @@ def _gz_index(path: str):
     except (OSError, ValueError, KeyError):
         pass
     idx = _gz_index_scan(path)
-    tmp = f"{side}.tmp.{os.getpid()}"
+    tmp = f"{side}.tmp.{_tmp_suffix()}"
     try:
         with open(tmp, "w") as fh:
             json.dump({"sig": sig, "index": idx}, fh)
