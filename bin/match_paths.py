@@ -63,6 +63,7 @@ import random
 from ground_truth import optimize_weights, compute_tp_fp_counts_by_taxid
 from optimize_weights import annotate_aggregate_dict, compute_assignment_confidence, compute_scores_per, calculate_aggregate_scores, calculate_classes, calculate_normalized_groups, compute_tass_score, pathogen_label, normalize_category, canonicalize_categories, breadth_score_sigmoid, getGiniCoeff, load_control_data, compute_control_comparison, find_missing_positive_controls
 from map_taxid import load_taxdump, load_names, get_root
+from reference_strain import annotate_reference_strains
 from utils import taxid_to_rank, calculate_var, load_matchfile
 
 
@@ -3971,6 +3972,12 @@ def main():
             total_reads = total_reads,
         )
         data['tass_score'] = _scale_tass_value(_post_adjust(data, _mask_adjust(data, _tass_raw(data, 'genus')), 'genus'))
+
+    # Species-taxid references: name the strain (display only, see reference_strain.py).
+    # Set after both roll-ups so the field never propagates to species/genus nodes.
+    _n_ref_named = annotate_reference_strains(strain_summary.values(), reference_hits)
+    if _n_ref_named:
+        print(f"[reference strain] labelled {_n_ref_named} species-taxid reference(s)")
 
     # Genus-level floor.  Runs after the species floor above so the invariant
     # propagates transitively: genus >= max(species) >= max(strain).

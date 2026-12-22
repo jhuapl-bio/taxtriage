@@ -96,6 +96,10 @@
       ...(org.index_hop && typeof org.index_hop === "object" && typeof _ttHopRowCols === "function"
         ? _ttHopRowCols(org.index_hop)
         : {}),
+      // Strain rows only (roll-up nodes have members): mirrors make_report.
+      ...(org.reference_strain && !(org.members && org.members.length)
+        ? { "Reference Strain": String(org.reference_strain) }
+        : {}),
       ...(org.index_hop_source && typeof _ttHopSourceCols === "function" ? _ttHopSourceCols(org.index_hop_source) : {}),
     };
   }

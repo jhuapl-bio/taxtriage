@@ -1576,6 +1576,7 @@ function _renderOneRow(row) {
       const contentSpan = document.createElement("span");
       contentSpan.style.cssText =
         "display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;max-width:100%";
+      contentSpan.insertAdjacentHTML("beforeend", ttFamilyIndentHTML(row));
       if (isHC) {
         const badge = document.createElement("span");
         badge.textContent = "⚠ ";
@@ -1584,6 +1585,7 @@ function _renderOneRow(row) {
         contentSpan.appendChild(badge);
       }
       contentSpan.appendChild(document.createTextNode(val));
+      contentSpan.insertAdjacentHTML("beforeend", ttRefStrainHTML(row));
       if (mt === "dna" || mt === "rna" || mt === "both") {
         const mtBadge = document.createElement("span");
         mtBadge.textContent = mt === "dna" ? "D" : mt === "rna" ? "R" : "D+R";
@@ -1901,6 +1903,8 @@ function populateTable() {
         : String(vb || "").localeCompare(String(va || ""));
     });
   }
+
+  fd = ttFamilyOrder(fd);
 
   const total = fd.length;
   const pageSize = _tblPageSize();

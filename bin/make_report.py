@@ -1294,6 +1294,11 @@ def _flatten_organism(org, sample_name, sample_type, total_reads,
         _hop_cols["Index Hop Source Of"] = index_hop_source_text(_src)
         _hop_cols["Index Hop Reads Out"] = round(float(_src.get("expected_out", 0) or 0), 2)
 
+    # Strain behind a species-taxid reference (bin/reference_strain.py). A separate
+    # column: "Detected Organism" is a join key across the report.
+    _ref_cols = ({"Reference Strain": str(org["reference_strain"])}
+                 if level == "Strain" and org.get("reference_strain") else {})
+
     if int(org.get("hmp_site_count", 0) or 0) > 0:
         _HMP_JSON_SRC[(str(sample_name), str(org.get("key", "")), str(level),
                        str(org.get("name", "Unknown")))] = {k: org.get(k) for k in _HMP_JSON_KEYS}
@@ -1382,6 +1387,7 @@ def _flatten_organism(org, sample_name, sample_type, total_reads,
         "TASS Inputs":         _tass_inputs(org),
         **_mask_cols,
         **_hop_cols,
+        **_ref_cols,
     }
 
 def _tass_inputs(org):
@@ -3179,6 +3185,11 @@ def main():
         print(f"[make_report] index hopping: {_n_hop}/{len(sample_meta)} sample(s) matched; "
               f"{_n_sus} strain-level detection(s) flagged as possible index hops")
 
+    # ── reference strain: present on some rows -> present (blank) on all ──────
+    if any("Reference Strain" in r for r in rows):
+        for r in rows:
+            r.setdefault("Reference Strain", None)
+
     # ── derive column lists ────────────────────────────────────────────────────
     # These fields are carried on each record for client-side analysis (the
     # Feature Compare view + capability detection) but are NOT human-displayable
@@ -3189,6 +3200,8 @@ def main():
     numeric_cols = []
     if rows:
         for col in all_cols:
+            if col == "Reference Strain":  # a name, even when it looks numeric ("168")
+                continue
             vals = [r[col] for r in rows if r.get(col) is not None]
             if vals and all(
                 isinstance(v, (int, float)) or

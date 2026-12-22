@@ -127,6 +127,20 @@ This matters for closely related organisms (e.g. several near-identical _Salmone
 
 > The View-level dropdown only changes the tables/heatmap/TASS/coverage plots. The Sunburst and Summary views are unaffected. The dropdown is enabled for both JSON and flat (TSV/XLSX) inputs; with flat inputs the species and genus rows are built on the fly when you switch.
 
+### Strain names and indented strains
+
+Many reference genomes have no strain-level taxid, so NCBI files them under the species taxid. In the Strain view such a row would show only the species name and look like the total for the species. The Summary and Table tabs make the difference visible:
+
+- **Strain in brackets.** `Species A (Strain X)` is a strain-level row for the reference genome of Strain X. If the reference does not name a strain and other strains of the species are listed, its accession is shown instead. Hover the brackets for an explanation. The Table tab and data exports have it as the _Reference Strain_ column.
+- **Indented rows (↳).** When the species taxid has a row of its own, the other strains of that species in the same sample are listed right below it, indented. The group sits where its best-placed member would sort, so a strain can appear below a row with a lower score.
+
+```text
+Species A (Strain X)      taxid = species taxid
+ ↳ Species A Strain Y     its own strain taxid
+```
+
+The indent shows the taxonomy only. It does not mean the lower row's reads are part of the row above; for the species total, switch to the Species view. Names, scores and calls are not changed. Reports built from JSONs made before this feature show no strain in brackets.
+
 ### Roll-up rescue markers
 
 When a strain's own TASS score is **below** the cutoff but its species or genus roll-up **passes**, the heatmap flags it with a corner triangle (◤) so the call is not silently lost:

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 290" width="760" height="290" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Example: a species and its look-alike</title>
+  <desc id="d">With a cutoff of 75, Species A scores 88.6 under TASS (default) and 88.8 under adaptive TASS. Its look-alike, Species B, scores 79.2 under TASS (default) and passes, but 62.0 under adaptive TASS and fails.</desc>
+  <rect x="1" y="1" width="758" height="288" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+  <text x="24" y="34" font-size="17" font-weight="700" fill="#1f2328">Example: a look-alike beside its close relative</text>
+  <text x="24" y="54" font-size="12.5" fill="#57606a">Species A is really present; the Species B call comes mostly from A's reads (made-up sample, cutoff 75)</text>
+
+  <!-- axis: 0..100 maps to x 200..720 (5.2 px per point) -->
+  <g font-size="11" fill="#57606a" text-anchor="middle">
+    <line x1="200" y1="228" x2="720" y2="228" stroke="#d0d7de"/>
+    <text x="200" y="244">0</text><text x="330" y="244">25</text><text x="460" y="244">50</text><text x="590" y="244">75</text><text x="720" y="244">100</text>
+  </g>
+
+  <!-- Species A -->
+  <text x="24" y="98" font-size="14" font-weight="700" fill="#1f2328">Species A</text>
+  <text x="24" y="115" font-size="11.5" fill="#57606a">strong unique evidence</text>
+  <rect x="200" y="78" width="460.9" height="20" rx="3" fill="#A9C1DE"/>
+  <text x="668" y="93" font-size="12.5" fill="#1f2328">88.6  ✓</text>
+  <rect x="200" y="102" width="461.6" height="20" rx="3" fill="#4C78A8"/>
+  <text x="668" y="117" font-size="12.5" font-weight="700" fill="#1f2328">88.8  ✓</text>
+
+  <!-- Species B -->
+  <text x="24" y="168" font-size="14" font-weight="700" fill="#1f2328">Species B (look-alike)</text>
+  <text x="24" y="185" font-size="11.5" fill="#57606a">weak unique evidence</text>
+  <rect x="200" y="148" width="411.9" height="20" rx="3" fill="#A9C1DE"/>
+  <text x="618" y="163" font-size="12.5" fill="#1f2328">79.2  ✓ passes</text>
+  <rect x="200" y="172" width="322.3" height="20" rx="3" fill="#4C78A8"/>
+  <text x="514" y="187" font-size="12.5" font-weight="700" fill="#ffffff" text-anchor="end">62.0  ✗ fails</text>
+
+  <!-- cutoff -->
+  <line x1="590" y1="72" x2="590" y2="228" stroke="#D1242F" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="597" y="139" font-size="11.5" font-weight="700" fill="#D1242F">cutoff 75</text>
+
+  <!-- legend -->
+  <g font-size="11.5" fill="#57606a">
+    <rect x="200" y="260" width="12" height="12" rx="2" fill="#A9C1DE"/><text x="217" y="270">TASS (default)</text>
+    <rect x="330" y="260" width="12" height="12" rx="2" fill="#4C78A8"/><text x="347" y="270">Adaptive TASS</text>
+  </g>
+</svg>

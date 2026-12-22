@@ -1300,7 +1300,7 @@ function _renderSummaryTable(fd) {
   // sort has scattered them. Plain reassignment — _placeVfamrExtraRows returns
   // the SAME array when there is nothing to move, so clearing `rows` in place
   // and re-pushing emptied both references and blanked the whole table.
-  rows = _placeVfamrExtraRows(rows, grouped);
+  rows = _placeVfamrExtraRows(ttFamilyOrder(rows), grouped);
 
   // Pagination over the (optionally grouped) row list
   const pageSize = _sumPageSize();
@@ -1401,9 +1401,9 @@ function _renderSummaryTable(fd) {
         typeof ttHmpRowClass === "function" && ttHmpRowClass(r) ? " " + ttHmpRowClass(r) : ""
       }">` +
       `<td style="position:relative;padding-right:70px;padding-left:4px;white-space:nowrap;overflow:hidden;">` +
-      `<span style="display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;max-width:100%">${_orgBadges(
+      `<span style="display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;max-width:100%">${ttFamilyIndentHTML(r)}${_orgBadges(
         r,
-      )}<i>${r["Detected Organism"] || ""}</i>${_ncbiLink(r)}${_oflagBadge}${
+      )}<i>${r["Detected Organism"] || ""}</i>${ttRefStrainHTML(r)}${_ncbiLink(r)}${_oflagBadge}${
         typeof ttHopBadgesHTML === "function" ? ttHopBadgesHTML(r) : ""
       }${typeof ttCtBadgeHTML === "function" ? ttCtBadgeHTML(r) : ""}${
         typeof ttPosCtlBadgeHTML === "function" ? ttPosCtlBadgeHTML(r) : ""

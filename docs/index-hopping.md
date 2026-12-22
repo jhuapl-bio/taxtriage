@@ -17,31 +17,36 @@ nextflow run jhuapl-bio/taxtriage -r main \
 The table can be **CSV, TSV or XLSX** (`.gz` is fine for CSV/TSV), for example bcl-convert's `Reports/Index_Hopping_Counts.csv` or the same table exported from BaseSpace or Excel:
 
 ```text
-Lane  SampleID             Sample_Project     index       index2      # Reads   % of Hopped Reads  % of All Reads
-1     IDR2600053924-01-01  MTB-PHOENIX-11955  TGCCGGTCAG  TTGTATCAGG  1861265                      0.003531
-1     IDR2600055130-01-01  MTB-PHOENIX-11955  CACTCAATTC  CACAACTTAA  1287738                      0.002443
-1     IDR2600055131-01-01  MTB-PHOENIX-11955  TCTCACACGC  TCACTGTCCG  2116690                      0.004016
-1     IDR2600055132-01-01  MTB-PHOENIX-11955  TCAATGGAGA  GTTGTAGTGC  3024655                      0.005739
-1                          (hopped)           TGCCGGTCAG  CACAACTTAA  412       0.18               0.0000008
+Lane  SampleID   Sample_Project  index       index2      # Reads  % of Hopped Reads  % of All Reads
+1     Sample_01  My_Project      TGCCGGTCAG  TTGTATCAGG  1800000                     0.346127
+1     Sample_02  My_Project      CACTCAATTC  CACAACTTAA  1200000                     0.230752
+1     Sample_03  My_Project      TCTCACACGC  TCACTGTCCG  2100000                     0.403815
+1     NTC        My_Project      TCAATGGAGA  GTTGTAGTGC  100000                      0.019229
+1                (hopped)        TGCCGGTCAG  CACAACTTAA  400      1.0                0.000077
 ```
 
-Column names are matched case-insensitively and title rows above the header are skipped (common in Excel exports). Only `# Reads` and either `index` or `SampleID` are required; `Lane`, `index2` and the rest are used when present. Thousands separators (`1,861,265`) are fine. Legacy `.xls` is not supported; save it as `.xlsx`, `.csv` or `.tsv`.
+Column names are matched case-insensitively and title rows above the header are skipped (common in Excel exports). Only `# Reads` and either `index` or `SampleID` are required; `Lane`, `index2` and the rest are used when present. Thousands separators (`1,800,000`) are fine. Legacy `.xls` is not supported; save it as `.xlsx`, `.csv` or `.tsv`.
 
-### Try it
+### On a finished run
 
-`examples/index_hopping_demo.tsv` is a made-up table for the example run (`-profile test`, i.e. `examples/Samplesheet.csv`). It puts the three MiSeq samples in one lane with their read totals and no hopped rows, so the default 0.1 % rate applies. `Nanopore_Run_A` is left out (ONT has no index pairs) and is reported as not matched.
+The check can also be run on existing per-sample JSONs:
 
 ```bash
-nextflow run jhuapl-bio/taxtriage -r main -profile test,docker --outdir test_output \
-  --index_hopping examples/index_hopping_demo.tsv
-# or on an existing run:
-bin/index_hopping.py -i test_output/alignment/*_Miseq.paths.json test_output/alignment/Miseq_Run_A.paths.json \
-  --hopping examples/index_hopping_demo.tsv -o annotated
+bin/index_hopping.py -i results/alignment/*.paths.json \
+  --hopping Reports/Index_Hopping_Counts.csv -o annotated
 ```
 
 Or, without rerunning anything, open an existing `report/all.odr.html` and drop the table on its upload zone (see [In the HTML report](#in-the-html-report)).
 
-Ten of the negative control's low-level hits (e.g. 10 _P. aeruginosa_ reads where ~17 could hop in from the 16,568 in `Miseq_Run_A`) are flagged. Hits no other sample carries in bulk, such as its 43 _S. cerevisiae_ reads, are not.
+### Example
+
+A made-up lane with a patient sample and a no-template control (`NTC`). The table lists no hopped rows, so the default 0.1 % rate applies:
+
+| Organism  | Reads in `Sample_01` | Reads in `NTC` | Expected from hopping | Result                                                 |
+| --------- | -------------------- | -------------- | --------------------- | ------------------------------------------------------ |
+| Species A | 20,000               | 12             | 20                    | **Flagged**: hopping alone could explain these reads   |
+| Species B | 20,000               | 500            | 20                    | Not flagged: far more reads than hopping would give    |
+| Species C | 0                    | 40             | 0                     | Not flagged: no other sample could have been the source |
 
 ---
 
@@ -50,7 +55,7 @@ Ten of the negative control's low-level hits (e.g. 10 _P. aeruginosa_ reads wher
 Each TaxTriage sample is matched to a `SampleID` in the table:
 
 1. the samplesheet `index_sample_id` column, when set;
-2. otherwise the `sample` name, ignoring case and punctuation (`IDR2600053924-01-01` = `idr2600053924_01_01`), and also with a bcl-convert FASTQ suffix removed (`IDR2600053924-01-01_S1_L001` → `IDR2600053924-01-01`).
+2. otherwise the `sample` name, ignoring case and punctuation (`Sample-01` = `sample_01`), and also with a bcl-convert FASTQ suffix removed (`Sample-01_S1_L001` → `Sample-01`).
 
 Only samples in **the same lane of the same table** are compared with each other. Samples from different flow cells (different tables) never are. Negative and positive controls are included, since a negative control is the classic place for hopped reads to show up. Samples that are not in a table get `metadata.index_hopping.applied = false` and nothing else changes for them.
 
@@ -62,8 +67,8 @@ Give each row its own table with the samplesheet `index_hopping` column. It over
 sample,platform,fastq_1,fastq_2,type,index_hopping,index_sample_id
 S1,ILLUMINA,s1_R1.fq.gz,s1_R2.fq.gz,sputum,runA/Index_Hopping_Counts.csv,
 S2,ILLUMINA,s2_R1.fq.gz,s2_R2.fq.gz,sputum,runA/Index_Hopping_Counts.csv,
-S3,ILLUMINA,s3_R1.fq.gz,s3_R2.fq.gz,sputum,runB/hopping.xlsx,IDR2600055131-01-01
-NEG,ILLUMINA,neg_R1.fq.gz,neg_R2.fq.gz,sputum,runB/hopping.xlsx,IDR2600055132-01-01
+S3,ILLUMINA,s3_R1.fq.gz,s3_R2.fq.gz,sputum,runB/hopping.xlsx,Sample_03
+NEG,ILLUMINA,neg_R1.fq.gz,neg_R2.fq.gz,sputum,runB/hopping.xlsx,NTC
 ```
 
 ---
@@ -86,7 +91,7 @@ The hop rate is taken from the table, most specific first:
 | ----------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `pair`      | The table lists hopped index combinations of D and R (i7 of one, i5 of the other)                  | (hopped reads of the two combinations + 1) ÷ (reads of D + reads of R)                                                    |
 | `lane`      | The lane has hopped rows, but none for this pair                                                   | hopped ÷ (hopped + correctly paired reads) in the lane: the chance a read hops anywhere, an upper bound for one recipient |
-| `default`   | The table has no hopped rows (only each sample's own pair, like the example above), or no `index2` | `--index_hopping_rate` (0.1 %)                                                                                            |
+| `default`   | The table has no hopped rows (only each sample's own pair), or no `index2` | `--index_hopping_rate` (0.1 %)                                                                                            |
 
 When two samples share several lanes, the largest of their lane rates is used. A row is a sample's _own_ (correctly paired) count when it has a `SampleID` and is that sample's pair with the most reads in the lane; every other row (blank `SampleID`, or another pair) is a hopped combination.
 
@@ -133,10 +138,10 @@ The step runs only when `--index_hopping` is set or a samplesheet row has an `in
 
 ### The source side
 
-The organism the reads likely hopped **from** gets a light, informational note: no flag, no highlight, TASS unchanged. Example: _P. aeruginosa_ in `Miseq_Run_A` when the negative control's few _P. aeruginosa_ reads are flagged. A donor is noted when it is expected to have sent at least 0.5 reads into a flagged detection in another sample.
+The organism the reads likely hopped **from** gets a light, informational note: no flag, no highlight, TASS unchanged. Example: Species A in `Sample_01` when the few Species A reads in `NTC` are flagged. A donor is noted when it is expected to have sent at least 0.5 reads into a flagged detection in another sample.
 
-- **HTML report.** A faint arrow (<i class="fas fa-share"></i>) after the organism name in the detection tables; its tooltip names the sample(s) and the expected reads. Two columns: _Index Hop Source Of_ (e.g. `Negative_Control_Miseq (~16.6)`) and _Index Hop Reads Out_. The badge panel counts these rows per sample under _Source of_.
-- **Per-sample PDF.** A small grey note on the row, e.g. `[possible hop source → Negative_Control_Miseq (~18.8)]`.
+- **HTML report.** A faint arrow (<i class="fas fa-share"></i>) after the organism name in the detection tables; its tooltip names the sample(s) and the expected reads. Two columns: _Index Hop Source Of_ (e.g. `NTC (~20.0)`) and _Index Hop Reads Out_. The badge panel counts these rows per sample under _Source of_.
+- **Per-sample PDF.** A small grey note on the row, e.g. `[possible hop source → NTC (~20.0)]`.
 - **JSON.** `index_hop_source` on the organism node (`n_recipients`, `expected_out`, `recipients` with `sample`, `expected_reads`, `observed_reads`) and `metadata.index_hopping.n_source` per level.
 
 ## In the HTML report
