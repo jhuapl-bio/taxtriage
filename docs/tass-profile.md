@@ -47,11 +47,11 @@ nextflow run jhuapl-bio/taxtriage -r main -profile docker \
 `results/report/insilico/tass_profile/` then holds:
 
 | File                                     | What                                                                              |
-| ---------------------------------------- | --------------------------------------------------------------------------------- | ------------------- | ----- |
+| ---------------------------------------- | --------------------------------------------------------------------------------- |
 | `tass_profiles/*.tass_profile.tsv`       | one profile per simulated dataset                                                 |
 | `tass_profiles/*.tass_ani.tsv`           | ANI between detected organisms (needs `--adaptive_tass` and/or `--enable_matrix`) |
 | `tass_profiles/tass_profile_summary.tsv` | per dataset: nodes, true/false species, replay check, where the labels came from  |
-| `tass_profile_suggested.json`            | suggested weights for sample types without HMP data (`unknown                     | illumina`, `unknown | ont`) |
+| `tass_profile_suggested.json`            | suggested weights for sample types without HMP data                               |
 | `tass_weight_lab.html`                   | the Weight Lab with all profiles (and the suggestion) built in; works offline     |
 
 Labels come from what was simulated: for ISS/NanoSim datasets, every organism of the simulated
