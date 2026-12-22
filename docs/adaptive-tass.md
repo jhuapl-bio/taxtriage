@@ -129,15 +129,15 @@ The shifts and penalty are heuristics, not fitted values; see [Calibration](#cal
 
 ## Parameters
 
-| Parameter                        | Default      | Meaning                                                                                                                                                                                                         |
-| -------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--adaptive_tass`                | `false`      | Also compute the adaptive score.                                                                                                                                                                                |
-| `--adaptive_tass_strength`       | `1.0`        | Scale of every shift and the penalty, 0–1. `0` makes the adaptive score equal the standard score.                                                                                                               |
-| `--adaptive_tass_terms`          | `all`        | Comma-separated subset of `complexity,ani,sibling,low_abundance,rollup`, or `all` / `none`.                                                                                                                     |
+| Parameter                        | Default      | Meaning                                                                                                                                                                                    |
+| -------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--adaptive_tass`                | `false`      | Also compute the adaptive score.                                                                                                                                                           |
+| `--adaptive_tass_strength`       | `1.0`        | Scale of every shift and the penalty, 0–1. `0` makes the adaptive score equal the standard score.                                                                                          |
+| `--adaptive_tass_terms`          | `all`        | Comma-separated subset of `complexity,ani,sibling,low_abundance,rollup`, or `all` / `none`.                                                                                                |
 | `--adaptive_tass_base`           | `sampletype` | Starting weights for the adaptive score from the thresholds JSON: `sampletype` (same `type\|platform` entry as the standard score), `platform` (`all\|<platform>`), `global` (`all\|all`). |
-| `--adaptive_tass_high_ani`       | `null`       | ANI fraction for competitors; `null` = `--ani_threshold`. Needs `--enable_matrix`.                                                                                                                              |
-| `--adaptive_tass_max_penalty`    | `0.35`       | Largest multiplicative mark-down at strength 1 (max 0.9).                                                                                                                                                       |
-| `--adaptive_tass_minhash_relief` | `1`          | How much MinHash support offsets the penalty, 0-1 (1 = original formula, 0 = ambiguity alone).                                                                                                                  |
+| `--adaptive_tass_high_ani`       | `null`       | ANI fraction for competitors; `null` = `--ani_threshold`. Needs `--enable_matrix`.                                                                                                         |
+| `--adaptive_tass_max_penalty`    | `0.35`       | Largest multiplicative mark-down at strength 1 (max 0.9).                                                                                                                                  |
+| `--adaptive_tass_minhash_relief` | `1`          | How much MinHash support offsets the penalty, 0-1 (1 = original formula, 0 = ambiguity alone).                                                                                             |
 
 Out-of-range values stop the run immediately with a message (they are never silently clamped).
 
@@ -195,21 +195,21 @@ The adaptive layer also works out how much the pass/fail cutoff could move for e
 
 A made-up sample, scored with TaxTriage's real formula. The inputs are invented to show the behaviour; they are not measurements of accuracy.
 
-| Organism      | Situation                                         | Reads  | Breadth | Gini | MinHash |
-| ------------- | ------------------------------------------------- | ------ | ------- | ---- | ------- |
-| **Species A** | Really present                                    | 12,000 | 0.85    | 0.86 | 0.92    |
-| **Species B** | Look-alike of A: same genus, ANI 0.98             | 9,000  | 0.80    | 0.84 | 0.18    |
-| **Species C** | Really present, unrelated                         | 5,000  | 0.82    | 0.80 | 0.90    |
-| **Species D** | Trace call, unrelated (1.1% of the reads)         | 300    | 0.30    | 0.70 | 0.90    |
+| Organism      | Situation                                 | Reads  | Breadth | Gini | MinHash |
+| ------------- | ----------------------------------------- | ------ | ------- | ---- | ------- |
+| **Species A** | Really present                            | 12,000 | 0.85    | 0.86 | 0.92    |
+| **Species B** | Look-alike of A: same genus, ANI 0.98     | 9,000  | 0.80    | 0.84 | 0.18    |
+| **Species C** | Really present, unrelated                 | 5,000  | 0.82    | 0.80 | 0.90    |
+| **Species D** | Trace call, unrelated (1.1% of the reads) | 300    | 0.30    | 0.70 | 0.90    |
 
 With illustrative weights (breadth 31%, MinHash 13%, Gini 52%, other 4%), a cutoff of 75 and the default adaptive settings:
 
-| Organism      | TASS (default) | Adaptive TASS | What happened                                                                                       |
-| ------------- | -------------- | ------------- | --------------------------------------------------------------------------------------------------- |
-| **Species A** | 88.6 (pass)    | 88.8 (pass)   | Has a close relative, but its own unique evidence is strong.                                        |
-| **Species B** | 79.2 (pass)    | 62.0 (fail)   | Weights move from breadth to MinHash, where it is weak, then the look-alike check takes off 12%.    |
-| **Species C** | 85.4 (pass)    | 85.5 (pass)   | No relative in the sample; almost no change.                                                        |
-| **Species D** | 68.8 (fail)    | 70.8 (fail)   | Rare, so distinctive evidence counts for more. It gains 2 points but the call does not change.      |
+| Organism      | TASS (default) | Adaptive TASS | What happened                                                                                    |
+| ------------- | -------------- | ------------- | ------------------------------------------------------------------------------------------------ |
+| **Species A** | 88.6 (pass)    | 88.8 (pass)   | Has a close relative, but its own unique evidence is strong.                                     |
+| **Species B** | 79.2 (pass)    | 62.0 (fail)   | Weights move from breadth to MinHash, where it is weak, then the look-alike check takes off 12%. |
+| **Species C** | 85.4 (pass)    | 85.5 (pass)   | No relative in the sample; almost no change.                                                     |
+| **Species D** | 68.8 (fail)    | 70.8 (fail)   | Rare, so distinctive evidence counts for more. It gains 2 points but the call does not change.   |
 
 ### What if?
 

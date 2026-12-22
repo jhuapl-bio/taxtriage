@@ -42,10 +42,10 @@ Or, without rerunning anything, open an existing `report/all.odr.html` and drop 
 
 A made-up lane with a patient sample and a no-template control (`NTC`). The table lists no hopped rows, so the default 0.1 % rate applies:
 
-| Organism  | Reads in `Sample_01` | Reads in `NTC` | Expected from hopping | Result                                                 |
-| --------- | -------------------- | -------------- | --------------------- | ------------------------------------------------------ |
-| Species A | 20,000               | 12             | 20                    | **Flagged**: hopping alone could explain these reads   |
-| Species B | 20,000               | 500            | 20                    | Not flagged: far more reads than hopping would give    |
+| Organism  | Reads in `Sample_01` | Reads in `NTC` | Expected from hopping | Result                                                  |
+| --------- | -------------------- | -------------- | --------------------- | ------------------------------------------------------- |
+| Species A | 20,000               | 12             | 20                    | **Flagged**: hopping alone could explain these reads    |
+| Species B | 20,000               | 500            | 20                    | Not flagged: far more reads than hopping would give     |
 | Species C | 0                    | 40             | 0                     | Not flagged: no other sample could have been the source |
 
 ---
@@ -87,11 +87,11 @@ So a detection is flagged when hopping **cannot be ruled out**. With the default
 
 The hop rate is taken from the table, most specific first:
 
-| Rate source | When                                                                                               | Rate                                                                                                                      |
-| ----------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `pair`      | The table lists hopped index combinations of D and R (i7 of one, i5 of the other)                  | (hopped reads of the two combinations + 1) ÷ (reads of D + reads of R)                                                    |
-| `lane`      | The lane has hopped rows, but none for this pair                                                   | hopped ÷ (hopped + correctly paired reads) in the lane: the chance a read hops anywhere, an upper bound for one recipient |
-| `default`   | The table has no hopped rows (only each sample's own pair), or no `index2` | `--index_hopping_rate` (0.1 %)                                                                                            |
+| Rate source | When                                                                              | Rate                                                                                                                      |
+| ----------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `pair`      | The table lists hopped index combinations of D and R (i7 of one, i5 of the other) | (hopped reads of the two combinations + 1) ÷ (reads of D + reads of R)                                                    |
+| `lane`      | The lane has hopped rows, but none for this pair                                  | hopped ÷ (hopped + correctly paired reads) in the lane: the chance a read hops anywhere, an upper bound for one recipient |
+| `default`   | The table has no hopped rows (only each sample's own pair), or no `index2`        | `--index_hopping_rate` (0.1 %)                                                                                            |
 
 When two samples share several lanes, the largest of their lane rates is used. A row is a sample's _own_ (correctly paired) count when it has a `SampleID` and is that sample's pair with the most reads in the lane; every other row (blank `SampleID`, or another pair) is a hopped combination.
 

@@ -1401,9 +1401,9 @@ function _renderSummaryTable(fd) {
         typeof ttHmpRowClass === "function" && ttHmpRowClass(r) ? " " + ttHmpRowClass(r) : ""
       }">` +
       `<td style="position:relative;padding-right:70px;padding-left:4px;white-space:nowrap;overflow:hidden;">` +
-      `<span style="display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;max-width:100%">${ttFamilyIndentHTML(r)}${_orgBadges(
+      `<span style="display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;max-width:100%">${ttFamilyIndentHTML(
         r,
-      )}<i>${r["Detected Organism"] || ""}</i>${ttRefStrainHTML(r)}${_ncbiLink(r)}${_oflagBadge}${
+      )}${_orgBadges(r)}<i>${r["Detected Organism"] || ""}</i>${ttRefStrainHTML(r)}${_ncbiLink(r)}${_oflagBadge}${
         typeof ttHopBadgesHTML === "function" ? ttHopBadgesHTML(r) : ""
       }${typeof ttCtBadgeHTML === "function" ? ttCtBadgeHTML(r) : ""}${
         typeof ttPosCtlBadgeHTML === "function" ? ttPosCtlBadgeHTML(r) : ""
