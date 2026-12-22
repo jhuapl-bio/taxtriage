@@ -10,10 +10,10 @@ The samplesheet must have a header row and at least the mandatory columns:
 
 ```
 sample,platform,fastq_1,fastq_2,sequencing_summary,trim,type
-NB03,OXFORD,examples/data/fastq_demux/NB03,,,FALSE,nasal
-BC05_flu,OXFORD,examples/data/BC05.fastq.gz,,,FALSE,nasal
-longreads,OXFORD,examples/data/nanosim_metagenome.fastq.gz,,,FALSE,gut
-shortreads,ILLUMINA,examples/data/iss_reads_R1.fastq.gz,examples/data/iss_reads_R2.fastq.gz,,TRUE,blood
+barcode01,OXFORD,data/fastq_demux/barcode01,,,FALSE,nasal
+barcode02,OXFORD,data/barcode02.fastq.gz,,,FALSE,nasal
+longreads,OXFORD,data/longreads.fastq.gz,,,FALSE,gut
+shortreads,ILLUMINA,data/shortreads_R1.fastq.gz,data/shortreads_R2.fastq.gz,,TRUE,blood
 ```
 
 > ⚠️ **Sample names must be unique per row.** Spaces are automatically converted to underscores.
@@ -273,9 +273,9 @@ You can specify positive and negative lab controls per sample:
 
 ```
 sample,platform,fastq_1,fastq_2,sequencing_summary,trim,type,negative,positive
-shortreads,ILLUMINA,examples/data/iss_reads_R1.fastq.gz,examples/data/iss_reads_R2.fastq.gz,,TRUE,blood,Negative Control Miseq,Positive Control Miseq
-Positive Control Miseq,ILLUMINA,examples/data/controls/positive/pos_R1.fastq.gz,examples/data/controls/positive/pos_R2.fastq.gz,,FALSE,nasal,,
-Negative Control Miseq,ILLUMINA,examples/data/controls/negative/neg_R1.fastq.gz,examples/data/controls/negative/neg_R2.fastq.gz,,FALSE,nasal,,
+shortreads,ILLUMINA,data/shortreads_R1.fastq.gz,data/shortreads_R2.fastq.gz,,TRUE,blood,Negative Control,Positive Control
+Positive Control,ILLUMINA,data/controls/pos_R1.fastq.gz,data/controls/pos_R2.fastq.gz,,FALSE,nasal,,
+Negative Control,ILLUMINA,data/controls/neg_R1.fastq.gz,data/controls/neg_R2.fastq.gz,,FALSE,nasal,,
 ```
 
 > ❗ A positive or negative control entry whose `sample` value doesn't appear in any other row is ignored - no comparison will occur for that row.
@@ -373,8 +373,8 @@ For a quick single-sample run, skip the CSV and provide FASTQ files directly:
 ```bash
 nextflow run main.nf \
   -profile test,docker -resume \
-  --fastq_1 examples/data/iss_reads_R1.fastq.gz \
-  --fastq_2 examples/data/iss_reads_R2.fastq.gz \
+  --fastq_1 data/shortreads_R1.fastq.gz \
+  --fastq_2 data/shortreads_R2.fastq.gz \
   --type blood \
   --sample my_sample
 ```

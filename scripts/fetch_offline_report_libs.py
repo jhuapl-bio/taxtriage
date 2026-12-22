@@ -12,6 +12,7 @@ Usage:
     python scripts/fetch_offline_report_libs.py
     python scripts/fetch_offline_report_libs.py -o /path/to/libs
     python scripts/fetch_offline_report_libs.py -t assets/heatmap.html
+    python scripts/fetch_offline_report_libs.py --check   # no download: is the folder complete?
 
 Then build an offline report with the downloaded folder:
     nextflow run . ... --offline_report_files assets/offline_report_libs
@@ -31,7 +32,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_REPO_ROOT / "bin"))
 # Boundary GeoJSON the report fetches at view time (map / choropleth). Single
 # source of truth shared with the builder that embeds it.
-from report_template import OFFLINE_GEO_SOURCES, _slim_geojson  # noqa: E402
+from report_template import OFFLINE_GEO_SOURCES, _slim_geojson, inline_template  # noqa: E402
 _DEFAULT_TEMPLATE = _REPO_ROOT / "assets" / "heatmap.html"
 _DEFAULT_OUTDIR = _REPO_ROOT / "assets" / "offline_report_libs"
 
@@ -58,6 +59,56 @@ def _save(data, outdir, name):
     return dest
 
 
+def check(template, outdir):
+    """Problems that would stop an offline report built from `outdir` (list of str).
+
+    Uses no network: every library the template asks for must be listed in the
+    manifest under its exact URL (so also the right version), be present, and
+    bring its fonts / images; the boundary files must parse; and the report must
+    assemble without a single remote reference left.
+    """
+    import json
+    try:
+        files = json.loads((outdir / "manifest.json").read_text(encoding="utf-8"))["files"]
+    except Exception as exc:  # noqa: BLE001
+        return [f"no readable manifest.json in {outdir}: {exc}"]
+    bad = []
+
+    def have(url):
+        name = files.get(url)
+        if not name:
+            bad.append(f"not in the manifest: {url}")
+        elif not (outdir / name).is_file() or not (outdir / name).stat().st_size:
+            bad.append(f"missing or empty: {name}  ({url})")
+        else:
+            return outdir / name
+        return None
+
+    html = template.read_text(encoding="utf-8")
+    for m in _CDN_SCRIPT_RE.finditer(html):
+        have(m.group("url"))
+    for m in _CDN_LINK_RE.finditer(html):
+        css = have(m.group("url"))
+        for u in _CSS_URL_RE.finditer(css.read_text(encoding="utf-8")) if css else ():
+            ref = u.group("u").strip().split("?", 1)[0].split("#", 1)[0]
+            if ref and not ref.startswith("data:") and not ref.lower().endswith(".ttf"):
+                have(urljoin(m.group("url"), ref))
+    for key, urls in OFFLINE_GEO_SOURCES.items():
+        geo = have(urls[0])
+        if geo:
+            try:
+                if not json.loads(geo.read_text(encoding="utf-8"))["features"]:
+                    raise ValueError("no features")
+            except Exception as exc:  # noqa: BLE001
+                bad.append(f"'{key}' boundaries unreadable: {exc}")
+    if not bad:
+        try:
+            inline_template(template, offline_dir=str(outdir))
+        except (Exception, SystemExit) as exc:  # noqa: BLE001
+            bad.append(f"offline build failed: {exc}")
+    return bad
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -67,12 +118,25 @@ def main(argv=None):
     ap.add_argument("-o", "--outdir", default=str(_DEFAULT_OUTDIR),
                     help="directory to download into "
                          "(default: assets/offline_report_libs)")
+    ap.add_argument("--check", action="store_true",
+                    help="download nothing; exit 1 if the folder lacks anything the "
+                         "template needs for an offline report")
     args = ap.parse_args(argv)
 
     template = Path(args.template)
     outdir = Path(args.outdir)
     if not template.is_file():
         sys.exit(f"ERROR: template not found: {template}")
+
+    if args.check:
+        bad = check(template, outdir)
+        for b in bad:
+            print(f"  ! {b}")
+        if bad:
+            sys.exit(f"{len(bad)} problem(s). Refresh the folder: "
+                     "python scripts/fetch_offline_report_libs.py")
+        print(f"OK: {outdir} has everything {template.name} needs offline.")
+        return
 
     html = template.read_text(encoding="utf-8")  # (newline= needs Python 3.13+)
     scripts = [m.group("url") for m in _CDN_SCRIPT_RE.finditer(html)]

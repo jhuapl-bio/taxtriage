@@ -96,6 +96,10 @@
       ...(org.index_hop && typeof org.index_hop === "object" && typeof _ttHopRowCols === "function"
         ? _ttHopRowCols(org.index_hop)
         : {}),
+      // Strain rows only (roll-up nodes have members): mirrors make_report.
+      ...(org.reference_strain && !(org.members && org.members.length)
+        ? { "Reference Strain": String(org.reference_strain) }
+        : {}),
       ...(org.index_hop_source && typeof _ttHopSourceCols === "function" ? _ttHopSourceCols(org.index_hop_source) : {}),
     };
   }
@@ -550,10 +554,28 @@
   let _uploadedContigs = [];
   let _uploadedProtData = { genus_summary: [], per_gene_hits: [], sample_overview: [], amr_genes: [] };
   let _uploadedNames = [];
-  let _uploadedMetaRecords = []; // run metadata extracted from uploaded .paths.json files
+  // Samples whose report-built detections / VF-AMR rows an import replaced. BOOT
+  // keeps them, so "Clear uploaded data" can bring them back.
+  let _replacedDet = new Set();
+  let _replacedProt = new Set();
+  // What the imports changed outside the buffers above, for the same button.
+  let _undoSamples = new Set(); // samples that exist only because of an import
+  let _undoNovelty = new Map(); // sample -> its novelty before (undefined = none)
   let _uploadedNovelty = { samples: {}, classifier: "", gene_mode: null };
 
   const _PROT_KEYS = ["genus_summary", "per_gene_hits", "sample_overview", "amr_genes"];
+
+  // PROT is the same object as BOOT.prot_data until a state is loaded, so writing
+  // PROT[k] in a merge would overwrite the report's own rows. Taken before the
+  // first merge; null = take it again.
+  let _bootProt = null;
+  function _bootProtRows() {
+    if (!_bootProt) {
+      _bootProt = {};
+      _PROT_KEYS.forEach((k) => (_bootProt[k] = (((BOOT && BOOT.prot_data) || {})[k] || []).slice()));
+    }
+    return _bootProt;
+  }
 
   function _uploadedNoveltyCount() {
     return Object.keys(_uploadedNovelty.samples || {}).length;
@@ -631,6 +653,7 @@
            redraw. A timeout fallback races the rAF and whichever wins runs the
            refresh; _uiRefreshPending makes sure it only happens once. */
   let _uiRefreshPending = false;
+  let _uiRefreshWaiters = []; // resolved once the refresh has run
   function _scheduleUploadedUiRefresh() {
     if (_uiRefreshPending) return;
     _uiRefreshPending = true;
@@ -638,6 +661,7 @@
       if (!_uiRefreshPending) return;
       _uiRefreshPending = false;
       _refreshUploadedUi();
+      _uiRefreshWaiters.splice(0).forEach((f) => f());
     };
     if (typeof requestAnimationFrame === "function") {
       requestAnimationFrame(() => requestAnimationFrame(run));
@@ -648,15 +672,6 @@
   }
 
   function _mergeAndRedraw() {
-    // Novelty-only and VF/AMR-only uploads carry no detection rows. Counting
-    // just rows here meant those files were parsed and then thrown away: the
-    // sidebar, the banner totals and the Novelty / VF-AMR tabs never updated.
-    const hasAnyData =
-      _uploadedRows.length > 0 ||
-      _PROT_KEYS.some((k) => (_uploadedProtData[k] || []).length > 0) ||
-      _uploadedNoveltyCount() > 0;
-    if (!hasAnyData) return;
-
     /* Every merge step below is individually guarded, the same way
              _emptyAllData() guards its teardown steps. Before this, the whole
              pipeline was one straight run of statements: if ANY step threw —
@@ -681,7 +696,7 @@
 
     step("novelty merge", () => _mergeNovelty());
 
-    const combined = [...(BOOT.records || []), ..._uploadedRows];
+    const combined = [...(BOOT.records || []).filter((r) => !_replacedDet.has(r["Specimen ID"])), ..._uploadedRows];
     // Uploaded JSON/TSV may carry blank, unrecognised or legacy "Unknown" categories.
     for (const r of combined) {
       if (r && typeof r === "object") r["Microbial Category"] = canonMicrobialCategory(r["Microbial Category"]);
@@ -690,7 +705,7 @@
 
     step("contig data", () => {
       // Merge contig data; _uploadedContigs are already decoded via _extractContigs
-      CONTIG_DATA = [...(BOOT.contig_data || []), ..._uploadedContigs];
+      CONTIG_DATA = [...(BOOT.contig_data || []).filter((c) => !_replacedDet.has(c.sample)), ..._uploadedContigs];
       CONTIG_DATA.forEach(function (cd) {
         var bh = cd.breadth_histogram;
         if (bh && bh.b64 && !bh.bins) {
@@ -705,17 +720,13 @@
       if (typeof _invalidateSummaryHistMap === "function") _invalidateSummaryHistMap();
     });
 
-    step("run metadata", () => {
-      // Merge run metadata from uploaded JSON files (only fields from the JSON)
-      if (_uploadedMetaRecords.length && window._applyMetaRecords) {
-        window._applyMetaRecords(_uploadedMetaRecords, false);
-      }
-    });
-
     step("protein annotations", () => {
       // Merge protein annotation data into PROT
       _PROT_KEYS.forEach((k) => {
-        PROT[k] = [...((BOOT.prot_data || {})[k] || []), ...(_uploadedProtData[k] || [])];
+        PROT[k] = [
+          ..._bootProtRows()[k].filter((r) => !_replacedProt.has(r["Specimen ID"] || r.Sample || r.sample)),
+          ...(_uploadedProtData[k] || []),
+        ];
       });
       // New dataset — re-arm the "VF/AMR categories only" default so it is applied
       // against the merged properties rather than staying pinned to the old set.
@@ -807,6 +818,7 @@
     return new Promise((resolve, reject) => {
       const name = file.name.toLowerCase();
       const reader = new FileReader();
+      reader.onerror = () => reject(`${file.name}: could not be read`);
 
       if (name.endsWith(".json")) {
         reader.onload = (e) => {
@@ -814,8 +826,7 @@
             const data = JSON.parse(e.target.result);
             // A saved report state belongs in "Load state" (it replaces the data).
             if (data && (data.__taxtriage_state__ === true || (data.boot && data.ui))) {
-              const fatal =
-                "This is a saved report state, not detections. Use “Load State” below the upload zone to open it.";
+              const fatal = "This is a saved report state, not detections. Use “Load State” to open it.";
               reject({ message: `${file.name}: ${fatal}`, compat: { kind: "state", fatal } });
               return;
             }
@@ -901,14 +912,21 @@
       } else if (name.endsWith(".tsv") || name.endsWith(".txt") || name.endsWith(".csv")) {
         reader.onload = (e) => {
           try {
-            const sep = name.endsWith(".csv") ? "," : "\t";
-            const lines = e.target.result.split(/\r\n|\n|\r/);
-            const headers = lines[0].split(sep).map((h) => h.trim().replace(/^"|"$/g, ""));
+            const text = e.target.result;
+            const lines = text.split(/\r\n|\n|\r/);
+            // Tab-separated: a plain split. Anything else goes through the
+            // quote-aware splitter, so "Baltimore, MD" stays one cell.
+            const cells =
+              name.endsWith(".csv") || !lines[0].includes("\t")
+                ? _ttHopSplitText(text, file.name)
+                : lines.map((l) => l.split("\t"));
+            const clean = (v) => String(v).trim().replace(/^"|"$/g, "");
+            const headers = cells[0].map(clean);
             if (headers.length && headers[0].charAt(0) === "\ufeff") headers[0] = headers[0].slice(1);
             const rows = [];
-            for (let i = 1; i < lines.length; i++) {
-              if (!lines[i].trim()) continue;
-              const vals = lines[i].split(sep).map((v) => v.trim().replace(/^"|"$/g, ""));
+            for (let i = 1; i < cells.length; i++) {
+              if (!cells[i].some((v) => String(v).trim())) continue;
+              const vals = cells[i].map(clean);
               const row = {};
               headers.forEach((h, j) => {
                 row[h] = vals[j] !== undefined ? vals[j] : null;
@@ -946,257 +964,137 @@
     });
   }
 
-  /* ── public: handle file input change ──────────────────────────────────── */
-  window.handleUploadFiles = async function (files) {
-    let fileArr = Array.from(files);
-    if (!fileArr.length) return;
+  /* ── public: read one file into rows / annotations / metadata, changing
+           nothing (66_import_review.js checks and previews the result) ── */
+  window._ttParseDataFile = _processFile;
 
-    // ── Illumina index-hopping tables (54_index_hopping.js) ─────────────
-    // A .csv/.tsv/.xlsx whose header is a hopping table (# Reads + index) is
-    // taken out of the detections path here and applied after the other
-    // files are merged, so hops are computed over everything just loaded.
-    const _hopTables = [];
-    if (typeof ttHopTryParseFile === "function") {
-      const rest = [];
-      for (const f of fileArr) {
-        let t = null;
-        try {
-          t = await ttHopTryParseFile(f, true);
-        } catch (e) {
-          t = null;
-        }
-        if (t) _hopTables.push(t);
-        else rest.push(f);
+  /* ── public: apply a confirmed import plan (ttImportPlan().accept) ─────── */
+  window._ttImportCommit = async function (plan, entries) {
+    const a = plan.accept;
+    const smOf = (s) => {
+      if (!SAMPLE_META[s]) {
+        SAMPLE_META[s] = { sample_name: s };
+        _undoSamples.add(s);
       }
-      fileArr = rest;
-      if (!fileArr.length) {
-        ttHopAddTables(_hopTables);
-        const st = document.getElementById("upload-status");
-        if (st) {
-          st.style.color = "#6a1b9a";
-          st.textContent =
-            `Loaded index-hopping table ${_hopTables.map((t) => t.name).join(", ")}. ` + ttHopSummaryText();
-        }
-        const inp0 = document.getElementById("file-upload-input");
-        if (inp0) inp0.value = "";
-        return;
-      }
-    }
-
-    // ── Per-file progress list ──────────────────────────────────────────
-    // Show a spinning bacteria logo next to each file while it is being
-    // read/parsed; swap to a check (or error) icon when it finishes.
-    const _statEl = document.getElementById("upload-status");
-    const _uplRows = {};
-    if (_statEl) {
-      _statEl.style.color = "#555";
-      _statEl.textContent = "";
-      fileArr.forEach((file) => {
-        const row = document.createElement("div");
-        row.style.cssText = "display:flex;align-items:center;gap:.45em;margin:.18em 0";
-        const ic = document.createElement("i");
-        ic.className = "fas fa-bacteria fa-spin";
-        ic.style.cssText = "color:#1565c0;flex:0 0 auto";
-        const nm = document.createElement("span");
-        nm.textContent = file.name;
-        nm.style.cssText = "flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-        const st = document.createElement("span");
-        st.textContent = "uploading…";
-        st.style.cssText = "flex:0 0 auto;color:#888;font-size:.92em";
-        row.appendChild(ic);
-        row.appendChild(nm);
-        row.appendChild(st);
-        _statEl.appendChild(row);
-        _uplRows[file.name] = { icon: ic, state: st };
-      });
-    }
-    // Yield a frame so the spinners actually paint before the synchronous
-    // FileReader / JSON.parse work starts.
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-
-    const _markRow = (name, ok, label) => {
-      const r = _uplRows[name];
-      if (!r) return;
-      r.icon.className = ok ? "fas fa-check-circle" : "fas fa-triangle-exclamation";
-      r.icon.style.color = ok ? "#2a7a2a" : "#b33";
-      r.state.textContent = label;
-      r.state.style.color = ok ? "#2a7a2a" : "#b33";
+      if (BOOT && BOOT.sample_meta) BOOT.sample_meta[s] = SAMPLE_META[s];
+      return SAMPLE_META[s];
     };
 
-    const errors = [];
-    const _compat = []; // one entry per file (60_version_compat.js)
-    const _assess = (name, c, rows) =>
-      typeof ttCompatAssess === "function" && c
-        ? ttCompatAssess(c.kind || "unknown", Object.assign({ name, rows: rows || [] }, c))
-        : null;
-    for (const file of fileArr) {
-      try {
-        const result = await _processFile(file);
-        if (result.compat && result.compat.fatal) {
-          // e.g. a .json that is not a TaxTriage file: nothing usable in it.
-          throw { message: `${file.name}: ${result.compat.fatal}`, compat: result.compat };
-        }
-        const _ce = _assess(file.name, result.compat, result.rows);
-        if (_ce && _ce.status === "failed") throw { message: `${file.name}: ${_ce.notes[0]}`, entry: _ce };
-        if (_ce) _compat.push(_ce);
-        _ttPushAll(_uploadedRows, result.rows || []);
-        _ttPushAll(_uploadedContigs, result.contigs || []);
-        if (result.prot_data) {
-          _PROT_KEYS.forEach((k) => {
-            if (result.prot_data[k] && result.prot_data[k].length)
-              _ttPushAll(_uploadedProtData[k], result.prot_data[k]);
-          });
-        }
-        // Protein-only annotation files have no detection rows or metadata
-        // object. Register their sample ids explicitly so the sidebar and
-        // banner use the same authoritative sample set as the VF/AMR tab.
-        const auxiliarySamples = new Set();
-        _PROT_KEYS.forEach((k) => {
-          ((result.prot_data || {})[k] || []).forEach((row) => {
-            const sample = row && (row["Specimen ID"] || row.Sample || row.sample);
-            if (sample) auxiliarySamples.add(String(sample));
-          });
-        });
-        auxiliarySamples.forEach((sample) => {
-          if (!SAMPLE_META[sample]) SAMPLE_META[sample] = { sample_name: sample };
-          if (BOOT && BOOT.sample_meta) BOOT.sample_meta[sample] = SAMPLE_META[sample];
-        });
-        if (auxiliarySamples.size && typeof _noteSampleMetaChanged === "function") _noteSampleMetaChanged();
-        // ── Novelty payload ────────────────────────────────────────────
-        // Registering each novelty sample in SAMPLE_META is what puts it in
-        // the sidebar (_allSampleIds treats SAMPLE_META as authoritative) and
-        // what feeds the banner's read counters, which read total_reads /
-        // total_organism_reads from there.
-        if (result.novelty && result.novelty.samples) {
-          const nv = result.novelty;
-          Object.keys(nv.samples).forEach((sn) => {
-            _uploadedNovelty.samples[sn] = nv.samples[sn];
-            const summary = (nv.samples[sn] || {}).summary || {};
-            const existing = SAMPLE_META[sn] || {};
-            const totalReads = parseFloat(summary.total_reads);
-            // ref_aligned is the novelty summary's count of reads that hit a
-            // reference. Only used when the sample has no detections-derived
-            // figure, so a real .paths.json upload always wins.
-            const refAligned = parseFloat(summary.ref_aligned);
-            SAMPLE_META[sn] = Object.assign({}, existing, {
-              sample_name: sn,
-              total_reads: existing.total_reads || (isNaN(totalReads) ? 0 : totalReads),
-              total_organism_reads: existing.total_organism_reads || (isNaN(refAligned) ? 0 : refAligned),
-            });
-            if (BOOT && BOOT.sample_meta) BOOT.sample_meta[sn] = SAMPLE_META[sn];
-          });
-          if (nv.classifier && !_uploadedNovelty.classifier) _uploadedNovelty.classifier = nv.classifier;
-          if (nv.gene_mode != null && _uploadedNovelty.gene_mode == null) _uploadedNovelty.gene_mode = nv.gene_mode;
-          if (typeof _noteSampleMetaChanged === "function") _noteSampleMetaChanged();
-        }
-        // Extract run metadata fields — handles both single (.paths.json)
-        // and combined (all.samples.json) results.
-        const _metaEntries = result.metas
-          ? result.metas // combined: array of {sampleName, meta}
-          : result.meta && result.sampleName
-          ? [{ sampleName: result.sampleName, meta: result.meta }]
-          : [];
-        const _META_NUM = new Set(["latitude", "longitude", "depth", "salinity"]);
-        for (const { sampleName: sn, meta: m } of _metaEntries) {
-          const metaRec = { sample_name: sn };
-          ["run_id", "latitude", "longitude", "depth", "salinity", "collection_time", "location"].forEach((k) => {
-            const v = m[k];
-            if (v === undefined || v === null || v === "") {
-              metaRec[k] = null;
-            } else if (_META_NUM.has(k)) {
-              const n = parseFloat(v);
-              metaRec[k] = isNaN(n) ? null : n;
-            } else {
-              metaRec[k] = String(v);
-            }
-          });
-          if (!result.metaRecords && Object.values(metaRec).some((v, i) => i > 0 && v != null)) {
-            _uploadedMetaRecords.push(metaRec);
-          }
-          // Always update SAMPLE_META with read-count fields so the
-          // banner % reads classified stays accurate after a JSON upload.
-          const existing = SAMPLE_META[sn] || {};
-          SAMPLE_META[sn] = Object.assign({}, existing, {
-            sample_name: sn,
-            total_reads: parseFloat(m.total_reads) || existing.total_reads || 0,
-            aligned_reads: parseFloat(m.aligned_reads) || existing.aligned_reads || 0,
-            total_organism_reads: parseFloat(m.total_organism_reads) || existing.total_organism_reads || 0,
-            // Controls (55_controls.js) and the pipeline's index-hopping summary (54)
-            control_type: m.control_type != null ? m.control_type : existing.control_type || null,
-            index_hopping: m.index_hopping || existing.index_hopping || undefined,
-          });
-          // Provenance + context, kept when the file carries them (Run info,
-          // the version dialog, the crossover check's run detection).
-          ["workflow_revision", "commit_id", "sample_type", "platform", "run_id", "run", "insilico"].forEach((k) => {
-            if (m[k] != null && m[k] !== "" && SAMPLE_META[sn][k] == null) SAMPLE_META[sn][k] = m[k];
-          });
-          if (BOOT && BOOT.sample_meta) {
-            BOOT.sample_meta[sn] = SAMPLE_META[sn];
-          }
-          if (typeof _noteSampleMetaChanged === "function") _noteSampleMetaChanged();
-        }
-        // An older report's full metadata table (one record per sample).
-        if (Array.isArray(result.metaRecords) && result.metaRecords.length)
-          _ttPushAll(_uploadedMetaRecords, result.metaRecords);
-        _uploadedNames.push(file.name);
-        _markRow(file.name, true, "loaded");
-      } catch (err) {
-        const msg = err && typeof err === "object" && err.message ? err.message : String(err);
-        errors.push(msg);
-        if (err && err.entry) _compat.push(err.entry);
-        else if (err && err.compat) _compat.push(_assess(file.name, err.compat, []));
-        _markRow(file.name, false, "failed");
-      }
+    // Replaced samples: hide the report-built copy, drop an earlier upload's.
+    a.detReplace.forEach((s) => _replacedDet.add(s));
+    a.protReplace.forEach((s) => _replacedProt.add(s));
+    if (a.detReplace.size) {
+      _uploadedRows = _uploadedRows.filter((r) => !a.detReplace.has(r["Specimen ID"]));
+      _uploadedContigs = _uploadedContigs.filter((c) => !a.detReplace.has(c.sample));
     }
+    _PROT_KEYS.forEach((k) => {
+      if (a.protReplace.size)
+        _uploadedProtData[k] = (_uploadedProtData[k] || []).filter(
+          (r) => !a.protReplace.has(r["Specimen ID"] || r.Sample || r.sample),
+        );
+      _ttPushAll(_uploadedProtData[k], a.prot[k]);
+      // Annotation files have no metadata block: register their samples so the
+      // sidebar and banner use the same sample set as the VF/AMR tab.
+      a.prot[k].forEach((r) => {
+        const s = r && (r["Specimen ID"] || r.Sample || r.sample);
+        if (s) smOf(String(s));
+      });
+    });
+    _ttPushAll(_uploadedRows, a.rows);
+    _ttPushAll(_uploadedContigs, a.contigs);
 
-    // Append a summary line beneath the per-file rows (don't overwrite them).
-    if (_statEl) {
-      const summary = document.createElement("div");
-      summary.style.cssText = "margin-top:.4em;font-weight:600";
-      if (errors.length) {
-        summary.style.color = "#b33";
-        summary.textContent = "Errors: " + errors.join("; ");
-      } else {
-        summary.style.color = "#2a7a2a";
-        // Break the count out per feed. "Loaded N row(s)" alone could not
-        // distinguish "this file has no VF/AMR block" from "the VF/AMR block
-        // was ingested but the tab failed to render" — the two look identical
-        // from the outside and need opposite fixes.
-        const _protCount = _PROT_KEYS.reduce((n, k) => n + (_uploadedProtData[k] || []).length, 0);
-        const _novCount = _uploadedNoveltyCount();
-        const parts = [`${_uploadedRows.length} detection row(s)`];
-        parts.push(_novCount ? `${_novCount} novelty sample(s)` : "no novelty data");
-        parts.push(_protCount ? `${_protCount} VF/AMR row(s)` : "no VF/AMR data");
-        summary.textContent = `Loaded from ${_uploadedNames.length} file(s): ` + parts.join(" · ");
-      }
-      _statEl.appendChild(summary);
+    // Novelty: registering the sample in SAMPLE_META is what puts it in the
+    // sidebar and feeds the banner's read counters.
+    Object.keys(a.novelty.samples).forEach((s) => {
+      if (!_undoNovelty.has(s)) _undoNovelty.set(s, NOVELTY && NOVELTY.samples ? NOVELTY.samples[s] : undefined);
+      _uploadedNovelty.samples[s] = a.novelty.samples[s];
+      const sum = (a.novelty.samples[s] || {}).summary || {};
+      const m = smOf(s);
+      // Only a stand-in: real counts from a results file win.
+      if (!m.total_reads) _ttMetaSet("data", s, "total_reads", parseFloat(sum.total_reads) || 0);
+      if (!m.total_organism_reads) _ttMetaSet("data", s, "total_organism_reads", parseFloat(sum.ref_aligned) || 0);
+    });
+    if (a.novelty.classifier && !_uploadedNovelty.classifier) _uploadedNovelty.classifier = a.novelty.classifier;
+    if (a.novelty.gene_mode != null && _uploadedNovelty.gene_mode == null)
+      _uploadedNovelty.gene_mode = a.novelty.gene_mode;
+
+    // Read counts and provenance of each sample's results.
+    a.metas.forEach(({ sampleName: s, meta: m, fresh }) => {
+      const sm = smOf(s);
+      const put = (k, v) => {
+        if (v !== undefined && v !== null && v !== "" && (fresh || !sm[k])) _ttMetaSet("data", s, k, v);
+      };
+      ["total_reads", "aligned_reads", "total_organism_reads"].forEach((k) => {
+        put(k, parseFloat(m[k]) || undefined);
+        if (!(k in sm)) sm[k] = 0;
+      });
+      // control_type / index_hopping: 55_controls.js, 54_index_hopping.js.
+      // best_cutoffs: the sample type's recommended TASS cutoff.
+      [
+        "control_type",
+        "index_hopping",
+        "workflow_revision",
+        "commit_id",
+        "sample_type",
+        "platform",
+        "insilico",
+        "best_cutoffs",
+        "preferred_granularity",
+      ].forEach((k) => put(k, m[k]));
+      if (!("control_type" in sm)) sm.control_type = null;
+    });
+    if (typeof _noteSampleMetaChanged === "function") _noteSampleMetaChanged();
+
+    // Metadata last, so a sheet dropped together with results wins.
+    if (a.dataMeta.length) {
+      a.dataMeta.forEach((r) => smOf(r.sample_name));
+      window._applyMetaRecords(a.dataMeta, false, { stack: "data", quiet: true });
     }
-    // Older TaxTriage versions / unreadable files: a line + the version dialog.
-    if (typeof ttCompatAfterUpload === "function") ttCompatAfterUpload(_compat, _statEl);
+    if (a.sheetMeta.length) window._applyMetaRecords(a.sheetMeta, false, { stack: "meta", quiet: true });
 
+    const used = plan.files.filter((e) => e.kind !== "metadata");
+    used.forEach((e) => _uploadedNames.push(e.name));
+    const refreshed = new Promise((ok) => _uiRefreshWaiters.push(ok));
+    _mergeAndRedraw();
+    if (a.hops.length) ttHopAddTables(a.hops);
+    await refreshed;
+    if (a.dataMeta.length || a.sheetMeta.length) window._ttMetaRefreshUi();
+
+    // ── what happened, in the Data box ──
+    const names = (l) => l.map((e) => e.name).join(", ");
+    const t = plan.imported;
+    const n = (x, w) => `${x.toLocaleString("en-US")} ${w}${x === 1 ? "" : "s"}`;
+    const metaFiles = plan.files.filter((e) => e.kind === "metadata");
+    const parts = [];
+    if (t.samples) parts.push(`${n(t.samples, "sample")}, ${n(t.detections, "detection")}`);
+    if (plan.metaChanges.length) parts.push(n(plan.metaChanges.length, "metadata value"));
+    const nProt = _PROT_KEYS.reduce((x, k) => x + a.prot[k].length, 0);
+    if (nProt) parts.push(n(nProt, "VF/AMR hit"));
+    const nNov = Object.keys(a.novelty.samples).length;
+    if (nNov) parts.push(`novelty for ${n(nNov, "sample")}`);
+    if (a.hops.length) parts.push(n(a.hops.length, "index-hopping table"));
+    ttImportNote(`Imported ${parts.join(" · ")}.`, "ok");
+    const skipped = entries.filter((e) => !plan.files.includes(e));
+    if (used.length) _setStatus(`Loaded ${names(used)}.${a.hops.length ? " " + ttHopSummaryText() : ""}`, false);
+    if (skipped.length)
+      _setStatus(`${used.length ? `Loaded ${names(used)}. ` : ""}Not imported: ${names(skipped)}.`, !used.length);
+    if (metaFiles.length && window._ttMetaImported) window._ttMetaImported(metaFiles, a.sheetMeta);
     const hasUpload =
       _uploadedRows.length > 0 ||
+      _replacedDet.size > 0 ||
+      _undoSamples.size > 0 ||
       _PROT_KEYS.some((k) => (_uploadedProtData[k] || []).length > 0) ||
       _uploadedNoveltyCount() > 0;
-    if (hasUpload) {
-      const clearBtn = document.getElementById("upload-clear-btn");
-      if (clearBtn) clearBtn.classList.remove("hidden");
-      _mergeAndRedraw();
-    }
+    const clearBtn = document.getElementById("upload-clear-btn");
+    if (clearBtn) clearBtn.classList.toggle("hidden", !hasUpload);
+  };
 
-    if (_hopTables.length) {
-      ttHopAddTables(_hopTables);
-      if (_statEl) {
-        const hopLine = document.createElement("div");
-        hopLine.style.cssText = "margin-top:.3em;font-weight:600;color:#6a1b9a";
-        hopLine.textContent = ttHopSummaryText();
-        _statEl.appendChild(hopLine);
-      }
-    }
-
-    // Reset file input so same file can be re-loaded
+  /* ── public: handle file input change: check, preview, then import ─────── */
+  window.handleUploadFiles = async function (files, opts) {
+    const list = Array.from(files || []); // the input is emptied below
     const inp = document.getElementById("file-upload-input");
-    if (inp) inp.value = "";
+    if (inp) inp.value = ""; // so the same file can be chosen again
+    return ttImportReview(list, opts);
   };
 
   /* ── public: drag-drop handler ──────────────────────────────────────────── */
@@ -1220,7 +1118,7 @@
     // Yield two frames so the spinner is visible before the blocking parse.
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     try {
-      await window.handleUploadFiles(files);
+      await window.handleUploadFiles(files, { forSample: sampleId });
     } finally {
       _loadingSampleIds.delete(sampleId);
       if (typeof buildSampleList === "function") buildSampleList();
@@ -1232,12 +1130,17 @@
            re-merge previously-uploaded rows on top of a freshly-emptied
            dataset. */
   window._clearUploadBuffers = function () {
+    _bootProt = null;
+    if (window._ttMetaUndoReset) window._ttMetaUndoReset();
     _uploadedRows = [];
     _uploadedContigs = [];
     _uploadedProtData = { genus_summary: [], per_gene_hits: [], sample_overview: [], amr_genes: [] };
     _uploadedNames = [];
-    _uploadedMetaRecords = [];
     _uploadedNovelty = { samples: {}, classifier: "", gene_mode: null };
+    _replacedDet = new Set();
+    _replacedProt = new Set();
+    _undoSamples = new Set();
+    _undoNovelty = new Map();
     const clearBtn = document.getElementById("upload-clear-btn");
     if (clearBtn) clearBtn.classList.add("hidden");
     const stat = document.getElementById("upload-status");
@@ -1253,7 +1156,11 @@
     _PROT_KEYS.forEach((k) => {
       _uploadedProtData[k] = (_uploadedProtData[k] || []).filter((r) => r["Specimen ID"] !== id);
     });
-    _uploadedMetaRecords = _uploadedMetaRecords.filter((m) => m.sample_name !== id);
+    [_replacedDet, _replacedProt, _undoSamples, _undoNovelty].forEach((x) => x.delete(id));
+    if (_bootProt)
+      _PROT_KEYS.forEach(
+        (k) => (_bootProt[k] = _bootProt[k].filter((r) => (r["Specimen ID"] || r.Sample || r.sample) !== id)),
+      );
     // Novelty-only samples are resurrected the same way — the buffer must be
     // pruned too, or a later drop merges the deleted sample's novelty payload
     // back in (see _mergeNovelty()).
@@ -1277,19 +1184,52 @@
         if (r["Specimen ID"] === oldName) r["Specimen ID"] = newName;
       });
     });
-    _uploadedMetaRecords.forEach((m) => {
-      if (m.sample_name === oldName) m.sample_name = newName;
-    });
+    [_replacedDet, _replacedProt, _undoSamples].forEach((x) => x.delete(oldName) && x.add(newName));
+    if (_undoNovelty.has(oldName)) {
+      _undoNovelty.set(newName, _undoNovelty.get(oldName));
+      _undoNovelty.delete(oldName);
+    }
+    if (_uploadedNovelty.samples && _uploadedNovelty.samples[oldName]) {
+      _uploadedNovelty.samples[newName] = _uploadedNovelty.samples[oldName];
+      delete _uploadedNovelty.samples[oldName];
+    }
+    _ttMetaUndoRename(oldName, newName);
   };
 
   /* ── public: clear uploaded data ────────────────────────────────────────── */
   window.clearUploadedData = function () {
+    // Undo what the imports changed outside the buffers: samples they added,
+    // novelty and per-sample values they overwrote.
+    const added = Array.from(_undoSamples);
+    _undoNovelty.forEach((prev, s) => {
+      [NOVELTY && NOVELTY.samples, BOOT && BOOT.novelty && BOOT.novelty.samples].forEach((bag) => {
+        if (!bag) return;
+        if (prev === undefined) delete bag[s];
+        else bag[s] = prev;
+      });
+    });
+    HAS_NOVELTY = !!(NOVELTY && NOVELTY.samples && Object.keys(NOVELTY.samples).length);
+    if (BOOT) BOOT.has_novelty = HAS_NOVELTY;
+    const novBtnClear = document.getElementById("novelty-tab-btn");
+    if (novBtnClear) novBtnClear.classList.toggle("hidden", !HAS_NOVELTY);
+    window._ttMetaUndo("data");
+    added.forEach((s) => {
+      delete SAMPLE_META[s];
+      if (BOOT && BOOT.sample_meta) delete BOOT.sample_meta[s];
+      for (let i = RUN_META.length - 1; i >= 0; i--) if (RUN_META[i].sample_name === s) RUN_META.splice(i, 1);
+      [sampleColors, sampleHidden, sampleRescale].forEach((o) => delete o[s]);
+    });
+    if (added.length) _sampleOrder = _sampleOrder.filter((s) => !added.includes(s));
+    if (typeof _noteSampleMetaChanged === "function") _noteSampleMetaChanged();
     _uploadedRows = [];
     _uploadedContigs = [];
     _uploadedProtData = { genus_summary: [], per_gene_hits: [], sample_overview: [], amr_genes: [] };
     _uploadedNames = [];
-    _uploadedMetaRecords = [];
     _uploadedNovelty = { samples: {}, classifier: "", gene_mode: null };
+    _replacedDet = new Set();
+    _replacedProt = new Set();
+    _undoSamples = new Set();
+    _undoNovelty = new Map();
     DATA = BOOT.records || [];
     ALL_COLS = (BOOT.all_cols || []).filter((c) => !_NON_DISPLAY_COLS.has(c));
     NUMERIC = new Set(BOOT.numeric_cols || []);
@@ -1308,8 +1248,9 @@
     if (typeof _invalidateSummaryHistMap === "function") _invalidateSummaryHistMap();
     // Restore PROT to boot-time data
     _PROT_KEYS.forEach((k) => {
-      PROT[k] = (BOOT.prot_data || {})[k] || [];
+      PROT[k] = _bootProtRows()[k];
     });
+    _bootProt = null;
     HAS_PROT = BOOT.has_prot || false;
     const protBtnClear = document.getElementById("prot-tab-btn");
     if (protBtnClear) protBtnClear.classList.toggle("hidden", !HAS_PROT);
@@ -1323,8 +1264,12 @@
 
     const clearBtn = document.getElementById("upload-clear-btn");
     if (clearBtn) clearBtn.classList.add("hidden");
-    document.getElementById("upload-status").textContent = "";
     _setStatus("", false);
+    if (typeof ttImportNote === "function") ttImportNote("");
+    _HIERARCHY_SYNTHESIZED = false;
+    if (typeof _syncViewLevelOptions === "function") _syncViewLevelOptions();
+    if (typeof ttHmpStampAll === "function") ttHmpStampAll();
+    if (window._ttMetaRefreshUi) window._ttMetaRefreshUi();
 
     // Recompute BSL levels from restored BOOT data
     _computeBslLevels();

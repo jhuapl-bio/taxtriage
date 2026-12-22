@@ -10,7 +10,7 @@
        -     change statistics.
        -
        -       • right panel "Adaptive TASS":
-       -           - "TASS used in report": TASS (default) | Adaptive TASS.
+       -           - "Report uses": TASS (default) | Adaptive TASS.
        -             Adaptive swaps "TASS Score" (and the roll-up "Species TASS"
        -             / "Genus TASS") in every row that has an adaptive score, so
        -             every tab, filter, cutoff check, roll-up and export follows.
@@ -381,8 +381,7 @@ function ttAdaptRefreshPanel() {
   const st = document.getElementById("adt-show-tables");
   if (st) st.checked = _ttAdaptShowTables;
   const stl = document.getElementById("adt-show-tables-lbl");
-  if (stl)
-    stl.textContent = active ? "Show TASS (default) beside TASS in tables" : "Show adaptive TASS beside TASS in tables";
+  if (stl) stl.textContent = active ? "TASS (default) in tables" : "Adaptive TASS in tables";
   if (badge) {
     const m = ttAdaptMode();
     badge.hidden = m === "standard";
@@ -397,7 +396,7 @@ const _AD_EXPLAIN =
   `<details class="adt-explain"><summary>How adaptive TASS differs from TASS (default)</summary>` +
   `<p><b>TASS (default)</b> scores every organism in a sample with one weight vector (for the sample type ` +
   `and platform, or from the CLI). It is always computed and is the report's score unless you switch ` +
-  `<b>TASS used in report</b> (right panel, Adaptive TASS) to adaptive.</p>` +
+  `<b>Report uses</b> (right panel, Adaptive TASS) to adaptive.</p>` +
   `<p><b>Adaptive TASS</b> (<code>--adaptive_tass</code>, off by default) starts from the same weights and ` +
   `shifts them per organism according to its context in the sample, then re-normalises them:</p><ul>` +
   `<li><b>complexity</b>: rich, even communities put more weight on MinHash and Gini.</li>` +

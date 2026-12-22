@@ -9,21 +9,33 @@
   const _META_NUM_FIELDS = new Set(["latitude", "longitude", "depth", "salinity"]);
 
   // ── Parse a CSV/TSV string → array of objects ────────────────────────
+  // Quote-aware ("Baltimore, MD" is one cell); the delimiter is detected.
   function _parseCsvText(text, filename) {
-    const sep = (filename || "").toLowerCase().endsWith(".tsv") ? "\t" : ",";
-    const lines = text.split(/\r?\n/);
-    if (!lines.length) return [];
-    const headers = lines[0].split(sep).map((h) => h.trim().replace(/^"|"$/g, "").toLowerCase());
+    const cells = _ttHopSplitText(text, filename);
+    if (!cells.length) return [];
+    const headers = cells[0].map((h) => h.trim().toLowerCase());
     const rows = [];
-    for (let i = 1; i < lines.length; i++) {
-      if (!lines[i].trim()) continue;
-      const vals = lines[i].split(sep).map((v) => v.trim().replace(/^"|"$/g, ""));
+    for (let i = 1; i < cells.length; i++) {
+      if (!cells[i].some((v) => v.trim())) continue;
       const row = {};
       headers.forEach((h, j) => {
-        row[h] = vals[j] !== undefined ? vals[j] : "";
+        if (h) row[h] = cells[i][j] !== undefined ? cells[i][j].trim() : "";
       });
       rows.push(row);
     }
+    return rows;
+  }
+
+  /* "Sample ID", "Sample Name" … work as the key column when there is no
+     plain sample / sample_name. */
+  function _aliasSampleKey(rows) {
+    if (!rows.length || "sample" in rows[0] || "sample_name" in rows[0]) return rows;
+    const k = ["sample name", "sample id", "sampleid", "sample_id"].find((x) => x in rows[0]);
+    if (k)
+      rows.forEach((r) => {
+        r.sample_name = r[k];
+        if (k !== "sample_id") delete r[k];
+      });
     return rows;
   }
 
@@ -49,48 +61,120 @@
     return rec;
   }
 
+  // ── Undo log ─────────────────────────────────────────────────────────
+  // Every value an import writes to SAMPLE_META / RUN_META, so "Clear metadata"
+  // and "Clear uploaded data" put back exactly what they changed. A value the
+  // user edited afterwards is left alone. stack: "meta" (sheets) | "data" (results).
+  let _undoLog = { meta: [], data: [] };
+  const _runRec = (s) => RUN_META.find((r) => r.sample_name === s);
+  function _setLogged(stack, store, s, key, val) {
+    const obj = store === "run" ? _runRec(s) : SAMPLE_META[s];
+    if (!obj) return;
+    if (_undoLog[stack]) _undoLog[stack].push({ store, s, key, had: key in obj, prev: obj[key], set: val });
+    obj[key] = val;
+  }
+  window._ttMetaSet = (stack, s, key, val) => _setLogged(stack, "sample", s, key, val);
+  window._ttMetaUndo = function (stack) {
+    const log = _undoLog[stack] || [];
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    _undoLog[stack] = [];
+    for (let i = log.length - 1; i >= 0; i--) {
+      const u = log[i];
+      if (u.created) {
+        // An entry the import added: remove it unless something else needs it.
+        if (u.store === "run") {
+          const at = RUN_META.findIndex((r) => r.sample_name === u.s);
+          if (at >= 0) RUN_META.splice(at, 1);
+        } else {
+          const used =
+            (DATA || []).some((r) => r["Specimen ID"] === u.s) ||
+            !!(NOVELTY && NOVELTY.samples && NOVELTY.samples[u.s]) ||
+            SAMPLE_META[u.s]?.total_reads > 0;
+          if (!used) {
+            delete SAMPLE_META[u.s];
+            if (BOOT && BOOT.sample_meta) delete BOOT.sample_meta[u.s];
+          }
+        }
+        continue;
+      }
+      const obj = u.store === "run" ? _runRec(u.s) : SAMPLE_META[u.s];
+      if (!obj) continue;
+      if (!same(obj[u.key], u.set)) {
+        // Overwritten since. If the other kind of import did it, that one must
+        // now go back to what was there before this value.
+        const later = Object.values(_undoLog)
+          .flat()
+          .find((x) => x.store === u.store && x.s === u.s && x.key === u.key && same(x.prev, u.set));
+        if (later) Object.assign(later, { prev: u.prev, had: u.had });
+        continue;
+      }
+      if (u.had) obj[u.key] = u.prev;
+      else delete obj[u.key];
+    }
+    if (typeof _noteSampleMetaChanged === "function") _noteSampleMetaChanged();
+  };
+  window._ttMetaUndoRename = (oldName, newName) =>
+    Object.values(_undoLog).forEach((log) => log.forEach((u) => u.s === oldName && (u.s = newName)));
+  window._ttMetaUndoReset = () => (_undoLog = { meta: [], data: [] });
+
   // ── Apply an array of RUN_META records into the live globals ─────────
   // fromBoot=true means we're restoring from BOOT (replaces everything)
-  // fromBoot=false means user-uploaded CSV (merges / overrides by sample_name)
-  window._applyMetaRecords = function (newRecords, fromBoot) {
+  // fromBoot=false means an import (merges by sample_name). A blank value never
+  // erases one that is there. opts: { stack: "meta" | "data", quiet: no redraw }.
+  window._applyMetaRecords = function (newRecords, fromBoot, opts) {
+    const { stack = "meta", quiet = false } = opts || {};
+    // RUN_META can BE the array passed in (BOOT.run_metadata_records), and it
+    // is emptied below: work on a copy of the list.
+    newRecords = (newRecords || []).slice();
     // Split comma-packed multi-value fields (e.g. host_disease) into arrays
     // so they are counted per value. Runs on every entry path (boot restore,
     // uploaded JSON, metadata CSV, re-loaded saved state).
-    if (typeof _normalizeMetaRecord === "function") (newRecords || []).forEach(_normalizeMetaRecord);
+    if (typeof _normalizeMetaRecord === "function") newRecords.forEach(_normalizeMetaRecord);
     if (fromBoot) {
+      window._ttMetaUndoReset();
       // Full replace: restore to boot state
       RUN_META.length = 0;
-      (newRecords || []).forEach((r) => RUN_META.push(r));
+      newRecords.forEach((r) => RUN_META.push(r));
       // Restore SAMPLE_META run fields from boot
       Object.assign(SAMPLE_META, BOOT.sample_meta || {});
     } else {
+      const blank = (v) => v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length);
       // Merge: upsert by sample_name
       newRecords.forEach((rec) => {
-        if (!rec.sample_name) return;
-        // Update RUN_META
-        const existing = RUN_META.findIndex((r) => r.sample_name === rec.sample_name);
-        if (existing >= 0) {
-          Object.assign(RUN_META[existing], rec);
-        } else {
-          RUN_META.push(rec);
+        const s = rec.sample_name;
+        if (!s) return;
+        if (!_runRec(s)) {
+          RUN_META.push({ sample_name: s });
+          _undoLog[stack].push({ created: true, store: "run", s });
         }
-        // Update SAMPLE_META — copy all keys from the meta record
-        if (!SAMPLE_META[rec.sample_name]) {
-          SAMPLE_META[rec.sample_name] = { sample_name: rec.sample_name };
+        if (!SAMPLE_META[s]) {
+          SAMPLE_META[s] = { sample_name: s };
+          _undoLog[stack].push({ created: true, store: "sample", s });
         }
+        const run = _runRec(s);
         Object.entries(rec).forEach(([k, v]) => {
-          if (k !== "sample_name") SAMPLE_META[rec.sample_name][k] = v;
+          if (k === "sample_name") return;
+          if (blank(v)) {
+            if (!(k in run)) _setLogged(stack, "run", s, k, null); // keeps the column
+            return;
+          }
+          _setLogged(stack, "run", s, k, v);
+          _setLogged(stack, "sample", s, k, v);
         });
       });
     }
+    if (typeof _noteSampleMetaChanged === "function") _noteSampleMetaChanged();
+    if (!quiet) window._ttMetaRefreshUi(fromBoot);
+  };
 
+  /* Everything on screen that reads the metadata. */
+  window._ttMetaRefreshUi = function (fromBoot) {
     // ── Specimen grouping from the uploaded metadata ────────────────────
     // A metadata file commonly carries the `specimen` column that groups a
     // sample's DNA and RNA libraries. That changes how every view aggregates,
     // so the specimen caches have to be dropped and the merge UI re-evaluated
     // here — otherwise the grouping stays invisible and the merge button just
     // opens the "group these manually" dialog on an ungrouped run.
-    if (typeof _noteSampleMetaChanged === "function") _noteSampleMetaChanged();
     const _hadGrouping = typeof hasSpecimenGrouping === "function" && hasSpecimenGrouping();
     if (_hadGrouping && typeof _ensureSpecimenColors === "function") _ensureSpecimenColors();
 
@@ -204,8 +288,8 @@
               });
               return out;
             });
-            const records = rows.map(_rowToMetaRecord).filter(Boolean);
-            resolve(records);
+            const records = _aliasSampleKey(rows).map(_rowToMetaRecord).filter(Boolean);
+            resolve({ records, skipped: rows.length - records.length });
           } catch (err) {
             reject(`${file.name}: ${err.message}`);
           }
@@ -217,8 +301,8 @@
         reader.onload = (e) => {
           try {
             const rows = _parseCsvText(e.target.result, file.name);
-            const records = rows.map(_rowToMetaRecord).filter(Boolean);
-            resolve(records);
+            const records = _aliasSampleKey(rows).map(_rowToMetaRecord).filter(Boolean);
+            resolve({ records, skipped: rows.length - records.length });
           } catch (err) {
             reject(`${file.name}: ${err.message}`);
           }
@@ -230,49 +314,28 @@
   }
 
   // ── Public handlers ────────────────────────────────────────────────────
-  window.handleMetaFiles = async function (files) {
-    const fileArr = Array.from(files);
-    if (!fileArr.length) return;
-    _setMetaStatus(`Loading metadata…`, false);
-    try {
-      let allRecords = [];
-      for (const f of fileArr) {
-        const recs = await _processMetaFile(f);
-        allRecords = allRecords.concat(recs);
-      }
-      if (!allRecords.length) {
-        _setMetaStatus("No valid rows found in CSV.", true);
-        return;
-      }
-      window._applyMetaRecords(allRecords, false);
-      // Report what the file actually did, not just that it parsed. A metadata
-      // sheet whose sample ids don't match the run parses fine but groups
-      // nothing — without this the only symptom is a merge button that offers
-      // to group manually.
-      const sum = window._metaSpecimenSummary ? window._metaSpecimenSummary(allRecords) : null;
-      let msg = `✓ Metadata loaded: ${allRecords.length} row(s)`;
-      let isErr = false;
-      if (sum) {
-        if (!sum.matched) {
-          msg =
-            `⚠ Metadata loaded (${sum.total} row(s)) but none of its sample names match this run — ` +
-            `check the "sample" column against the run's sample ids.`;
-          isErr = true;
-        } else {
-          msg += `, ${sum.matched} matched this run`;
-          if (sum.multiSpecimens) msg += ` · ${sum.multiSpecimens} multi-sample specimen(s) grouped`;
-          else if (sum.withSpecimen) msg += ` · specimen column read, but no sample shares a specimen`;
-          else msg += ` · no specimen column found`;
-        }
-      }
-      _setMetaStatus(msg, isErr);
-      const clearBtn = document.getElementById("meta-clear-btn");
-      if (clearBtn) clearBtn.classList.remove("hidden");
-    } catch (err) {
-      _setMetaStatus(String(err), true);
-    }
+  /** File → { records, skipped } (rows without a sample name). Changes nothing. */
+  window._ttParseMetaFile = _processMetaFile;
+
+  // Metadata goes through the same check + preview as every other file
+  // (66_import_review.js), which also recognises results dropped here.
+  window.handleMetaFiles = function (files) {
+    const list = Array.from(files || []);
     const inp = document.getElementById("meta-upload-input");
     if (inp) inp.value = "";
+    return ttImportReview(list, { hint: "meta" });
+  };
+
+  /** Status line after an import: did the sheet line up with the run, and did
+   *  its specimen column group anything? */
+  window._ttMetaImported = function (files, records) {
+    const sum = window._metaSpecimenSummary(records);
+    let msg = `✓ ${files.map((e) => e.name).join(", ")}: ${sum.matched} sample(s) matched`;
+    if (sum.multiSpecimens) msg += ` · ${sum.multiSpecimens} multi-sample specimen(s) grouped`;
+    else if (sum.withSpecimen) msg += ` · specimen column read, but no samples share a specimen`;
+    _setMetaStatus(msg, !sum.matched);
+    const clearBtn = document.getElementById("meta-clear-btn");
+    if (clearBtn) clearBtn.classList.remove("hidden");
   };
 
   window.handleMetaDrop = function (event) {
@@ -283,8 +346,11 @@
   };
 
   window.clearMetaData = function () {
-    // Restore RUN_META to boot-time values
-    window._applyMetaRecords(BOOT.run_metadata_records || [], true);
+    // Put back what the metadata files changed; everything else stays.
+    window._ttMetaUndo("meta");
+    buildSampleList();
+    document.getElementById("banner-sub").textContent = _buildBannerSub();
+    window._ttMetaRefreshUi();
     _setMetaStatus("", false);
     const clearBtn = document.getElementById("meta-clear-btn");
     if (clearBtn) clearBtn.classList.add("hidden");
@@ -400,17 +466,12 @@ function __ttRunInit() {
 
   // ── Tooltip toggle button ──────────────────────────────────────────
   const _ttBtn = document.getElementById("tooltip-toggle-btn");
-  const _ttLabel = document.getElementById("tooltip-toggle-label");
   if (_ttBtn) {
     const _updateTtBtn = () => {
       _ttBtn.title = tooltipsEnabled ? "Tooltips on — click to disable" : "Tooltips off — click to enable";
-      _ttBtn.style.color = tooltipsEnabled ? "#1565c0" : "#999";
-      _ttBtn.style.borderColor = tooltipsEnabled ? "#ccd6e8" : "#ddd";
+      _ttBtn.setAttribute("aria-label", _ttBtn.title);
+      _ttBtn.setAttribute("aria-pressed", String(tooltipsEnabled));
       _ttBtn.querySelector("i").className = tooltipsEnabled ? "fas fa-comment-dots" : "fas fa-comment-slash";
-      if (_ttLabel) {
-        _ttLabel.textContent = tooltipsEnabled ? "Tooltips on" : "Tooltips off";
-        _ttLabel.style.color = tooltipsEnabled ? "inherit" : "#aaa";
-      }
     };
     _updateTtBtn();
     _ttBtn.addEventListener("click", () => {

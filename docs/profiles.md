@@ -30,8 +30,8 @@ nextflow run https://github.com/jhuapl-bio/taxtriage \
 
 | Profile                 | CPUs / RAM / time ceiling   | Default `--db`              | Built for                                                                                                           |
 | ----------------------- | --------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `test`                  | 2 / 7 GB / 10 h             | `test` (112 MB)             | CI and install verification. Pulls a tiny bundled samplesheet.                                                      |
-| `test_viral`            | 2 / 3 GB / 10 h             | `viral` (~550 MB)           | Same, but exercising the viral database path.                                                                       |
+| `test`                  | 2 / 7 GB / 10 h             | `test` (112 MB)             | CI and install verification. Pulls a tiny bundled samplesheet. See [Test Data](test-data.md).                       |
+| `test_viral`            | 2 / 3 GB / 10 h             | `viral` (~550 MB)           | Same, but exercising the viral database path. Same [Test Data](test-data.md).                                       |
 | `low`                   | 4 / 8 GB / 20 h             | `standard8` (~7.5 GB)       | Laptops and small VMs. `low_memory = true`, so Kraken2 reads the DB from disk instead of RAM.                       |
 | `viral`                 | 4 / 8 GB / 20 h             | `viral` (~550 MB)           | Virus-only triage on modest hardware. `min_reads_align = 1`, `sensitive = true`.                                    |
 | `desktop`               | 6 / 24 GB / 12 h            | `pluspfp16` (~16 GB)        | Mid-tier workstation doing routine bacterial + fungal + protozoan triage. Annotation on, de novo off.               |

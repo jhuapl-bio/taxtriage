@@ -48,6 +48,7 @@ After bumping a library version in `assets/heatmap.html`, refresh it from a mach
 
 ```bash
 python scripts/fetch_offline_report_libs.py            # -> assets/offline_report_libs
+python scripts/fetch_offline_report_libs.py --check    # no download: is the folder complete?
 python scripts/fetch_offline_report_libs.py -o mylibs  # or any folder for --offline_report_files
 ```
 
@@ -127,6 +128,24 @@ This matters for closely related organisms (e.g. several near-identical _Salmone
 
 > The View-level dropdown only changes the tables/heatmap/TASS/coverage plots. The Sunburst and Summary views are unaffected. The dropdown is enabled for both JSON and flat (TSV/XLSX) inputs; with flat inputs the species and genus rows are built on the fly when you switch.
 
+### Strain names and indented strains
+
+Many reference genomes have no strain-level taxid, so NCBI files them under the species taxid. In the Strain view such a row would show only the species name and look like the total for the species. The Summary and Table tabs make the difference visible:
+
+- **Strain in brackets.** `Species A (Strain X)` is a strain-level row for the reference genome of Strain X. If the reference does not name a strain and other strains of the species are listed, its accession is shown instead. Hover the brackets for an explanation. The Table tab and data exports have it as the _Reference Strain_ column.
+- **Indented rows (↳).** When the species taxid has a row of its own, the other strains of that species in the same sample are listed right below it, indented. The group sits where its best-placed member would sort, so a strain can appear below a row with a lower score.
+
+```text
+Species A (Strain X)      taxid = species taxid
+ ↳ Species A Strain Y     its own strain taxid
+```
+
+The indent shows the taxonomy only. It does not mean the lower row's reads are part of the row above; for the species total, switch to the Species view. Names, scores and calls are not changed.
+
+**Collapse strains**, above both tables, hides the indented rows. The species row then shows how many are hidden (`▸ +2`); hover the count to list them with their TASS, or click it to open that one species. The count adds `↑` and a score when a hidden strain scores higher than the row above it, and turns red when a hidden strain is high-consequence. Only the two tables change: filters, charts and data exports still use every strain, but a printed report shows the tables as they are on screen. It is off by default, and the choice is remembered in that browser and saved with the exported session state.
+
+Reports built from JSONs made before this feature show no strain in brackets.
+
 ### Roll-up rescue markers
 
 When a strain's own TASS score is **below** the cutoff but its species or genus roll-up **passes**, the heatmap flags it with a corner triangle (◤) so the call is not silently lost:
@@ -142,7 +161,7 @@ The **"Roll up threshold"** checkbox (Strain view only; [Dev mode](#dev-mode)) i
 
 When VF/AMR annotation is present (`--annotate`), an organism can fall **below** the TASS cutoff at the strain, species _and_ genus level, and yet still have one or more Virulence-Factor or AMR genes detected for its genus in that same sample. By default these would be hidden by the score filter, which can mask a real pathogenicity signal.
 
-A **"Show below-cutoff organisms with VF/AMR hits"** checkbox in the Filters sidebar (on by default; visible only when annotations are loaded) brings those organisms back as a **faded, italicised row** marked with a `↓ below cutoff` badge, in both the **Summary → Detections** table and the full **Table** tab. Uncheck it to disable the behaviour.
+A **Below cutoff + VF/AMR** checkbox in the Filters sidebar (on by default; visible only when annotations are loaded) brings those organisms back as a **faded, italicised row** marked with a `↓ below cutoff` badge, in both the **Summary → Detections** table and the full **Table** tab. Uncheck it to disable the behaviour.
 
 Important scoping:
 
@@ -152,7 +171,7 @@ Important scoping:
 
 ### Sub-threshold & novelty-supported organisms
 
-A **"Show sub-threshold & novelty-supported organisms"** checkbox (off by default; shown when novelty data is loaded) re-surfaces two further kinds of hidden row, even in samples that already have passing detections:
+A **Sub-threshold + novelty** checkbox (off by default; shown when novelty data is loaded) re-surfaces two further kinds of hidden row, even in samples that already have passing detections:
 
 - **↓ sub-threshold (aligned)** (blue rail): below the cutoff, but with reference reads aligned.
 - **✦ novelty, no alignment** (orange rail): no reference alignment, but the active novelty backend placed this organism's genus/species in the same sample (the Novelty column shows the matching signal).
@@ -161,9 +180,9 @@ Rows already shown by the VF/AMR toggle are de-duplicated, all sidebar filters a
 
 ### Microbial Category and the PDF (ODR) view
 
-**Microbial Category** is a select box like _Kingdom / Domain_: click it and tick one or more of Primary, Opportunistic, Potential, Commensal and Uncategorized. It opens on **Primary**; untick everything (or **Show all**) to show every category.
+**Category** (microbial category) is a select box like _Kingdom / Domain_: click it and tick one or more of Primary, Opportunistic, Potential, Commensal and Uncategorized. It opens on **Primary**; untick everything (or **Show all**) to show every category.
 
-**PDF (ODR) view** (checkbox just above it) limits every tab to exactly the organisms the per-sample Organism Discovery Report PDF lists: Primary pathogens, plus any category the run enabled with `--show_commensals` / `--show_potentials` / `--show_opportunistics` / `--show_unidentified`, that pass the sample's PDF confidence cutoff. In the Strain view it shows the PDF's exact rows: within a species, the strains that pass on their own TASS (one such strain is shown in place of its species), otherwise the species summary row followed by those strains. The species-level record itself (e.g. _Pseudomonas aeruginosa_ alongside _P. aeruginosa_ PA1) is never a separate row, as in the PDF. The Species and Genus views show every taxon with a PDF row under it. The selection is made when the report is built, by the same code that writes the PDF (`bin/odr_selection.py`), and stored on each record as `ODR Row` / `In ODR`, so the two always agree. While it is on, the PDF's rules replace the Microbial Category selection and the TASS cutoff sliders (both are dimmed); search, sample visibility, kingdom, molecular type and High Consequence still apply. Samples added in the browser from an upload are matched with a JavaScript mirror of the same rules.
+**PDF (ODR) view** (switch just above it) limits every tab to exactly the organisms the per-sample Organism Discovery Report PDF lists: Primary pathogens, plus any category the run enabled with `--show_commensals` / `--show_potentials` / `--show_opportunistics` / `--show_unidentified`, that pass the sample's PDF confidence cutoff. In the Strain view it shows the PDF's exact rows: within a species, the strains that pass on their own TASS (one such strain is shown in place of its species), otherwise the species summary row followed by those strains. The species-level record itself (e.g. _Pseudomonas aeruginosa_ alongside _P. aeruginosa_ PA1) is never a separate row, as in the PDF. The Species and Genus views show every taxon with a PDF row under it. The selection is made when the report is built, by the same code that writes the PDF (`bin/odr_selection.py`), and stored on each record as `ODR Row` / `In ODR`, so the two always agree. While it is on, the PDF's rules replace the Microbial Category selection and the TASS cutoff sliders (both are dimmed); search, sample visibility, kingdom, molecular type and High Consequence still apply. Samples added in the browser from an upload are matched with a JavaScript mirror of the same rules.
 
 ### Right panel and cross-sample charts
 
@@ -491,7 +510,15 @@ instead; rebuild the report (or drop the `.paths.json` files onto it) to use it.
 
 ## TASS Cutoff (per sample type)
 
-The TASS cutoff is **per sample type**, not a single global value. The cutoff slider is pre-populated from the `best_cutoffs` recorded in the input data (the most conservative recommended threshold across loaded samples), drawn from `assets/sampletype_best_thresholds.json` (matched on platform and body site). Moving the slider re-filters every tab live. See [CLI Parameters → `--thresholds_json`](cli-parameters.md#reference-selection-and-assemblies).
+The TASS cutoff is **per sample type**. Each type's slider is pre-populated from the `best_cutoffs` recorded in the input data (the most conservative recommended threshold across loaded samples), drawn from `assets/sampletype_best_thresholds.json` (matched on platform and body site). Moving a slider re-filters every tab live.
+
+When the report has more than one sample type, the panel shows one **Global** slider and keeps the per-type sliders folded below it:
+
+- **Global** sets every sample type to the same cutoff. While the types differ (as they usually do on opening), it shows their range, e.g. `now 59–80`, and changes nothing until you move it.
+- **▸ 3 sample types** unfolds the individual sliders, each showing its current cutoff. The ↺ number beside a type is its recommended cutoff; click it to go back to that value.
+- **Reset** returns every type to its own recommended cutoff.
+
+See [CLI Parameters → `--thresholds_json`](cli-parameters.md#reference-selection-and-assemblies).
 
 ---
 
@@ -533,7 +560,7 @@ Rules can ship with the run: the `--report_flag_*` parameters are baked into the
 
 ## Organism QC flags
 
-Sample QC judges whole samples; **Organism QC** judges individual detections (one organism in one sample) and either **highlights** them or **hides** them from every view. The **Organism QC / Flags** block sits under Sample QC in the right-hand sidebar (with [Dev mode](#dev-mode) on): an **On** switch for the whole rule set, the **Filter Organisms** button that opens the rule builder, and a dropdown that switches the report between:
+Sample QC judges whole samples; **Organism QC** judges individual detections (one organism in one sample) and either **highlights** them or **hides** them from every view. The **Organism QC / Flags** block sits under Sample QC in the right-hand sidebar (with [Dev mode](#dev-mode) on): an **On** switch for the whole rule set, the **Rules** button that opens the rule builder, and a dropdown that switches the report between:
 
 - **Highlight flagged** - every row stays; flagged ones are marked (a rule whose action is _flag & hide it_ still hides its own matches).
 - **Hide flagged** - every flagged row is removed from every chart and table.
@@ -596,6 +623,31 @@ Controls:
 
 Runs with `--index_hopping` (or a samplesheet `index_hopping` column) add _Index Hop …_ columns, a default organism rule `Index Hop Suspect == true → flag`, and a purple _Index hop_ badge in the banner. You can also drop an Illumina index-hopping table (CSV / TSV / XLSX) on the upload zone of any report to compute the same flags in the browser. See [Index Hopping](index-hopping.md#in-the-html-report).
 
+## Adding data to an open report
+
+Open **Data** at the top of the right panel (under _Filters_), or drop files **anywhere on the page**. Several files can go in at once; each is recognised by its content, whichever zone it lands on:
+
+- **Results**: `*.paths.json`, `all.odr.json`, a detections table (`.txt`, `.tsv`, `.csv`, `.xlsx`) or an older interactive report (`.html`)
+- **Novelty** (`all.novelty.json`), **VF/AMR** (`*.annotate_report.tsv` / `.xlsx`) and **index-hopping** tables
+- **Metadata**: a `.csv`, `.tsv` or `.xlsx` with a `sample` (or `sample_name`) column
+
+Nothing changes until you confirm. The **Review import** dialog shows:
+
+- **Totals** before and after: samples, organisms, detections, runs and metadata values.
+- **Files**: what each one holds, and its checks. An error (red) means the file is skipped; a warning (amber) means it is usable but worth a look, e.g. a TASS outside 0–100, coordinates out of range, or sample names that match nothing in the report (with the likely name). Untick a file to leave it out.
+- **Changes by sample**: new, replaced (with the organisms gained and lost), kept or identical. A warning appears when a sample would lose data, e.g. a table replacing a JSON drops its coverage histograms.
+- **Metadata**: every value that changes, old and new.
+- **What stays the same**.
+
+How conflicts are settled:
+
+- A sample already in the report is **replaced**, or **kept** if you choose so. It is never listed twice.
+- When two files hold the same sample, the more detailed one is used (JSON, then report, then table) and the dialog says what the other one had.
+- A blank metadata cell never erases a value. Untick _Overwrite_ to only fill in blanks.
+- Samples that appear only in a metadata file are left out unless you tick the box to add them.
+
+**Cancel** leaves the report untouched. After an import, **Clear uploaded data** and **Clear metadata** (in the Data box) put back exactly what the imports changed. If reading the files or updating the report takes more than 3 seconds, a loading screen covers the page until it is done. **Load State** replaces the whole report, so it asks first and lists the samples you would lose.
+
 ## Older TaxTriage outputs and saved states
 
 The report reads output from earlier pipeline versions, so older runs can be opened in the current report:
@@ -607,13 +659,13 @@ The report reads output from earlier pipeline versions, so older runs can be ope
 | `*.organisms.report.txt` / `.tsv` / `.xlsx`                  | any (1.x – 3.x)   | Detections only, with no coverage histograms or metadata. 1.x tables stored TASS (and coverage) on a 0–1 scale, which is rescaled to 0–100 on load so the cutoffs apply. Species / genus rows are rebuilt in the browser. |
 | PDF or static HTML reports                                   | —                 | No data to import. Use that run's report tables or JSON instead.                                                                                                                                                          |
 
-When a file comes from an older version and loads with limits (for example a rescaled 1.x table), or cannot be read at all, a **dialog** lists each file with the version that produced it, what loaded, and what is missing. A line under the upload status reopens it. Files from current 3.x versions load without a dialog.
+When a file comes from an older version and loads with limits (for example a rescaled 1.x table), or cannot be read at all, the **Review import** dialog says so beside the file, with the version that produced it and what is missing.
 
-**Export State** saves the whole report: data, filters, tab and sub-tab, sample QC and organism QC rules, crossover settings and so on. **Load State** restores it. The saved file records its format (currently 3) and the pipeline version that built the report. Saved states from any earlier report (formats 1 and 2) still load. A state saved by a _newer_ report loads as far as this one can, and a dialog says it is newer. A detections file opened through **Load State** is added through Upload Data instead, and a state file dropped on **Upload Data** points you to Load State.
+**Export State** saves the whole report: data, filters, tab and sub-tab, sample QC and organism QC rules, crossover settings and so on. **Load State** restores it. The saved file records its format (currently 3) and the pipeline version that built the report. Saved states from any earlier report (formats 1 and 2) still load. A state saved by a _newer_ report loads as far as this one can, and a dialog says it is newer. A detections file opened through **Load State** is reviewed and added as data instead, and a state file dropped on its own is opened as a state.
 
 ## Export
 
-One **Export…** button sits under the _Filters_ heading in the right panel (or press <kbd>Ctrl/⌘</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>). It opens a single popup where the first choice is _what_ to take away:
+One **Export** button (the file icon) sits beside the **?** at the top of the right panel (or press <kbd>Ctrl/⌘</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>). It opens a single popup where the first choice is _what_ to take away:
 
 - **Data tables** - the underlying tables from as many tabs as you like, as one file
 - **Report PDF** - the current filtered report as a printable layout
@@ -656,7 +708,7 @@ For the raw material behind it, tick **Detections + Metadata** in the table list
 
 The pivot answers one question at a time. When you want the hits _and_ the sample context in one sheet to slice yourself, export the **Detections + Metadata** table:
 
-1. Click **Export…** under _Filters_ in the right panel (<kbd>Ctrl/⌘</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>).
+1. Click the **Export** icon beside the **?** at the top of the right panel (<kbd>Ctrl/⌘</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>).
 2. Choose **Data tables**.
 3. Under _Summary / Table_, tick **Detections + Metadata**. Untick the other tables if you only want this one.
 4. Pick **Excel workbook** (or the stacked CSV) and download.
@@ -690,6 +742,7 @@ The **Precise (lat/long)** map in Mapping & Geography carries the same button, i
 ## Tooltips and Annotations
 
 - Organism-name cells show a `help` cursor and a detail tooltip on hover (only on the name cell, not other columns).
+- The speech-bubble button beside **Reset** (TASS cutoffs, right panel) turns the hover tooltips on or off.
 - Right-panel / view-level controls carry static tooltips explaining what each option affects.
 - In the Summary table, top TASS scores for a species or genus show a tooltip breaking down the contributing strains.
 - VF / "# gene-hit" cells in the annotation table show a breakdown of the top gene / AMR hit names with counts (active only when protein annotations are present).
@@ -699,7 +752,7 @@ The **Precise (lat/long)** map in Mapping & Geography carries the same button, i
 
 ## Help
 
-The **Help** button in the banner has two options: **Highlight** points out the main parts of the tab you are on and follows you from tab to tab (choose it again to turn it off), and **Guided tour** steps through every tab. The **?** beside _Filters_ explains the right panel. In **Summary → Detections**, **Legend & tips** above the table explains its symbols, badges and colours; it starts collapsed and is printed open in the PDF.
+The **Help** button in the banner has two options: **Highlight** points out the main parts of the tab you are on and follows you from tab to tab (choose it again to turn it off), and **Guided tour** steps through every tab. The **?** beside _Filters_ explains the right panel. In **Summary → Detections**, **Legend & tips** beside the table title explains its symbols, badges and colours; it starts collapsed and is printed open in the PDF.
 
 **Tags: Shapes | Text**, above the Detections table and in the Table tab, sets how the tags beside organism names are shown. _Text_ spells them out. _Shapes_ (the default) collapses each one to a coloured shape, which leaves more room for the name; hovering still gives the details, and **Legend & tips** then shows each shape next to its word.
 

@@ -364,9 +364,9 @@ Reports from unmasked runs look exactly as before.
 - **Hover:** every TASS in the Summary and Table tabs, and every heatmap cell, shows _TASS before → after (change)_, reads and breadth before → after, and whether the call flips at the current cutoff.
 - **Right panel → Masking: before / after** (only when the data has it):
   - _Heatmap TASS_: **Masked (scored)** (default), **Unmasked (before mask)**, or **Change** (masked − unmasked; green = gained with the mask, red = lost). Rows are still selected by the masked TASS and the cutoff.
-  - _Show unmasked TASS in tables_: a small ▴/▾ + the unmasked value after each TASS in the Summary table (green / red when the call flips).
+  - _Unmasked TASS in tables_: a small ▴/▾ + the unmasked value after each TASS in the Summary table (green / red when the call flips).
   - a one-line summary: strains up / down / unchanged, mean change, calls gained / lost at the current cutoffs, organisms only detected without the mask;
-  - **Before / after table**: per-sample summary plus every organism (strain / species / genus) with both TASS, the change, pass/fail before → after, reads and breadth before → after and % not scored; organisms the mask removed are listed as `removed`. Sortable, filterable, CSV export.
+  - **Compare** (before / after table): per-sample summary plus every organism (strain / species / genus) with both TASS, the change, pass/fail before → after, reads and breadth before → after and % not scored; organisms the mask removed are listed as `removed`. Sortable, filterable, CSV export.
 - **Banner:** the region-masking popover gets a _TASS vs unmasked_ column (strains up / down, mean change).
 - The Table tab also lists **TASS (unmasked)**, **TASS Change (mask)**, **Reads (unmasked)** and **Breadth % (unmasked)** with the other masking columns.
 

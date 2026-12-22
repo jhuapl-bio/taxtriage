@@ -71,15 +71,15 @@ A "close relative" means a **different species** with high ANI (needs `--enable_
 
 ### What that looks like
 
-![Vaccinia keeps 88 while the Cowpox decoy drops from 78.6 to 62.0](images/svgs/adaptive_tass_example.svg)
+![Species A keeps its score while its look-alike, Species B, drops from 79.2 to 62.0](images/svgs/adaptive_tass_example.svg)
 
-The real organism keeps its score. The decoy passed the cutoff under TASS (default) only because it borrowed Vaccinia's reads, and adaptive TASS drops it below the cutoff. (Numbers from the prototype scenario; see [Measured effect](#measured-effect).)
+The organism that is really there keeps its score. The look-alike passed the cutoff under TASS (default) only because it borrowed its relative's reads, and adaptive TASS drops it below the cutoff. This is a made-up sample; see [Worked example](#worked-example) for the inputs and some what-ifs.
 
 ### What does _not_ change
 
 - **It is off by default.** Without `--adaptive_tass`, nothing about a run changes.
 - **TASS (default) stays in charge.** It drives every cutoff, filter and pipeline output. The adaptive score is written beside it.
-- **The report can switch.** In the HTML report, **TASS used in report** can show adaptive scores everywhere instead ([details](#in-the-html-report)).
+- **The report can switch.** In the HTML report, **Report uses** can show adaptive scores everywhere instead ([details](#in-the-html-report)).
 - **No MinHash, no adapting.** If the MinHash comparison did not run (for example with `--fast`), the sample keeps the default weights.
 - **The amounts are heuristics.** They have not been fitted on labelled data yet ([Calibration](#calibration)).
 
@@ -91,7 +91,7 @@ The rest of this page is the reference: the exact terms, the formula, parameters
 
 A fixed vector is fitted to "the average sample of this type". It cannot tell the difference between:
 
-- an organism that is alone in a clean sample, and the same numbers sitting next to a near-identical relative (Vaccinia vs Cowpox, _E. coli_ vs _Shigella_), where broad coverage is expected for both and only **unique** (MinHash) support separates them;
+- an organism that is alone in a clean sample, and the same numbers sitting next to a near-identical relative (for example _E. coli_ and _Shigella_), where broad coverage is expected for both and only **unique** (MinHash) support separates them;
 - a dominant organism and a trace call in a complex community, where read count and breadth say less;
 - a single organism and a species/genus roll-up built from several children.
 
@@ -123,21 +123,21 @@ where $\text{ambiguity} = 0.7\cdot\text{competitor share}\cdot\text{ANI severity
 
 With the pipeline's grouping (`--rank genus`) the species is each organism's `subkey` and the sibling group its genus. If `match_paths.py` is run with `--rank species`, the top-level group is used as the species and the `sibling` term is inactive; the choice is recorded as `species_field` / `genus_field` in `metadata.adaptive_tass`.
 
-The shifts and penalty are ported from the `adaptive_tass_weighting` prototype (`adaptive_weighting.py`). They are heuristics, not fitted values; see [Calibration](#calibration).
+The shifts and penalty are heuristics, not fitted values; see [Calibration](#calibration).
 
 ---
 
 ## Parameters
 
-| Parameter                        | Default      | Meaning                                                                                                                                                                                                         |
-| -------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--adaptive_tass`                | `false`      | Also compute the adaptive score.                                                                                                                                                                                |
-| `--adaptive_tass_strength`       | `1.0`        | Scale of every shift and the penalty, 0–1. `0` makes the adaptive score equal the standard score.                                                                                                               |
-| `--adaptive_tass_terms`          | `all`        | Comma-separated subset of `complexity,ani,sibling,low_abundance,rollup`, or `all` / `none`.                                                                                                                     |
-| `--adaptive_tass_base`           | `sampletype` | Starting weights for the adaptive score from the thresholds JSON: `sampletype` (same `type\|platform` entry as the standard score), `platform` (`all\|<platform>`), `global` (`all\|all`, as in the prototype). |
-| `--adaptive_tass_high_ani`       | `null`       | ANI fraction for competitors; `null` = `--ani_threshold`. Needs `--enable_matrix`.                                                                                                                              |
-| `--adaptive_tass_max_penalty`    | `0.35`       | Largest multiplicative mark-down at strength 1 (max 0.9).                                                                                                                                                       |
-| `--adaptive_tass_minhash_relief` | `1`          | How much MinHash support offsets the penalty, 0-1 (1 = original formula, 0 = ambiguity alone).                                                                                                                  |
+| Parameter                        | Default      | Meaning                                                                                                                                                                                    |
+| -------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--adaptive_tass`                | `false`      | Also compute the adaptive score.                                                                                                                                                           |
+| `--adaptive_tass_strength`       | `1.0`        | Scale of every shift and the penalty, 0–1. `0` makes the adaptive score equal the standard score.                                                                                          |
+| `--adaptive_tass_terms`          | `all`        | Comma-separated subset of `complexity,ani,sibling,low_abundance,rollup`, or `all` / `none`.                                                                                                |
+| `--adaptive_tass_base`           | `sampletype` | Starting weights for the adaptive score from the thresholds JSON: `sampletype` (same `type\|platform` entry as the standard score), `platform` (`all\|<platform>`), `global` (`all\|all`). |
+| `--adaptive_tass_high_ani`       | `null`       | ANI fraction for competitors; `null` = `--ani_threshold`. Needs `--enable_matrix`.                                                                                                         |
+| `--adaptive_tass_max_penalty`    | `0.35`       | Largest multiplicative mark-down at strength 1 (max 0.9).                                                                                                                                  |
+| `--adaptive_tass_minhash_relief` | `1`          | How much MinHash support offsets the penalty, 0-1 (1 = original formula, 0 = ambiguity alone).                                                                                             |
 
 Out-of-range values stop the run immediately with a message (they are never silently clamped).
 
@@ -158,12 +158,12 @@ Nothing is removed or renamed, and every existing value is what a run without `-
 
 When any sample was run with `--adaptive_tass`, the report shows an **Adaptive TASS** section in the right-hand filter panel:
 
-- **TASS used in report**: `TASS (default)` or `Adaptive TASS`. This applies to the **whole report**: every tab, table, chart, filter, cutoff check, species / genus roll-up and data export uses the chosen score. With `Adaptive TASS`, each organism that has an adaptive score uses it; organisms (or samples) without one keep TASS (default). The cutoffs do not change (the suggested cutoff shift is never applied). An **Adaptive TASS** pill shows in the banner while it is in use (click it for the comparison). Saved sessions remember the choice; the records inside a session file are always stored with TASS (default).
-- **Heatmap: show change (adaptive − default)**: colours the heatmap (Value = TASS Score) by the difference. A masking before / after heatmap view, when present, turns this off and is always computed on TASS (default).
-- **Show adaptive TASS beside TASS in tables** (or **Show TASS (default) beside TASS** while adaptive is in use): a small chip with the other score after each TASS in the Summary table (`A▴/A▾` = adaptive, `D▴/D▾` = default), green / red when that score would flip the call at the current cutoff.
+- **Report uses**: `TASS (default)` or `Adaptive TASS`. This applies to the **whole report**: every tab, table, chart, filter, cutoff check, species / genus roll-up and data export uses the chosen score. With `Adaptive TASS`, each organism that has an adaptive score uses it; organisms (or samples) without one keep TASS (default). The cutoffs do not change (the suggested cutoff shift is never applied). An **Adaptive TASS** pill shows in the banner while it is in use (click it for the comparison). Saved sessions remember the choice; the records inside a session file are always stored with TASS (default).
+- **Change in heatmap**: colours the heatmap (Value = TASS Score) by the difference. A masking before / after heatmap view, when present, turns this off and is always computed on TASS (default).
+- **Adaptive TASS in tables** (or **TASS (default) in tables** while adaptive is in use): a small chip with the other score after each TASS in the Summary table (`A▴/A▾` = adaptive, `D▴/D▾` = default), green / red when that score would flip the call at the current cutoff.
 - **Hover**: any TASS in the Summary or Table tab, or a heatmap cell, shows both scores (marking the one in use), the ambiguity mark-down and the reasons.
-- A one-line summary: how many strains score higher / lower adaptively, and how many calls adaptive TASS adds or drops at the current cutoffs.
-- **Adaptive vs TASS (default)** opens a comparison: what the adaptive terms do, per-sample settings and change counts, a scatter of TASS (default) (x) against adaptive (y) with the cutoff, and a sortable table (pass / fail under each score, ambiguity mark-down, suggested cutoff shift, reasons) with CSV export.
+- **What changed** (click to open): how many strains score higher / lower adaptively, and how many calls adaptive TASS adds or drops at the current cutoffs.
+- **Compare** opens a comparison: what the adaptive terms do, per-sample settings and change counts, a scatter of TASS (default) (x) against adaptive (y) with the cutoff, and a sortable table (pass / fail under each score, ambiguity mark-down, suggested cutoff shift, reasons) with CSV export.
 
 The Table tab also gets **TASS (adaptive)**, **TASS Change (adaptive)**, **Adaptive Penalty**, **Adaptive Cutoff Shift** and **Adaptive Reasons** columns. Samples run without the flag have none of these values, and the section is hidden when no sample has them.
 
@@ -175,14 +175,14 @@ python bin/adaptive_tass.py summarize results/alignment/<sample>.paths.json --le
 
 ### Cutoffs are not moved
 
-The prototype also raises or lowers the pass/fail cutoff per organism. That shift is computed and reported (`cutoff_shift`, in TASS points) but **not applied**: the report keeps the sample's usual cutoff. It is there to be calibrated first.
+The adaptive layer also works out how much the pass/fail cutoff could move for each organism. That shift is computed and reported (`cutoff_shift`, in TASS points) but **not applied**: the report keeps the sample's usual cutoff. It is there to be calibrated first.
 
 ---
 
 ## Safety rails
 
 - Off by default; when off, `match_paths.py` never imports the module and the task script is byte-identical.
-- On or off, the standard `tass_score` of every organism is identical (checked on `Miseq_Run_A`: 34/34 organisms, every other output field unchanged).
+- On or off, the standard `tass_score` of every organism is identical.
 - `strength 0` and `terms none` make the adaptive score equal the standard score (tested).
 - Adapted weights are checked on every organism: finite, non-negative, core total unchanged, non-core weights untouched.
 - If the MinHash reference comparison did not run, the whole sample keeps its static weights (`metadata.adaptive_tass.reason`), because every shift and the penalty depend on it.
@@ -191,16 +191,44 @@ The prototype also raises or lowers the pass/fail cutoff per organism. That shif
 
 ---
 
-## Measured effect
+## Worked example
 
-Replays of the bundled Kraken2 test samples (`Nanopore_Run_A`, stool / ONT and `Miseq_Run_A`, nasal / Illumina) with the pipeline's own `ALIGNMENT_PER_SAMPLE` inputs:
+A made-up sample, scored with TaxTriage's real formula. The inputs are invented to show the behaviour; they are not measurements of accuracy.
 
-- Without `--adaptive_tass`: output identical to the unmodified code.
-- `--adaptive_tass --adaptive_tass_strength 0`: every TASS identical; only the audit fields are added.
-- `--adaptive_tass`: the standard TASS equals the static run's TASS for 33/33 and 34/34 organisms. Without an ANI matrix the changes are small (complexity / low-abundance / roll-up terms only): most organisms move < 1 point, the largest −5.7 (a minor _E. coli_ O157:H7 strain with weak MinHash support, 70.7 → 65.0, which crosses the stool/ONT strain cutoff of 69.6).
-- With a high-ANI pair injected into the ANI matrix (_E. coli_ ↔ _Salmonella_ at 0.975, a stand-in for _E. coli_ / _Shigella_), the weakly unique members of the pair drop 8–17 points and the reasons name the competitor.
+| Organism      | Situation                                 | Reads  | Breadth | Gini | MinHash |
+| ------------- | ----------------------------------------- | ------ | ------- | ---- | ------- |
+| **Species A** | Really present                            | 12,000 | 0.85    | 0.86 | 0.92    |
+| **Species B** | Look-alike of A: same genus, ANI 0.98     | 9,000  | 0.80    | 0.84 | 0.18    |
+| **Species C** | Really present, unrelated                 | 5,000  | 0.82    | 0.80 | 0.90    |
+| **Species D** | Trace call, unrelated (1.1% of the reads) | 300    | 0.30    | 0.70 | 0.90    |
 
-On the prototype's own scenarios, scored with TaxTriage's real formula and the `all|all` weights: the Cowpox decoy next to Vaccinia goes from 78.6 (passes 75) to 62.0 while Vaccinia stays at 88; the _Shigella_ decoy in a complex stool sample drops the most while _E. coli_ and _Salmonella_ are unchanged.
+With illustrative weights (breadth 31%, MinHash 13%, Gini 52%, other 4%), a cutoff of 75 and the default adaptive settings:
+
+| Organism      | TASS (default) | Adaptive TASS | What happened                                                                                    |
+| ------------- | -------------- | ------------- | ------------------------------------------------------------------------------------------------ |
+| **Species A** | 88.6 (pass)    | 88.8 (pass)   | Has a close relative, but its own unique evidence is strong.                                     |
+| **Species B** | 79.2 (pass)    | 62.0 (fail)   | Weights move from breadth to MinHash, where it is weak, then the look-alike check takes off 12%. |
+| **Species C** | 85.4 (pass)    | 85.5 (pass)   | No relative in the sample; almost no change.                                                     |
+| **Species D** | 68.8 (fail)    | 70.8 (fail)   | Rare, so distinctive evidence counts for more. It gains 2 points but the call does not change.   |
+
+### What if?
+
+Changing one thing at a time shows what drives the result for **Species B**:
+
+| Change                                                      | TASS (default) | Adaptive TASS |
+| ----------------------------------------------------------- | -------------- | ------------- |
+| None (as above)                                             | 79.2           | 62.0          |
+| No ANI matrix (`--enable_matrix` off): same-genus term only | 79.2           | 72.6          |
+| Half strength (`--adaptive_tass_strength 0.5`)              | 79.2           | 70.1          |
+| Strength 0                                                  | 79.2           | 79.2          |
+| Species A is not in the sample                              | 79.2           | 79.2          |
+| Species B has strong unique evidence (MinHash 0.90)         | 86.5           | 86.7          |
+
+The last two rows matter most: a close relative that is really present keeps its score, and nothing is marked down unless a relative is there. The other side of this is that adaptive TASS cannot catch a false call whose true source was not detected.
+
+**Two strains of one species.** Strains scoring 85.5 and 82.5 with ANI 0.99 to each other stay at 85.5 and 82.5, because strains of the same species never compete.
+
+These numbers are checked by `test_docs_worked_example` in `bin/test_adaptive_tass.py`.
 
 ---
 

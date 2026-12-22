@@ -266,7 +266,7 @@
       tips: [
         "Click a sample's swatch to recolour it consistently across every tab.",
         "Toggle a sample off to drop it from all views at once.",
-        "Export Report PDF (top of the panel) captures the current filtered state.",
+        "Export (the icon beside Filters, top of the panel) captures the current filtered state.",
       ],
     },
     {
@@ -606,7 +606,9 @@
       return built && dim.classList.contains("show");
     }
     // first selector that exists (visible preferred); sel may be string or array
-    function resolve(sel) {
+    function resolve(sel, openBox) {
+      const box = openBox && document.querySelector(openBox); // a collapsed <details> to open first
+      if (box) box.open = true;
       if (!sel) return null;
       const list = Array.isArray(sel) ? sel : [sel];
       for (const s of list) {
@@ -661,7 +663,7 @@
       const s = steps[idx];
       if (!s) return;
       clearTarget();
-      target = resolve(s.sel);
+      target = resolve(s.sel, s.open);
       if (target) {
         target.classList.add("hs-target");
         try {
@@ -932,7 +934,7 @@
     ],
   };
 
-  // ── Right-panel walkthrough (the inline "?" button next to Export Report) ──
+  // ── Right-panel walkthrough (the inline "?" button next to Export) ──
   const SIDEBAR_STEPS = [
     {
       sel: ["#export-btn", "#sidebar h3"],
@@ -940,6 +942,28 @@
       title: "Filters & Export",
       desc: "This right panel drives the entire report. <b>Export</b> opens one popup where you choose what to take away: the data tables from any combination of tabs, or the current filtered state as a printable PDF.",
       tips: ["Every filter you set here applies across all tabs at once."],
+    },
+    {
+      sel: ["#upload-zone", "#data-io"],
+      open: "#data-io",
+      icon: "fa-file-import",
+      title: "Upload data and metadata",
+      desc: "Open <b>Data</b> to add results (<code>all.odr.json</code>, <code>.paths.json</code>, tables, an older report) or a metadata sheet. You can also drop files anywhere on the page. A preview lists what is new, replaced and unchanged, plus any problems, before you confirm.",
+      tips: [
+        "Drop several files at once: each one is recognised by its content.",
+        "Clear uploaded data / Clear metadata put the report back as it was.",
+      ],
+    },
+    {
+      sel: ["#state-io-row", "#data-io"],
+      open: "#data-io",
+      icon: "fa-floppy-disk",
+      title: "Save / load state",
+      desc: "<b>Export State</b> saves a self-contained snapshot of the current data <em>and</em> every filter, grouping and colour choice as a JSON file. <b>Load State</b> reopens one to return to exactly this view.",
+      tips: [
+        "Great for sharing an annotated view with a colleague.",
+        "State files reload offline — no pipeline rerun needed.",
+      ],
     },
     {
       sel: ["#filter-search-box", "#filter-text"],
@@ -953,7 +977,7 @@
       icon: "fa-crosshairs",
       title: "Confidence cutoff",
       desc: "Set the minimum TASS score. Detections below the cutoff drop out of every view.",
-      tips: ["Per-sample-type cutoffs can be set independently."],
+      tips: ["With several sample types, Global sets them all; unfold the list below it to set each one."],
     },
     {
       dev: true, // only while Dev mode is on
@@ -970,7 +994,7 @@
       sel: ["#filter-odr-row", "#filter-mc-wrap", "#filter-kingdom-wrap"],
       icon: "fa-filter",
       title: "More filters",
-      desc: "Narrow by microbial category, kingdom or high-consequence organisms only. 'PDF (ODR) view' shows only what the per-sample PDF lists.",
+      desc: "Narrow by microbial category, kingdom or high threat priority (high-consequence) organisms only. 'PDF (ODR) view' shows only what the per-sample PDF lists.",
       tips: [],
     },
     {
@@ -1005,26 +1029,6 @@
       tips: [
         "Use the search box above the list to find a sample fast.",
         "Page through long sample lists with the ‹ › arrows.",
-      ],
-    },
-    {
-      sel: ["#upload-zone", "#file-upload-input"],
-      icon: "fa-file-arrow-up",
-      title: "Load run data (JSON)",
-      desc: "Drop or browse for <code>all.samples.json</code>, <code>.paths.json</code>, <code>.xlsx</code>, <code>.tsv</code> or <code>.txt</code> files to load a run into this report. A metadata CSV can be added just below to enrich sample fields.",
-      tips: [
-        "Loaded data merges into the current view — filters still apply.",
-        "Clear uploaded data to return to the bundled run.",
-      ],
-    },
-    {
-      sel: ["#state-io-row", "#state-load-input"],
-      icon: "fa-floppy-disk",
-      title: "Save / load state",
-      desc: "<b>Export State</b> saves a self-contained snapshot of the current data <em>and</em> every filter, grouping and colour choice as a JSON file. <b>Load State</b> reopens one to return to exactly this view.",
-      tips: [
-        "Great for sharing an annotated view with a colleague.",
-        "State files reload offline — no pipeline rerun needed.",
       ],
     },
   ];
@@ -1096,7 +1100,7 @@
         elTips.innerHTML = [
           "Search by sample or organism (regex supported).",
           "A sample's colour swatch sets its colour everywhere.",
-          "Export Report PDF captures the current filtered state.",
+          "Export (the icon beside Filters) captures the current filtered state.",
         ]
           .map((t) => `<li>${t}</li>`)
           .join("");

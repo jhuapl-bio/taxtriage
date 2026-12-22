@@ -12,11 +12,11 @@ This page covers the three rescue toggles, the differentiating UI each uses, and
 
 All three live in the report sidebar. The roll-up toggle is shown in [Dev mode](interactive-report.md#dev-mode); the other two appear under the filter controls when the run has the data they need. They are independent and can be combined, rows surfaced by more then one gets de-duplicated.
 
-| Toggle (sidebar label)                                                      | Default | What it surfaces                                                                                                                                                                             |
-| --------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Roll up threshold** (`filter-rollup`)                                     | off     | A strain kept visible when its parent **species or genus aggregate** passes the cutoff, even though the strain's own score does not.                                                         |
-| **Show below-cutoff organisms with VF/AMR hits** (`filter-below-vfamr`)     | off     | A below-cutoff organism whose **genus has a Virulence-Factor or AMR gene hit** in the same sample. Requires `--annotate`.                                                                    |
-| **Show sub-threshold & novelty-supported organisms** (`filter-novelty-sub`) | off     | Below-cutoff organisms that still have **reference alignments**, and no-alignment organisms with a **genus/species novelty hit** in the same sample. Shown whenever novelty data is present. |
+| Toggle (sidebar label)                             | Default | What it surfaces                                                                                                                                                                             |
+| -------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Roll up threshold** (`filter-rollup`)            | off     | A strain kept visible when its parent **species or genus aggregate** passes the cutoff, even though the strain's own score does not.                                                         |
+| **Below cutoff + VF/AMR** (`filter-below-vfamr`)   | off     | A below-cutoff organism whose **genus has a Virulence-Factor or AMR gene hit** in the same sample. Requires `--annotate`.                                                                    |
+| **Sub-threshold + novelty** (`filter-novelty-sub`) | off     | Below-cutoff organisms that still have **reference alignments**, and no-alignment organisms with a **genus/species novelty hit** in the same sample. Shown whenever novelty data is present. |
 
 ### 1. Threshold roll-up
 

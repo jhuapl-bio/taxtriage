@@ -61,7 +61,7 @@
      x="40"
      y="100"
      class="h"
-     id="text617">Nanopore_Run_A — 42 placeable hits → cutoff = 2</text>
+     id="text617">Long-read sample — 42 placeable hits → cutoff = 2</text>
   <!-- baseline y=260, bars upward; x from 60 -->
   <g
      id="g651">
@@ -184,12 +184,12 @@
        class="ax"
        id="text649">8 candidates surface (max group = 5 hits)</text>
   </g>
-  <!-- RIGHT: Miseq -->
+  <!-- RIGHT: short-read sample -->
   <text
      x="560"
      y="100"
      class="h"
-     id="text653">Miseq_Run_A — 5,833 placeable hits → cutoff = 12</text>
+     id="text653">Short-read sample — 5,833 placeable hits → cutoff = 12</text>
   <g
      id="g681">
     <!-- representative tall bars, scale compressed: show several above 12 and a tail below -->

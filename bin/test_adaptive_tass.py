@@ -102,6 +102,32 @@ def complex_stool():
 STOOL_ANI = {"562": {"623": 0.965, "28901": 0.82}, "623": {"28901": 0.81}}
 
 
+# Made-up sample in docs/adaptive-tass.md "Worked example": A is present, B is its look-alike.
+def docs_sample(b_minhash=0.18, with_a=True):
+    a = [strain("A", "Species A", "A", "G1", 12000, 0.85, 0.86, 0.92)] if with_a else []
+    return a + [strain("B", "Species B", "B", "G1", 9000, 0.80, 0.84, b_minhash),
+                strain("C", "Species C", "C", "G2", 5000, 0.82, 0.80, 0.90),
+                strain("D", "Species D", "D", "G3", 300, 0.30, 0.70, 0.90)]
+
+
+def test_docs_worked_example():
+    """Keep the numbers in docs/adaptive-tass.md true; update both together."""
+    ani = {"A": {"B": 0.98}}
+
+    def scores(strains, matrix, **cfg):
+        return {k: (round(d, 1), round(a, 1)) for k, (d, a) in run_strains(strains, matrix, **cfg)[0].items()}
+
+    assert scores(docs_sample(), ani) == {"A": (88.6, 88.8), "B": (79.2, 62.0), "C": (85.4, 85.5), "D": (68.8, 70.8)}
+    assert scores(docs_sample(), {})["B"] == (79.2, 72.6)
+    assert scores(docs_sample(), ani, strength=0.5)["B"] == (79.2, 70.1)
+    assert scores(docs_sample(), ani, strength=0.0)["B"] == (79.2, 79.2)
+    assert scores(docs_sample(with_a=False), {})["B"] == (79.2, 79.2)
+    assert scores(docs_sample(b_minhash=0.90), ani)["B"] == (86.5, 86.7)
+    same = [strain("A1", "Strain 1", "A", "G1", 7000, 0.85, 0.86, 0.60),
+            strain("A2", "Strain 2", "A", "G1", 5000, 0.80, 0.84, 0.50)]
+    assert scores(same, {"A1": {"A2": 0.99}}) == {"A1": (85.5, 85.5), "A2": (82.5, 82.5)}
+
+
 # ── configuration ──────────────────────────────────────────────────────────
 def test_parse_terms():
     assert at.parse_terms(None) == at.TERMS

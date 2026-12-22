@@ -34,3 +34,34 @@ const ttTagStyle = (function () {
   });
   return { get: () => style, set };
 })();
+
+/* Detections "Legend & tips": the switch sits in the table title, its text below it. */
+(function () {
+  const btn = document.getElementById("sum-det-legend-btn");
+  const body = document.getElementById("sum-det-legend");
+  if (!btn || !body) return;
+  btn.addEventListener("click", () => {
+    body.hidden = !body.hidden;
+    btn.setAttribute("aria-expanded", String(!body.hidden));
+  });
+})();
+
+/* Right-panel section bands: alternate white / grey over the sections that are
+   actually shown. CSS :nth-child would also count the hidden ones (adaptive TASS,
+   masking and Dev mode come and go), giving two greys in a row. */
+(function () {
+  const secs = Array.from(document.querySelectorAll("#sidebar .sb-sec"));
+  if (!secs.length) return;
+  const paint = () => {
+    let i = 0;
+    secs.forEach((s) => {
+      if (s.offsetParent === null && getComputedStyle(s).display === "none") return;
+      const alt = i++ % 2 === 1;
+      if (s.classList.contains("alt") !== alt) s.classList.toggle("alt", alt);
+    });
+  };
+  paint();
+  const mo = new MutationObserver(paint);
+  secs.forEach((s) => mo.observe(s, { attributes: true, attributeFilter: ["hidden", "style"] }));
+  mo.observe(document.body, { attributes: true, attributeFilter: ["class"] }); // Dev mode
+})();

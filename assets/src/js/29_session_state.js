@@ -59,6 +59,8 @@
     // Rewrite the BOOT baseline so the well-tested clearUploadedData() /
     // _applyMetaRecords() restore paths rebuild from the *new* data rather
     // than resurrecting the original report.
+    // A new dataset: earlier imports have nothing left to undo.
+    if (window._clearUploadBuffers) window._clearUploadBuffers();
     BOOT.records = Array.isArray(b.records) ? b.records : [];
     BOOT.all_cols = Array.isArray(b.all_cols) ? b.all_cols : [];
     BOOT.numeric_cols = Array.isArray(b.numeric_cols) ? b.numeric_cols : [];
@@ -202,6 +204,9 @@
       if (typeof ttTagStyle !== "undefined") app.tagStyle = ttTagStyle.get();
     } catch (e) {}
     try {
+      if (typeof ttCollapseStrains !== "undefined") app.collapseStrains = ttCollapseStrains.get();
+    } catch (e) {}
+    try {
       app.sortCol = sortCol;
       app.sortAsc = sortAsc;
     } catch (e) {}
@@ -291,6 +296,11 @@
     } catch (e) {}
     try {
       if (typeof ttTagStyle !== "undefined" && app.tagStyle) ttTagStyle.set(app.tagStyle);
+    } catch (e) {}
+    try {
+      // false = no redraw here: the restore draws everything once at the end.
+      if (typeof ttCollapseStrains !== "undefined" && typeof app.collapseStrains === "boolean")
+        ttCollapseStrains.set(app.collapseStrains, false);
     } catch (e) {}
     // Restore before the first redraw so the map draws with group colours on
     // the very first paint rather than flashing per-sample colours first.
@@ -514,7 +524,7 @@
           lead: "Load State opens a saved report state (.json) or an older TaxTriage interactive report (.html).",
         });
     };
-    reader.onload = function (e) {
+    reader.onload = async function (e) {
       var state;
       try {
         if (isHtml) {
@@ -542,10 +552,22 @@
         return;
       }
       var fmt = state && state.__taxtriage_state__ ? Number(state.version) || 1 : 0;
+      // Everything shown now is replaced: ask first (66_import_review.js).
+      if (state && typeof ttImportConfirmState === "function") {
+        if (!(await ttImportConfirmState(f.name, state.boot || state))) {
+          _ttSetStateStatus("Load cancelled. Nothing changed.", false);
+          return;
+        }
+      }
+      var wait =
+        typeof ttSlowOverlay === "function" ? ttSlowOverlay("Loading " + f.name + "…") : { done: function () {} };
+      if (typeof ttNextPaint === "function") await ttNextPaint();
       var supported = typeof TT_STATE_FORMAT !== "undefined" ? TT_STATE_FORMAT : 3;
       try {
         window.ttLoadState(state);
+        wait.done();
       } catch (err) {
+        wait.done();
         return fail(
           (err && err.message ? err.message : String(err)) +
             (fmt > supported
@@ -554,6 +576,7 @@
         );
       }
       _ttSetStateStatus("✓ " + (isHtml ? "Report data" : "State") + " loaded from " + f.name + ".", false);
+      if (typeof ttImportNote === "function") ttImportNote("Loaded " + f.name + ".", "ok");
       // Tell the user when the file is newer than this report, or old.
       var entries = [];
       if (fmt > supported) {
@@ -608,7 +631,7 @@
       "TaxTriage Interactive Report</div>" +
       '<div style="padding:18px;color:#334;line-height:1.5;font-size:.92em">' +
       '<p style="margin:0 0 14px">Choose how to start. You can change the data source at any ' +
-      "time from the <b>Upload Data</b> panel in the sidebar.</p>" +
+      "time from <b>Data</b>, at the top of the right panel.</p>" +
       '<div style="display:flex;flex-direction:column;gap:10px">' +
       '<button id="tt-pages-demo" style="width:100%;padding:.7em;font-size:.95em;border:none;' +
       'border-radius:8px;background:#1565c0;color:#fff;cursor:pointer;font-weight:700">' +
@@ -685,6 +708,8 @@
     if (upBtn)
       upBtn.addEventListener("click", function () {
         startEmpty(function () {
+          var box = document.getElementById("data-io");
+          if (box) box.open = true;
           var zone = document.getElementById("upload-zone");
           if (zone && zone.scrollIntoView) zone.scrollIntoView({ behavior: "smooth", block: "center" });
           // Open the picker in the same task as the user's click. The previous

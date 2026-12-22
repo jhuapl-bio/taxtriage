@@ -1300,7 +1300,7 @@ function _renderSummaryTable(fd) {
   // sort has scattered them. Plain reassignment — _placeVfamrExtraRows returns
   // the SAME array when there is nothing to move, so clearing `rows` in place
   // and re-pushing emptied both references and blanked the whole table.
-  rows = _placeVfamrExtraRows(rows, grouped);
+  rows = _placeVfamrExtraRows(ttFamilyOrder(rows), grouped);
 
   // Pagination over the (optionally grouped) row list
   const pageSize = _sumPageSize();
@@ -1401,9 +1401,9 @@ function _renderSummaryTable(fd) {
         typeof ttHmpRowClass === "function" && ttHmpRowClass(r) ? " " + ttHmpRowClass(r) : ""
       }">` +
       `<td style="position:relative;padding-right:70px;padding-left:4px;white-space:nowrap;overflow:hidden;">` +
-      `<span style="display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;max-width:100%">${_orgBadges(
+      `<span style="display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;max-width:100%">${ttFamilyIndentHTML(
         r,
-      )}<i>${r["Detected Organism"] || ""}</i>${_ncbiLink(r)}${_oflagBadge}${
+      )}${_orgBadges(r)}<i>${r["Detected Organism"] || ""}</i>${ttRefStrainHTML(r)}${_ncbiLink(r)}${_oflagBadge}${
         typeof ttHopBadgesHTML === "function" ? ttHopBadgesHTML(r) : ""
       }${typeof ttCtBadgeHTML === "function" ? ttCtBadgeHTML(r) : ""}${
         typeof ttPosCtlBadgeHTML === "function" ? ttPosCtlBadgeHTML(r) : ""
@@ -3281,7 +3281,7 @@ function _belowCutoffBadgeHTML(r) {
   return (
     `<span class="below-cutoff-badge" title="TASS ${sc} is below the cutoff (${thr}) — hidden by score, ` +
     `but shown because VF/AMR genes were detected for this organism's genus in this sample. ` +
-    `Uncheck &quot;Show below-cutoff organisms with VF/AMR hits&quot; to hide.">&#x2193; below cutoff</span>`
+    `Uncheck &quot;Below cutoff + VF/AMR&quot; to hide.">&#x2193; below cutoff</span>`
   );
 }
 

@@ -128,6 +128,8 @@ nextflow run https://github.com/jhuapl-bio/taxtriage \
   -resume
 ```
 
+This runs four small simulated samples. See [Test Data](docs/test-data.md) for what is in them and the results to expect.
+
 For SingularityCE, replace `docker` with `singularity`.
 
 ```bash

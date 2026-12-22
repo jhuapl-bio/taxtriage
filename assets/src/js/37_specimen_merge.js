@@ -385,8 +385,7 @@
     if (tog) {
       const on = typeof specimenMergeEnabled !== "undefined" && specimenMergeEnabled;
       tog.textContent = "Merge: " + (on ? "On" : "Off");
-      tog.style.background = on ? "#1565c0" : "#fff";
-      tog.style.color = on ? "#fff" : "#1565c0";
+      tog.classList.toggle("on", on);
       tog.style.opacity = grouped ? "1" : "0.75";
       // Hover explanation is provided by the richer showTip tooltip wired in
       // wire() (_mergeToggleTip); no native title attribute needed here.
@@ -397,7 +396,8 @@
       const groups = typeof specimenGroups === "function" ? specimenGroups() : new Map();
       const nSpec = groups.size;
       const nMerged = Array.from(groups.values()).filter((m) => m.length > 1).length;
-      cnt.textContent = nMerged ? `${nSpec} specimen(s), ${nMerged} merged` : `${samples.length} sample(s)`;
+      // The sample count is already shown above the list.
+      cnt.textContent = nMerged ? `${nSpec} specimen(s), ${nMerged} merged` : "";
     }
     if (typeof _ensureSpecimenColors === "function") _ensureSpecimenColors();
     _annotateSidebar();

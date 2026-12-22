@@ -1375,6 +1375,21 @@ function _renameSample(oldName, newName) {
     }
   }
 
+  // Per-sample records keyed by name. Left under the old name they keep it alive
+  // as an empty sample (_allSampleIds() reads both). Renaming onto an existing
+  // sample keeps that sample's values and fills its gaps.
+  const _bags = new Set([SAMPLE_META, BOOT && BOOT.sample_meta]);
+  _bags.add(NOVELTY && NOVELTY.samples).add(BOOT && BOOT.novelty && BOOT.novelty.samples);
+  _bags.forEach((bag) => {
+    if (!bag || !bag[oldName]) return;
+    if (!bag[newName]) bag[newName] = bag[oldName];
+    else if (bag === SAMPLE_META)
+      Object.entries(bag[oldName]).forEach(([k, v]) => bag[newName][k] == null && (bag[newName][k] = v));
+    delete bag[oldName];
+  });
+  if (SAMPLE_META[newName]) SAMPLE_META[newName].sample_name = newName;
+  if (typeof _noteSampleMetaChanged === "function") _noteSampleMetaChanged();
+
   // Mirror the rename into the upload buffers so that the next file
   // drop (which calls _mergeAndRedraw → DATA = BOOT + _uploadedRows)
   // doesn't resurrect the OLD name from the buffers.
