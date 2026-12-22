@@ -32,6 +32,7 @@ The final analysis output is an **Organism Discovery Report (ODR)** - 2 files (a
 | ----------------------------------------------- | ---------------------------------------------------------------------------------- |
 | [Installation](installation.md)                 | Install Nextflow, Docker, and Singularity                                          |
 | [Quick Start](quick-start.md)                   | Run your first test pipeline in minutes                                            |
+| [Test Data](test-data.md)                       | What is in the `test` profile samples, and the results to expect                   |
 | [Samplesheet](samplesheet.md)                   | Format and prepare your input samplesheet                                          |
 | [Running the Pipeline](running-the-pipeline.md) | Commands, profiles, and execution modes                                            |
 | [CLI Parameters](cli-parameters.md)             | Full reference for all pipeline parameters                                         |
