@@ -92,33 +92,38 @@
         title="Every score, cutoff check and view in this report uses TASS re-weighted in the Weight Explorer (same cutoffs). Click to open the explorer and revert."
         ><i class="fas fa-weight-hanging" aria-hidden="true"></i><span>Re-weighted TASS</span></span
       >
-      <button id="pipeline-info-btn" type="button" aria-label="Show pipeline run metadata">
+      <button id="pipeline-info-btn" type="button" aria-label="Run info — open the Admin dialog">
         <i class="fas fa-circle-info"></i><span class="info-btn-label">Run info</span>
       </button>
       <button
-        id="helpmode-btn"
+        id="help-menu-btn"
         type="button"
-        title="Help mode — show a help panel for whatever tab you're on"
-        aria-label="Toggle per-tab help mode"
-        aria-pressed="false"
+        aria-label="Help"
+        aria-haspopup="menu"
+        aria-expanded="false"
+        aria-controls="help-menu"
       >
-        <i class="fas fa-circle-info"></i><span class="help-btn-label">Help mode</span>
+        <i class="fas fa-circle-question"></i><span class="help-btn-label">Help</span>
+        <i class="fas fa-caret-down" aria-hidden="true"></i>
       </button>
-      <button
-        id="help-btn"
-        type="button"
-        title="Take the guided tour — learn what every tab does and how to drive them"
-        aria-label="Open the guided help tutorial"
-      >
-        <i class="fas fa-graduation-cap"></i><span class="help-btn-label">Guided tour</span>
+    </div>
+    <!-- Help menu: outside #banner so nothing on the page can draw over it (36_guided_help_tour.js) -->
+    <div id="help-menu" role="menu" aria-labelledby="help-menu-btn" hidden>
+      <button id="helpmode-btn" type="button" role="menuitemcheckbox" aria-checked="false">
+        <i class="fas fa-highlighter" aria-hidden="true"></i>
+        <span><b>Highlight</b><small>Point out the parts of the current tab</small></span>
+      </button>
+      <button id="help-btn" type="button" role="menuitem">
+        <i class="fas fa-graduation-cap" aria-hidden="true"></i>
+        <span><b>Guided tour</b><small>Step through every tab and what it does</small></span>
       </button>
     </div>
 
-    <!-- ── Per-tab contextual help panel (driven by Help mode) ── -->
+    <!-- ── Per-tab contextual help panel (driven by Help → Highlight) ── -->
     <aside id="tab-help-panel" aria-hidden="true" aria-live="polite">
       <div id="tab-help-head">
-        <span id="tab-help-eyebrow"><i class="fas fa-circle-info"></i> Help mode</span>
-        <button id="tab-help-close" type="button" title="Turn off help mode" aria-label="Close help panel">
+        <span id="tab-help-eyebrow"><i class="fas fa-highlighter"></i> Highlight</span>
+        <button id="tab-help-close" type="button" title="Turn off Highlight" aria-label="Close help panel">
           &times;
         </button>
       </div>
@@ -343,129 +348,158 @@
                   ⓘ
                 </button>
               </div>
-              <div style="font-size: 0.75rem; color: #6c757d; margin-bottom: 0.5em">
-                Organisms across the run (respects sidebar filters). Click a column header to sort · click a row to pin
-                for comparison.
-                <span style="color: #cc0000">●</span> = high-consequence pathogen ·
-                <span style="color: #1565c0; font-weight: 600">Ⓓ</span>/<span style="color: #6a1b9a; font-weight: 600"
-                  >Ⓡ</span
-                >
-                = DNA / RNA ·
-                <span id="sum-ct-legend" hidden
-                  ><span class="ct-mark" aria-hidden="true"><i class="fas fa-right-left"></i> crossover?</span> /
-                  <span class="ct-mark ct-bg" aria-hidden="true"><i class="fas fa-flask"></i> background?</span> =
-                  possible crossover from another sample / background also in the negative control ·
-                  <i class="fas fa-arrow-right-from-bracket ct-src-mark" aria-hidden="true"></i> = possible source ·
-                  hover for details ·
-                </span>
-                <span id="sum-hop-legend" hidden
-                  ><i class="fas fa-shuffle hop-sus-mark" aria-hidden="true"></i> = possible index hop (reads may have
-                  come from another sample in the lane) · <i class="fas fa-share hop-src-mark" aria-hidden="true"></i> =
-                  possible source of hopped reads · hover the icons for details ·
-                </span>
-                <span id="sum-pc-legend" hidden data-pc-tip="legend" style="cursor: help"
-                  ><span class="pc-mark pc-pass">PC✓</span> / <span class="pc-mark pc-below">PC✓</span> /
-                  <span class="pc-mark pc-absent">PC–</span> = also in the positive control (passing / not passing
-                  there) / not in it · hover for details ·
-                </span>
-                <span id="sum-level-legend-rollup">
-                  <span
-                    style="
-                      display: inline-block;
-                      font-size: 9px;
-                      font-weight: 700;
-                      padding: 0 4px;
-                      border-radius: 3px;
-                      vertical-align: middle;
-                      line-height: 1.5;
-                      background: #e3f2fd;
-                      color: #1565c0;
-                      border: 1px solid #1565c044;
-                    "
-                    >Strain</span
+              <!-- Collapsed by default; opened while the report PDF prints (_exportReportPdf). -->
+              <details id="sum-det-legend" class="sum-det-legend">
+                <summary title="What the symbols, badges and colours in this table mean, and how to use it">
+                  Legend &amp; tips
+                </summary>
+                <div class="sum-det-legend-body">
+                  Organisms across the run (respects sidebar filters). Click a column header to sort · click a row to
+                  pin for comparison.
+                  <span style="color: #cc0000">●</span> = high-consequence pathogen ·
+                  <span style="color: #1565c0; font-weight: 600">Ⓓ</span>/<span style="color: #6a1b9a; font-weight: 600"
+                    >Ⓡ</span
                   >
-                  <span
-                    style="
-                      display: inline-block;
-                      font-size: 9px;
-                      font-weight: 700;
-                      padding: 0 4px;
-                      border-radius: 3px;
-                      vertical-align: middle;
-                      line-height: 1.5;
-                      background: #f3e5f5;
-                      color: #6a1b9a;
-                      border: 1px solid #6a1b9a44;
-                    "
-                    >Species</span
-                  >
-                  <span
-                    style="
-                      display: inline-block;
-                      font-size: 9px;
-                      font-weight: 700;
-                      padding: 0 4px;
-                      border-radius: 3px;
-                      vertical-align: middle;
-                      line-height: 1.5;
-                      background: #e8f5e9;
-                      color: #2e7d32;
-                      border: 1px solid #2e7d3244;
-                    "
-                    >Genus</span
-                  >
-                  = taxonomic level of each row ·
-                </span>
-                <span id="sum-level-legend-simple" style="display: none"></span>
-                hover the <i class="fas fa-chart-column" style="color: #4dabf7"></i> spark for a coverage-depth
-                preview<span id="sum-rollup-hint" style="display: none">
-                  ·
-                  <span
-                    style="
-                      display: inline-block;
-                      font-size: 9px;
-                      font-weight: 700;
-                      padding: 0 4px;
-                      border-radius: 3px;
-                      vertical-align: middle;
-                      line-height: 1.5;
-                      background: #ffe0b2;
-                      color: #c2410c;
-                    "
-                    >↑ species</span
-                  >
-                  /
-                  <span
-                    style="
-                      display: inline-block;
-                      font-size: 9px;
-                      font-weight: 700;
-                      padding: 0 4px;
-                      border-radius: 3px;
-                      vertical-align: middle;
-                      line-height: 1.5;
-                      background: #ffe0b2;
-                      color: #c2410c;
-                    "
-                    >↑ genus</span
-                  >
-                  = strain below TASS cutoff, kept by parent roll-up</span
-                >.
-                <span id="sum-below-cutoff-legend" style="display: none">
-                  <span class="below-cutoff-badge">↓ below cutoff</span>
-                  = below TASS cutoff but shown because VF/AMR genes were detected for its genus in-sample ·
-                </span>
-                <span id="sum-novelty-only-legend" style="display: none">
-                  <span style="border-left: 3px solid #3949ab; padding-left: 4px">blue row</span>
-                  = no passing detections, but novelty genus evidence exists for the sample
-                </span>
-                <span id="sum-level-legend-simple">
-                  <i class="fas fa-star" style="color: #f59f00"></i>
-                  Click to target an organism for follow-up across tabs.
-                </span>
-              </div>
+                  = DNA / RNA ·
+                  <span id="sum-ct-legend" hidden
+                    ><span class="ct-mark" aria-hidden="true"><i class="fas fa-right-left"></i> crossover?</span> /
+                    <span class="ct-mark ct-bg" aria-hidden="true"><i class="fas fa-flask"></i> background?</span> =
+                    possible crossover from another sample / background also in the negative control ·
+                    <i class="fas fa-arrow-right-from-bracket ct-src-mark" aria-hidden="true"></i> = possible source ·
+                    hover for details ·
+                  </span>
+                  <span id="sum-hop-legend" hidden
+                    ><i class="fas fa-shuffle hop-sus-mark" aria-hidden="true"></i> = possible index hop (reads may have
+                    come from another sample in the lane) ·
+                    <i class="fas fa-share hop-src-mark" aria-hidden="true"></i> = possible source of hopped reads ·
+                    hover the icons for details ·
+                  </span>
+                  <span id="sum-pc-legend" hidden data-pc-tip="legend" style="cursor: help"
+                    ><span class="pc-mark pc-pass">PC✓</span> / <span class="pc-mark pc-below">PC✓</span> /
+                    <span class="pc-mark pc-absent">PC–</span> = also in the positive control (passing / not passing
+                    there) / not in it · hover for details ·
+                  </span>
+                  <span id="sum-level-legend-rollup">
+                    <span
+                      style="
+                        display: inline-block;
+                        font-size: 9px;
+                        font-weight: 700;
+                        padding: 0 4px;
+                        border-radius: 3px;
+                        vertical-align: middle;
+                        line-height: 1.5;
+                        background: #e3f2fd;
+                        color: #1565c0;
+                        border: 1px solid #1565c044;
+                      "
+                      >Strain</span
+                    >
+                    <span
+                      style="
+                        display: inline-block;
+                        font-size: 9px;
+                        font-weight: 700;
+                        padding: 0 4px;
+                        border-radius: 3px;
+                        vertical-align: middle;
+                        line-height: 1.5;
+                        background: #f3e5f5;
+                        color: #6a1b9a;
+                        border: 1px solid #6a1b9a44;
+                      "
+                      >Species</span
+                    >
+                    <span
+                      style="
+                        display: inline-block;
+                        font-size: 9px;
+                        font-weight: 700;
+                        padding: 0 4px;
+                        border-radius: 3px;
+                        vertical-align: middle;
+                        line-height: 1.5;
+                        background: #e8f5e9;
+                        color: #2e7d32;
+                        border: 1px solid #2e7d3244;
+                      "
+                      >Genus</span
+                    >
+                    = taxonomic level of each row ·
+                  </span>
+                  <span id="sum-level-legend-simple" style="display: none"></span>
+                  hover the <i class="fas fa-chart-column" style="color: #4dabf7"></i> spark for a coverage-depth
+                  preview<span id="sum-rollup-hint" style="display: none">
+                    ·
+                    <span
+                      class="rescue-tag"
+                      style="
+                        display: inline-block;
+                        font-size: 9px;
+                        font-weight: 700;
+                        padding: 0 4px;
+                        border-radius: 3px;
+                        vertical-align: middle;
+                        line-height: 1.5;
+                        background: #ffe0b2;
+                        color: #c2410c;
+                      "
+                      >↑ species</span
+                    >
+                    /
+                    <span
+                      class="rescue-tag"
+                      style="
+                        display: inline-block;
+                        font-size: 9px;
+                        font-weight: 700;
+                        padding: 0 4px;
+                        border-radius: 3px;
+                        vertical-align: middle;
+                        line-height: 1.5;
+                        background: #ffe0b2;
+                        color: #c2410c;
+                      "
+                      >↑ genus</span
+                    >
+                    = strain below TASS cutoff, kept by parent roll-up</span
+                  >.
+                  <span id="sum-below-cutoff-legend" style="display: none">
+                    <span class="below-cutoff-badge">↓ below cutoff</span>
+                    = below TASS cutoff but shown because VF/AMR genes were detected for its genus in-sample ·
+                  </span>
+                  <span class="tag-key-extra">
+                    <span class="tt-oflag-badge">QC</span> = organism QC flag ·
+                    <span class="subthr-aligned-badge">sub-threshold</span> /
+                    <span class="novelty-noalign-badge">novelty</span> = below the cutoff with aligned reads / novelty
+                    hit without alignment ·
+                  </span>
+                  <span id="sum-novelty-only-legend" style="display: none">
+                    <span style="border-left: 3px solid #3949ab; padding-left: 4px">blue row</span>
+                    = no passing detections, but novelty genus evidence exists for the sample
+                  </span>
+                  <span id="sum-level-legend-simple">
+                    <i class="fas fa-star" style="color: #f59f00"></i>
+                    Click to target an organism for follow-up across tabs.
+                  </span>
+                </div>
+              </details>
               <div class="summary-tbl-toolbar">
                 <span id="summary-row-count" style="flex: 1; min-width: 110px"></span>
+                <span
+                  class="tt-tag-style"
+                  role="group"
+                  aria-label="Tag style"
+                  title="How the tags beside organism names are shown (crossover?, background?, PC, QC …). Hover a tag for its details either way."
+                >
+                  Tags
+                  <button type="button" data-tag-style="shape" aria-pressed="true">
+                    <i class="fas fa-shapes" aria-hidden="true"></i> Shapes
+                  </button>
+                  <button type="button" data-tag-style="text" aria-pressed="false">
+                    <i class="fas fa-font" aria-hidden="true"></i> Text
+                  </button>
+                </span>
                 <label style="display: flex; align-items: center; gap: 0.3em">
                   <input type="checkbox" id="summary-group-sample" checked /> Group by Sample
                 </label>
@@ -1785,6 +1819,20 @@
             "
           >
             <span id="tbl-row-count" style="flex: 1; min-width: 120px"></span>
+            <span
+              class="tt-tag-style"
+              role="group"
+              aria-label="Tag style"
+              title="How the tags beside organism names are shown (crossover?, background?, PC, QC …). Hover a tag for its details either way."
+            >
+              Tags
+              <button type="button" data-tag-style="shape" aria-pressed="true">
+                <i class="fas fa-shapes" aria-hidden="true"></i> Shapes
+              </button>
+              <button type="button" data-tag-style="text" aria-pressed="false">
+                <i class="fas fa-font" aria-hidden="true"></i> Text
+              </button>
+            </span>
             <button
               id="tbl-add-note-col"
               type="button"
@@ -3486,17 +3534,8 @@
         >
           <i class="fas fa-file-export"></i> <span>Export…</span>
         </button>
-        <!-- Admin dialog: tab visibility, every pipeline param, Nextflow run info,
-             software versions and the report config (51_admin_panel.js). Removed
-             at load when the report was built with the dialog switched off. -->
-        <button
-          type="button"
-          id="admin-btn"
-          class="sidebar-export-btn sidebar-admin-btn"
-          title="Admin — tab visibility, pipeline parameters, run info, software versions, report config"
-        >
-          <i class="fas fa-user-gear"></i> <span>Admin…</span>
-        </button>
+        <!-- Dev mode is off but one of its controls still changes the report (63_dev_mode.js) -->
+        <div id="dev-mode-note" class="dev-mode-note" role="status" hidden></div>
         <label
           >Search (Sample / Organism)
           <button
@@ -3525,6 +3564,7 @@
           <button
             type="button"
             id="filter-opts-toggle"
+            class="dev-only"
             title="Search options"
             aria-expanded="false"
             aria-controls="filter-search-meta"
@@ -3553,7 +3593,7 @@
             <span id="tooltip-toggle-label" style="font-size: 0.9em">Tooltips on</span>
           </button>
         </div>
-        <div id="filter-search-meta" role="group" aria-label="Search options">
+        <div id="filter-search-meta" class="dev-only" role="group" aria-label="Search options">
           <select id="filter-scope" title="Which fields the search matches against" aria-label="Search scope">
             <option value="both" selected>Sample + Organism</option>
             <option value="sample">Sample only</option>
@@ -3639,38 +3679,9 @@
           </div>
           <div id="per-type-tass-rows"></div>
         </div>
-        <!-- Weight Explorer (61_weight_explorer.js): opens the docked / floating / full-screen
-             panel that re-scores every detection live as the TASS weights are dragged. -->
-        <div id="wx-open-row">
-          <button
-            type="button"
-            id="wx-open-btn"
-            title="Drag the TASS weights and re-score every detection live. Dock beside this panel, float as a window, or open full screen."
-            aria-haspopup="dialog"
-            aria-controls="wx-panel"
-          >
-            <i class="fas fa-weight-hanging" aria-hidden="true"></i> Weight Explorer
-          </button>
-          <span id="wx-open-state" hidden>applied</span>
-        </div>
         <div class="row" style="margin-top: 0.4em">
           <input type="checkbox" id="filter-hc" />
           <label for="filter-hc">High Consequence only</label>
-        </div>
-        <div class="row" id="rollup-row" style="margin-top: 0.2em">
-          <input type="checkbox" id="filter-rollup" />
-          <label
-            for="filter-rollup"
-            title="Keep a strain visible when its parent species or genus aggregation passes the TASS cutoff, even if the strain itself is below it."
-            >Roll up threshold (show species/genus-rescued strains)</label
-          >
-          <button
-            class="info-tip-btn"
-            aria-label="About Roll-up Threshold"
-            data-tip="<b>Roll-up Threshold</b><br>When enabled, a strain is kept visible if its parent <i>species</i> or <i>genus</i> aggregation passes the TASS cutoff — even if the strain's own score is below the threshold.<br><br>This prevents high-confidence parent-level calls from disappearing just because an individual strain is under-detected. Rescued strains are marked with a colored triangle in the charts.<br><br><i>Affects all data views.</i>"
-          >
-            &#x24D8;
-          </button>
         </div>
         <div class="row" id="below-vfamr-row" style="margin-top: 0.2em; display: none">
           <input type="checkbox" id="filter-below-vfamr" />
@@ -3702,66 +3713,9 @@
             &#x24D8;
           </button>
         </div>
-        <div class="row" style="margin-top: 0.35em; gap: 0.4em; align-items: center">
-          <label for="view-level" style="margin: 0">View level</label>
-          <select
-            id="view-level"
-            title="Switch the taxonomic granularity of the tables, heatmap, TASS chart and coverage plots between Strain (key), Species (subkey) and Genus (toplevelkey). Note: this updates those views only — the sunburst and summary cards stay at strain level. Most useful when a sample has a lot of strain-level discordance and you want the rolled-up species/genus call."
-          >
-            <option value="Strain" selected>Strain (key)</option>
-            <option value="Species">Species (subkey)</option>
-            <option value="Genus">Genus (toplevelkey)</option>
-          </select>
-        </div>
         <div class="row">
           <input type="checkbox" hidden id="filter-pass" />
           <label for="filter-pass"></label>
-        </div>
-        <label style="margin-top: 0.6em">Molecular Type</label>
-        <div class="row" style="gap: 0.5em; flex-wrap: wrap">
-          <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer">
-            <input type="checkbox" id="filter-mt-dna" checked />
-            <span
-              style="
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                width: 14px;
-                height: 14px;
-                border-radius: 50%;
-                background: #1565c0;
-                color: #fff;
-                font-size: 8px;
-                font-weight: 700;
-                line-height: 1;
-              "
-              >D</span
-            >
-            DNA
-          </label>
-          <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer">
-            <input type="checkbox" id="filter-mt-rna" checked />
-            <span
-              style="
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                width: 14px;
-                height: 14px;
-                border-radius: 50%;
-                background: #6a1b9a;
-                color: #fff;
-                font-size: 8px;
-                font-weight: 700;
-                line-height: 1;
-              "
-              >R</span
-            >
-            RNA
-          </label>
-          <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer">
-            <input type="checkbox" id="filter-mt-both" checked /> Both/Unspecified
-          </label>
         </div>
         <!-- PDF (ODR) view (62_odr_view.js): only the organisms the per-sample PDF lists -->
         <div class="row" id="filter-odr-row" style="margin-top: 0.6em">
@@ -3982,66 +3936,159 @@
           </button>
         </div>
 
-        <h3 style="display: flex; align-items: center; gap: 0.4em">
-          Sample QC / Flags
-          <button
-            class="info-tip-btn"
-            id="flag-tip-btn"
-            aria-label="Sample QC help"
-            data-tip="&lt;b&gt;Sample QC rules&lt;/b&gt; — filters that act on WHOLE SAMPLES rather than on individual detections.&lt;br&gt;&lt;br&gt;Build any number of rules from four sources: &lt;b&gt;sample metrics&lt;/b&gt; (total / aligned reads, platform, control type), &lt;b&gt;detection counts&lt;/b&gt; (distinct organisms above a TASS cutoff, detections passing threshold, highest TASS), &lt;b&gt;metadata columns&lt;/b&gt; (equals / contains / regex / is empty) and any &lt;b&gt;numeric detection column&lt;/b&gt; rolled up per sample.&lt;br&gt;&lt;br&gt;A matching sample is &lt;b&gt;flagged&lt;/b&gt; — marked in the Heatmap, Table, Metadata &amp;amp; Mapping and Summary tabs but still fully visible — or &lt;b&gt;flagged and hidden&lt;/b&gt;, which drops it from every chart and table exactly as the eye icon does.&lt;br&gt;&lt;br&gt;The dropdown beside &lt;b&gt;Filters…&lt;/b&gt; in this panel switches the whole report between &lt;b&gt;all samples&lt;/b&gt;, &lt;b&gt;hide flagged&lt;/b&gt; and &lt;b&gt;only flagged&lt;/b&gt; &mdash; nothing is ever removed from the data, only from the views.&lt;br&gt;&lt;br&gt;Organism counts are taken over the whole dataset (not just the rows currently displayed) and ignore host by default.&lt;br&gt;&lt;br&gt;These are SAMPLE flags, separate from the per-organism follow-up star.&lt;br&gt;&lt;br&gt;Defaults come from the pipeline&#39;s &lt;code&gt;--report_flag_*&lt;/code&gt; parameters; everything can be edited here and is saved with the session state."
-          >
-            &#x24D8;
-          </button>
-        </h3>
-        <div id="flag-summary">
-          <div id="flag-summary-line" class="flag-line quiet"></div>
-          <div id="flag-summary-actions">
-            <button type="button" id="flag-open-btn" title="Open the sample filter / flag rule builder">
-              <i class="fas fa-flag"></i> Filter Samples
-            </button>
-            <label
-              id="flag-view-mode-lbl"
-              title="Which samples every chart and table shows: all of them, everything except the flagged ones, or nothing but the flagged ones"
+        <!-- Dev mode (63_dev_mode.js): the technical controls every report has. Hidden until the
+             switch in the Admin dialog (banner Run info) is on. Controls that exist only when a
+             workflow option is enabled (VF/AMR, novelty, masking, adaptive TASS, controls) stay
+             outside this block. -->
+        <div id="dev-controls" class="dev-only">
+          <h3 id="dev-controls-head"><i class="fas fa-code" aria-hidden="true"></i> Dev mode</h3>
+          <!-- Weight Explorer (61_weight_explorer.js): opens the docked / floating / full-screen
+               panel that re-scores every detection live as the TASS weights are dragged. -->
+          <div id="wx-open-row">
+            <button
+              type="button"
+              id="wx-open-btn"
+              title="Drag the TASS weights and re-score every detection live. Dock beside this panel, float as a window, or open full screen."
+              aria-haspopup="dialog"
+              aria-controls="wx-panel"
             >
-              <select id="flag-view-mode">
-                <option value="all">All samples</option>
-                <option value="hide">Hide flagged</option>
-                <option value="only">Only flagged</option>
-              </select>
+              <i class="fas fa-weight-hanging" aria-hidden="true"></i> Weight Explorer
+            </button>
+            <span id="wx-open-state" hidden>applied</span>
+          </div>
+          <div class="row" style="margin-top: 0.35em; gap: 0.4em; align-items: center">
+            <label for="view-level" style="margin: 0">View level</label>
+            <select
+              id="view-level"
+              title="Switch the taxonomic granularity of the tables, heatmap, TASS chart and coverage plots between Strain (key), Species (subkey) and Genus (toplevelkey). Note: this updates those views only — the sunburst and summary cards stay at strain level. Most useful when a sample has a lot of strain-level discordance and you want the rolled-up species/genus call."
+            >
+              <option value="Strain" selected>Strain (key)</option>
+              <option value="Species">Species (subkey)</option>
+              <option value="Genus">Genus (toplevelkey)</option>
+            </select>
+          </div>
+          <div class="row" id="rollup-row" style="margin-top: 0.2em">
+            <input type="checkbox" id="filter-rollup" />
+            <label
+              for="filter-rollup"
+              title="Keep a strain visible when its parent species or genus aggregation passes the TASS cutoff, even if the strain itself is below it."
+              >Roll up threshold (show species/genus-rescued strains)</label
+            >
+            <button
+              class="info-tip-btn"
+              aria-label="About Roll-up Threshold"
+              data-tip="<b>Roll-up Threshold</b><br>When enabled, a strain is kept visible if its parent <i>species</i> or <i>genus</i> aggregation passes the TASS cutoff — even if the strain's own score is below the threshold.<br><br>This prevents high-confidence parent-level calls from disappearing just because an individual strain is under-detected. Rescued strains are marked with a colored triangle in the charts.<br><br><i>Affects all data views.</i>"
+            >
+              &#x24D8;
+            </button>
+          </div>
+          <label style="margin-top: 0.6em">Molecular Type</label>
+          <div class="row" style="gap: 0.5em; flex-wrap: wrap">
+            <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer">
+              <input type="checkbox" id="filter-mt-dna" checked />
+              <span
+                style="
+                  display: inline-flex;
+                  align-items: center;
+                  justify-content: center;
+                  width: 14px;
+                  height: 14px;
+                  border-radius: 50%;
+                  background: #1565c0;
+                  color: #fff;
+                  font-size: 8px;
+                  font-weight: 700;
+                  line-height: 1;
+                "
+                >D</span
+              >
+              DNA
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer">
+              <input type="checkbox" id="filter-mt-rna" checked />
+              <span
+                style="
+                  display: inline-flex;
+                  align-items: center;
+                  justify-content: center;
+                  width: 14px;
+                  height: 14px;
+                  border-radius: 50%;
+                  background: #6a1b9a;
+                  color: #fff;
+                  font-size: 8px;
+                  font-weight: 700;
+                  line-height: 1;
+                "
+                >R</span
+              >
+              RNA
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer">
+              <input type="checkbox" id="filter-mt-both" checked /> Both/Unspecified
             </label>
           </div>
-        </div>
-
-        <h3 style="display: flex; align-items: center; gap: 0.4em">
-          Organism QC / Flags
-          <button
-            class="info-tip-btn"
-            id="oflag-tip-btn"
-            aria-label="Organism QC help"
-            data-tip="&lt;b&gt;Organism QC rules&lt;/b&gt; — filters that act on individual DETECTIONS (organism rows) rather than whole samples.&lt;br&gt;&lt;br&gt;Each rule is one or more conditions that must all hold, e.g. &lt;i&gt;Genus is one of Streptococcus, Staphylococcus&lt;/i&gt; &lt;b&gt;and&lt;/b&gt; &lt;i&gt;# Reads Aligned &amp;lt; 50&lt;/i&gt;. Conditions can test any detection column or the organism&#39;s in-sample context: &lt;b&gt;shared ANI&lt;/b&gt; with another (stronger) hit in the same sample (needs &lt;code&gt;--enable_matrix&lt;/code&gt;), its genus&#39;s reads, its share / rank within the genus, aligned vs classifier reads, prevalence and lineage.&lt;br&gt;&lt;br&gt;A matching row is &lt;b&gt;flagged&lt;/b&gt; (amber badge in the Summary and Table, amber corner on the heatmap cell) or &lt;b&gt;flagged and hidden&lt;/b&gt; (removed from every chart and table). The dropdown switches the whole report between highlighting, hiding the flagged rows, or showing only them &mdash; nothing is deleted from the data.&lt;br&gt;&lt;br&gt;Defaults come from the pipeline&#39;s &lt;code&gt;--report_org_flag_*&lt;/code&gt; parameters and are saved with the session state."
-          >
-            &#x24D8;
-          </button>
-        </h3>
-        <div id="oflag-summary">
-          <div id="oflag-summary-line" class="flag-line quiet"></div>
-          <div id="oflag-summary-actions">
-            <label class="oflag-switch" title="Turn every organism rule on or off without deleting them">
-              <input type="checkbox" id="oflag-enabled-side" checked /> On
-            </label>
-            <button type="button" id="oflag-open-btn" title="Open the organism filter / flag rule builder">
-              <i class="fas fa-flag"></i> Filter Organisms
-            </button>
-            <label
-              id="oflag-view-mode-lbl"
-              title="Highlight flagged organism rows, hide them from every view, or show nothing but them"
+          <h3 style="display: flex; align-items: center; gap: 0.4em">
+            Sample QC / Flags
+            <button
+              class="info-tip-btn"
+              id="flag-tip-btn"
+              aria-label="Sample QC help"
+              data-tip="&lt;b&gt;Sample QC rules&lt;/b&gt; — filters that act on WHOLE SAMPLES rather than on individual detections.&lt;br&gt;&lt;br&gt;Build any number of rules from four sources: &lt;b&gt;sample metrics&lt;/b&gt; (total / aligned reads, platform, control type), &lt;b&gt;detection counts&lt;/b&gt; (distinct organisms above a TASS cutoff, detections passing threshold, highest TASS), &lt;b&gt;metadata columns&lt;/b&gt; (equals / contains / regex / is empty) and any &lt;b&gt;numeric detection column&lt;/b&gt; rolled up per sample.&lt;br&gt;&lt;br&gt;A matching sample is &lt;b&gt;flagged&lt;/b&gt; — marked in the Heatmap, Table, Metadata &amp;amp; Mapping and Summary tabs but still fully visible — or &lt;b&gt;flagged and hidden&lt;/b&gt;, which drops it from every chart and table exactly as the eye icon does.&lt;br&gt;&lt;br&gt;The dropdown beside &lt;b&gt;Filters…&lt;/b&gt; in this panel switches the whole report between &lt;b&gt;all samples&lt;/b&gt;, &lt;b&gt;hide flagged&lt;/b&gt; and &lt;b&gt;only flagged&lt;/b&gt; &mdash; nothing is ever removed from the data, only from the views.&lt;br&gt;&lt;br&gt;Organism counts are taken over the whole dataset (not just the rows currently displayed) and ignore host by default.&lt;br&gt;&lt;br&gt;These are SAMPLE flags, separate from the per-organism follow-up star.&lt;br&gt;&lt;br&gt;Defaults come from the pipeline&#39;s &lt;code&gt;--report_flag_*&lt;/code&gt; parameters; everything can be edited here and is saved with the session state."
             >
-              <select id="oflag-view-mode">
-                <option value="all">Highlight flagged</option>
-                <option value="hide">Hide flagged</option>
-                <option value="only">Only flagged</option>
-              </select>
-            </label>
+              &#x24D8;
+            </button>
+          </h3>
+          <div id="flag-summary">
+            <div id="flag-summary-line" class="flag-line quiet"></div>
+            <div id="flag-summary-actions">
+              <button type="button" id="flag-open-btn" title="Open the sample filter / flag rule builder">
+                <i class="fas fa-flag"></i> Filter Samples
+              </button>
+              <label
+                id="flag-view-mode-lbl"
+                title="Which samples every chart and table shows: all of them, everything except the flagged ones, or nothing but the flagged ones"
+              >
+                <select id="flag-view-mode">
+                  <option value="all">All samples</option>
+                  <option value="hide">Hide flagged</option>
+                  <option value="only">Only flagged</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <h3 style="display: flex; align-items: center; gap: 0.4em">
+            Organism QC / Flags
+            <button
+              class="info-tip-btn"
+              id="oflag-tip-btn"
+              aria-label="Organism QC help"
+              data-tip="&lt;b&gt;Organism QC rules&lt;/b&gt; — filters that act on individual DETECTIONS (organism rows) rather than whole samples.&lt;br&gt;&lt;br&gt;Each rule is one or more conditions that must all hold, e.g. &lt;i&gt;Genus is one of Streptococcus, Staphylococcus&lt;/i&gt; &lt;b&gt;and&lt;/b&gt; &lt;i&gt;# Reads Aligned &amp;lt; 50&lt;/i&gt;. Conditions can test any detection column or the organism&#39;s in-sample context: &lt;b&gt;shared ANI&lt;/b&gt; with another (stronger) hit in the same sample (needs &lt;code&gt;--enable_matrix&lt;/code&gt;), its genus&#39;s reads, its share / rank within the genus, aligned vs classifier reads, prevalence and lineage.&lt;br&gt;&lt;br&gt;A matching row is &lt;b&gt;flagged&lt;/b&gt; (amber badge in the Summary and Table, amber corner on the heatmap cell) or &lt;b&gt;flagged and hidden&lt;/b&gt; (removed from every chart and table). The dropdown switches the whole report between highlighting, hiding the flagged rows, or showing only them &mdash; nothing is deleted from the data.&lt;br&gt;&lt;br&gt;Defaults come from the pipeline&#39;s &lt;code&gt;--report_org_flag_*&lt;/code&gt; parameters and are saved with the session state."
+            >
+              &#x24D8;
+            </button>
+          </h3>
+          <div id="oflag-summary">
+            <div id="oflag-summary-line" class="flag-line quiet"></div>
+            <div id="oflag-summary-actions">
+              <label class="oflag-switch" title="Turn every organism rule on or off without deleting them">
+                <input type="checkbox" id="oflag-enabled-side" checked /> On
+              </label>
+              <button type="button" id="oflag-open-btn" title="Open the organism filter / flag rule builder">
+                <i class="fas fa-flag"></i> Filter Organisms
+              </button>
+              <label
+                id="oflag-view-mode-lbl"
+                title="Highlight flagged organism rows, hide them from every view, or show nothing but them"
+              >
+                <select id="oflag-view-mode">
+                  <option value="all">Highlight flagged</option>
+                  <option value="hide">Hide flagged</option>
+                  <option value="only">Only flagged</option>
+                </select>
+              </label>
+            </div>
           </div>
         </div>
 
@@ -4874,6 +4921,8 @@
     <script src="src/js/60_version_compat.js"></script>
     <script src="src/js/61_weight_explorer.js"></script>
     <script src="src/js/62_odr_view.js"></script>
+    <script src="src/js/63_dev_mode.js"></script>
+    <script src="src/js/64_tag_style.js"></script>
     <!-- Novelty floating cell tooltip — referenced by _novCellTip() -->
     <div id="nov-cell-tip"></div>
   </body>

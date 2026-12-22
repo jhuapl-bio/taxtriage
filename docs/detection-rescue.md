@@ -10,7 +10,7 @@ This page covers the three rescue toggles, the differentiating UI each uses, and
 
 ## The three rescue toggles
 
-All three live in the report sidebar under the filter controls. They are independent and can be combined, rows surfaced by more then one gets de-duplicated.
+All three live in the report sidebar. The roll-up toggle is shown in [Dev mode](interactive-report.md#dev-mode); the other two appear under the filter controls when the run has the data they need. They are independent and can be combined, rows surfaced by more then one gets de-duplicated.
 
 | Toggle (sidebar label)                                                      | Default | What it surfaces                                                                                                                                                                             |
 | --------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-       -  §  WEIGHT EXPLORER   (right panel button #wx-open-btn → #wx-panel)
+       -  §  WEIGHT EXPLORER   (Dev mode button #wx-open-btn → #wx-panel)
        -     Re-scores every organism live from its TASS inputs as the user
        -     drags the TASS weights. Mirrors compute_tass_score
        -     (bin/optimize_weights.py) + the mask / rescue penalties and the

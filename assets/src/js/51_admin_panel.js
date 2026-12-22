@@ -13,9 +13,11 @@
        -     re-show a tab the config removed. 15_tab_switching.js refuses clicks
        -     on either class, which covers every programmatic btn.click() too.
        -
-       -     Entry points: the "Admin" button in the right panel, a click on the
-       -     banner's "Run info" button (opens the Run info section), and
-       -     TTAdmin.open(section).
+       -     Entry points: a click on the banner's "Run info" button (opens the
+       -     Run info section) and TTAdmin.open(section). The header carries the
+       -     Dev mode switch (63_dev_mode.js). When the dialog's sections are
+       -     switched off it still opens, with the switch and nothing else, so
+       -     the controls behind Dev mode stay reachable.
 ═══════════════════════════════════════════════════════════════════════════ */
 const TTAdmin = (function () {
   const CFG = (typeof BOOT !== "undefined" && BOOT.report_config) || {};
@@ -217,7 +219,7 @@ const TTAdmin = (function () {
   // ── Dialog ───────────────────────────────────────────────────────────────
   let overlay = null,
     current = null;
-  const visibleSections = () => ALL_SECTIONS.filter((s) => cfgAdmin.sections[s] !== false);
+  const visibleSections = () => (ENABLED ? ALL_SECTIONS.filter((s) => cfgAdmin.sections[s] !== false) : []);
 
   function ensureDialog() {
     if (overlay) return overlay;
@@ -240,14 +242,21 @@ const TTAdmin = (function () {
           <i class="fas fa-user-gear"></i>
           <span id="tt-admin-title">Admin</span>
           <span class="tt-admin-head-sub">${esc((RUN && RUN.workflow && RUN.workflow.runName) || "")}</span>
+          <button type="button" id="tt-dev-toggle" class="tt-dev-switch" role="switch" aria-checked="false"
+            title="Show the technical controls in the right panel: Weight Explorer, search options, view level, roll-up, molecular type, Sample QC and Organism QC. Off by default.">
+            <i class="fas fa-code" aria-hidden="true"></i> Dev mode
+            <span class="tt-dev-track" aria-hidden="true"><span class="tt-dev-knob"></span></span>
+          </button>
           <button type="button" id="tt-admin-close" title="Close" aria-label="Close">&times;</button>
         </header>
-        <nav class="tt-admin-nav" role="tablist" aria-label="Admin sections">${nav}</nav>
+        <nav class="tt-admin-nav" role="tablist" aria-label="Admin sections"${nav ? "" : " hidden"}>${nav}</nav>
         <div class="tt-admin-body" id="tt-admin-body"></div>
       </div>`;
     document.body.appendChild(overlay);
     const close = () => (overlay.style.display = "none");
     overlay.querySelector("#tt-admin-close").addEventListener("click", close);
+    overlay.querySelector("#tt-dev-toggle").addEventListener("click", () => ttDevMode.toggle());
+    ttDevMode.syncToggle();
     overlay.addEventListener("mousedown", (e) => {
       if (e.target === overlay) close();
     });
@@ -266,6 +275,12 @@ const TTAdmin = (function () {
 
   function show(sec) {
     const secs = visibleSections();
+    if (!secs.length) {
+      overlay.querySelector("#tt-admin-body").innerHTML =
+        `<div class="tt-admin-empty">Run details were left out of this report when it was built. ` +
+        `<b>Dev mode</b> (top right) still shows or hides the technical controls in the right panel.</div>`;
+      return;
+    }
     if (!secs.includes(sec)) sec = secs[0];
     current = sec;
     overlay.querySelectorAll(".tt-admin-navbtn").forEach((b) => {
@@ -280,7 +295,6 @@ const TTAdmin = (function () {
   }
 
   function open(sec) {
-    if (!ENABLED) return;
     ensureDialog();
     overlay.style.display = "flex";
     show(sec || current || visibleSections()[0]);
@@ -689,7 +703,7 @@ tabs:
   order:    [summary, table]      # these first, the rest keep their order
   labels:   {table: Detections}   # rename tabs
 admin:
-  enabled: true                   # false: no Admin button, no run info in the HTML
+  enabled: true                   # false: no Admin sections, no run info in the HTML
   allow_tab_toggle: true          # false: viewers cannot change tab visibility
   sections: [tabs, params, run, versions, config]
   redact: [paths, userName]       # "paths" = dirs, config files, command line, user</pre></details>`;
@@ -840,15 +854,11 @@ admin:
   // ── Wiring ────────────────────────────────────────────────────────────────
   function wire() {
     showBannerRunName();
-    const btn = document.getElementById("admin-btn");
-    if (btn) {
-      if (!ENABLED) btn.remove();
-      else btn.addEventListener("click", () => open());
-    }
-    // Banner "Run info" keeps its hover tooltip; a click opens the full view.
+    // Banner "Run info": hover shows the summary tooltip, a click opens the dialog.
     const info = document.getElementById("pipeline-info-btn");
-    if (info && ENABLED && cfgAdmin.sections.run !== false) {
+    if (info) {
       info.style.cursor = "pointer";
+      info.setAttribute("aria-haspopup", "dialog");
       info.addEventListener("click", () => {
         if (typeof hideTip === "function") hideTip();
         open("run");

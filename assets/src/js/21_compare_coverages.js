@@ -4235,4 +4235,6 @@ function redraw() {
   if (typeof ttCtSyncUi === "function") ttCtSyncUi();
   // Weight Explorer panel (if open) follows the filters / cutoffs.
   if (typeof wxOnRedraw === "function") wxOnRedraw();
+  // Right-panel note when a hidden Dev-mode control still applies (63_dev_mode.js).
+  if (typeof ttDevMode !== "undefined") ttDevMode.refreshNote();
 }

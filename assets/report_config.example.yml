@@ -5,7 +5,7 @@
 # optional; leave a key out to keep the default. JSON with the same shape works
 # too. Check a file locally with:
 #     python bin/report_admin.py --validate report_config.yml
-# The report's Admin dialog (right panel → "Admin…") can download a config
+# The report's Admin dialog (banner → "Run info") can download a config
 # built from whatever tab layout you set there.
 #
 # Tab ids: summary, contrast, proteins (VF/AMR), histogram,
@@ -33,7 +33,7 @@ tabs:
   #   metrics: disabled
 
 admin:
-  enabled: true # false: no Admin button and NO run info in the HTML
+  enabled: true # false: no Admin sections and NO run info in the HTML
   allow_tab_toggle: true # false: viewers cannot change tab visibility
   sections: [tabs, params, run, versions, config]
   # Blank run-info fields / param values before they are embedded.
