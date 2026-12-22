@@ -33,7 +33,7 @@ Report config (--report_config, JSON or YAML)
       labels:   {table: Detections}   # rename tabs
       # A mapping form is accepted too:  tabs: {novelty: hidden, metrics: disabled}
     admin:
-      enabled: true                   # show the Admin button + dialog
+      enabled: true                   # fill the Admin dialog (banner "Run info")
       allow_tab_toggle: true          # viewers may change tab visibility in the dialog
       sections: [tabs, params, run, versions, config]
       redact: [paths, userName]       # blank these run-info fields / param values
@@ -378,7 +378,7 @@ def _redact_names(cfg):
 
 def build_admin_payload(cfg, run_info=None, versions=None, argv=None, disabled=False):
     """The `run_info` block embedded in the report. None when the Admin
-    dialog is switched off (--no_admin or admin.enabled: false), so nothing
+    dialog's sections are switched off (--no_admin or admin.enabled: false), so nothing
     about the run environment ends up in the HTML."""
     if disabled or not cfg["admin"]["enabled"]:
         return None

@@ -196,6 +196,12 @@
       if (typeof wxCaptureConfig === "function") app.weightExplorer = wxCaptureConfig();
     } catch (e) {}
     try {
+      if (typeof ttDevMode !== "undefined") app.devMode = ttDevMode.on();
+    } catch (e) {}
+    try {
+      if (typeof ttTagStyle !== "undefined") app.tagStyle = ttTagStyle.get();
+    } catch (e) {}
+    try {
       app.sortCol = sortCol;
       app.sortAsc = sortAsc;
     } catch (e) {}
@@ -278,6 +284,13 @@
         ttOFlagInvalidate();
         if (typeof ttOFlagRenderSummary === "function") ttOFlagRenderSummary();
       }
+    } catch (e) {}
+    try {
+      // Sessions saved before Dev mode have no value: the switch stays as it is.
+      if (typeof ttDevMode !== "undefined" && typeof app.devMode === "boolean") ttDevMode.set(app.devMode);
+    } catch (e) {}
+    try {
+      if (typeof ttTagStyle !== "undefined" && app.tagStyle) ttTagStyle.set(app.tagStyle);
     } catch (e) {}
     // Restore before the first redraw so the map draws with group colours on
     // the very first paint rather than flashing per-sample colours first.

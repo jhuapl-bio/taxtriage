@@ -2155,6 +2155,10 @@ async function _exportReportPdf() {
   // Build the sample-color + TASS-cutoff legend per the chosen placement.
   const _legendPlace = (document.getElementById("report-pdf-legend-place") || {}).value || "cover";
   _buildPdfLegend(_legendPlace);
+  // A collapsed legend would leave the printed table's symbols unexplained.
+  const detLegend = document.getElementById("sum-det-legend");
+  const detLegendOpen = !!(detLegend && detLegend.open);
+  if (detLegend) detLegend.open = true;
   document.body.classList.add("report-pdf-printing");
   // The print stylesheet shrinks #map-split from 560px → 320px. Leaflet
   // must recompute its container size and re-fit the data bounds at the
@@ -2169,6 +2173,7 @@ async function _exportReportPdf() {
   }
   const cleanup = () => {
     document.body.classList.remove("report-pdf-printing");
+    if (detLegend) detLegend.open = detLegendOpen;
     document.body.classList.remove("pdf-legend-footer-on");
     _clearPdfSections();
     _clearPdfSubTabPanes();

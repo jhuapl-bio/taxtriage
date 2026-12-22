@@ -115,7 +115,7 @@ Merging only puts samples in one file; it does not rescore anything. Each sample
 
 ## Granularity: Strain, Species, and Genus
 
-A **View level** dropdown in the controls lets you switch the entire report (tables, heatmap, TASS and coverage plots) between three taxonomic granularities, meaning the level of taxonomic detail each row represents:
+A **View level** dropdown (right panel, [Dev mode](#dev-mode)) lets you switch the entire report (tables, heatmap, TASS and coverage plots) between three taxonomic granularities, meaning the level of taxonomic detail each row represents:
 
 | View level  | Internal key  | What it shows                                                            |
 | ----------- | ------------- | ------------------------------------------------------------------------ |
@@ -136,7 +136,7 @@ When a strain's own TASS score is **below** the cutoff but its species or genus 
 
 A legend appears only when rescued cells are present, and each marker carries a hover tooltip ("Orange corner = species rescue / Purple corner = genus rescue"). In the tables these rows are tagged with **↑ species** / **↑ genus** badges. A strain only earns a badge when its parent roll-up actually clears the cutoff; if neither the strain nor its roll-up passes, the row is simply hidden.
 
-The **"Roll up threshold"** checkbox (Strain view only) is orthogonal to the View-level dropdown: the dropdown chooses _which granularity_ you look at, while the checkbox toggles _strict vs. rolled-up_ filtering within the Strain view.
+The **"Roll up threshold"** checkbox (Strain view only; [Dev mode](#dev-mode)) is orthogonal to the View-level dropdown: the dropdown chooses _which granularity_ you look at, while the checkbox toggles _strict vs. rolled-up_ filtering within the Strain view.
 
 ### Below-cutoff organisms with VF/AMR hits
 
@@ -438,7 +438,7 @@ Settings and sets persist per report file in the browser (`localStorage`).
 
 ## Weight Explorer
 
-The **Weight Explorer** button in the right panel (under the TASS cutoff sliders) opens a panel that re-scores every
+The **Weight Explorer** button in the right panel (with [Dev mode](#dev-mode) on) opens a panel that re-scores every
 detection as you drag the TASS weights, so you can see which calls a different weighting would gain or lose before
 re-running anything.
 
@@ -499,7 +499,7 @@ The TASS cutoff is **per sample type**, not a single global value. The cutoff sl
 
 Every other filter in the report narrows **detections**. Sample QC narrows **samples**: a small rule engine that answers "does this whole sample look usable?" - enough reads, enough distinct organisms above a TASS cutoff, the right metadata - and marks the ones that fail.
 
-The **Sample QC / Flags** block in the right-hand sidebar reports how many samples are flagged and opens the rule builder; the dialog itself lists exactly which samples tripped which rule. Each rule is one `{field} {operator} {value}` clause drawn from four sources:
+The **Sample QC / Flags** block in the right-hand sidebar (with [Dev mode](#dev-mode) on) reports how many samples are flagged and opens the rule builder; the dialog itself lists exactly which samples tripped which rule. Each rule is one `{field} {operator} {value}` clause drawn from four sources:
 
 | Source                            | Examples                                                                                                                                  |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -533,7 +533,7 @@ Rules can ship with the run: the `--report_flag_*` parameters are baked into the
 
 ## Organism QC flags
 
-Sample QC judges whole samples; **Organism QC** judges individual detections (one organism in one sample) and either **highlights** them or **hides** them from every view. The **Organism QC / Flags** block sits under Sample QC in the right-hand sidebar: an **On** switch for the whole rule set, the **Filter Organisms** button that opens the rule builder, and a dropdown that switches the report between:
+Sample QC judges whole samples; **Organism QC** judges individual detections (one organism in one sample) and either **highlights** them or **hides** them from every view. The **Organism QC / Flags** block sits under Sample QC in the right-hand sidebar (with [Dev mode](#dev-mode) on): an **On** switch for the whole rule set, the **Filter Organisms** button that opens the rule builder, and a dropdown that switches the report between:
 
 - **Highlight flagged** - every row stays; flagged ones are marked (a rule whose action is _flag & hide it_ still hides its own matches).
 - **Hide flagged** - every flagged row is removed from every chart and table.
@@ -697,9 +697,27 @@ The **Precise (lat/long)** map in Mapping & Geography carries the same button, i
 
 ---
 
+## Help
+
+The **Help** button in the banner has two options: **Highlight** points out the main parts of the tab you are on and follows you from tab to tab (choose it again to turn it off), and **Guided tour** steps through every tab. The **?** beside _Filters_ explains the right panel. In **Summary → Detections**, **Legend & tips** above the table explains its symbols, badges and colours; it starts collapsed and is printed open in the PDF.
+
+**Tags: Shapes | Text**, above the Detections table and in the Table tab, sets how the tags beside organism names are shown. _Text_ spells them out. _Shapes_ (the default) collapses each one to a coloured shape, which leaves more room for the name; hovering still gives the details, and **Legend & tips** then shows each shape next to its word.
+
+| Shape                            | Tag                                                                  |
+| -------------------------------- | -------------------------------------------------------------------- |
+| Blue circle                      | crossover?                                                           |
+| Violet square                    | background?                                                          |
+| Green / amber / hollow diamond   | positive control (PC): passing there / not passing there / not in it |
+| Amber triangle (red when hidden) | organism QC flag                                                     |
+| Orange arrow up                  | kept by species / genus roll-up                                      |
+| Pink / blue arrow down           | below cutoff with VF/AMR hits / sub-threshold with aligned reads     |
+| Orange star                      | novelty, no alignment                                                |
+
+The choice is remembered in that browser and saved with the exported session state.
+
 ## Admin dialog and report config
 
-The **Admin…** button in the right panel opens a dialog with five sections. Clicking the banner's **Run info** button opens the same dialog at Run info.
+Click **Run info** in the banner to open the Admin dialog. Hovering the button shows a short summary of the run. The dialog has five sections, plus the [Dev mode](#dev-mode) switch at the top right.
 
 | Section           | What it shows                                                                                                                                                                                                                                                                                                                                                                    |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -709,7 +727,24 @@ The **Admin…** button in the right panel opens a dialog with five sections. Cl
 | **Software**      | Tool versions from the `versions.yml` files of the processes that fed the report, with a filter and CSV download. A tool reported at more than one version is flagged.                                                                                                                                                                                                           |
 | **Report config** | The configuration that currently applies, as YAML, including your tab changes. You can copy it or download it as YAML or JSON and pass it back with `--report_config`.                                                                                                                                                                                                           |
 
-Run info, parameters and versions are captured when the pipeline builds the report. Set `--report_admin false` to leave all of it out of the HTML. The Admin button is then removed too.
+Run info, parameters and versions are captured when the pipeline builds the report. Set `--report_admin false` to leave all of it out of the HTML. The dialog then holds only the Dev mode switch.
+
+### Dev mode
+
+The right panel opens with the everyday filters only. The **Dev mode** switch at the top right of the Admin dialog (pink-purple when on) adds the technical controls:
+
+- **Weight Explorer**
+- **Search options**: search scope (sample / organism) and case-sensitivity
+- **View level** (strain / species / genus)
+- **Roll up threshold**
+- **Molecular type** (DNA / RNA)
+- **Sample QC / Flags** and **Organism QC / Flags**
+
+Dev mode is **off by default**. The choice is remembered for that report in that browser and saved with the exported session state.
+
+Only controls that every report has are in Dev mode. Controls that appear because a workflow option was used stay in the panel either way: below-cutoff VF/AMR hits, novelty-supported organisms, masking before / after, adaptive TASS and **Show controls**.
+
+Switching Dev mode off hides the controls but does not change their settings. If one of them still affects the report (including QC rules set by the pipeline that hide samples or rows), a note at the top of the right panel lists it, with **Show controls** to turn Dev mode on and **Reset** to go back to the report's defaults.
 
 ### `--report_config`
 
@@ -726,7 +761,7 @@ tabs:
   labels: { table: Detections } # rename tabs
   # per-tab form also works:  novelty: hidden / metrics: disabled
 admin:
-  enabled: true # false = no Admin button and no run info in the HTML
+  enabled: true # false = no Admin sections and no run info in the HTML
   allow_tab_toggle: true # false = viewers cannot change tab visibility
   sections: [tabs, params, run, versions, config]
   redact: [paths] # blank run-info fields / param values before embedding

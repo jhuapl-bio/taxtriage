@@ -19,7 +19,7 @@ nextflow run jhuapl-bio/taxtriage ... --adaptive_tass --enable_matrix
 ## In plain terms
 
 !!! tip "In one sentence"
-    Adaptive TASS uses **the same evidence** as TASS (default). It changes **how much each piece of evidence counts**, depending on what else is in the sample, and marks down calls that could just be a close relative's reads.
+Adaptive TASS uses **the same evidence** as TASS (default). It changes **how much each piece of evidence counts**, depending on what else is in the sample, and marks down calls that could just be a close relative's reads.
 
 **An analogy.** TASS (default) marks every exam with the same rubric. Adaptive TASS first checks who sat at the next desk. If the student's twin was there, it gives credit mainly for the answers that only this student could have written.
 
@@ -42,13 +42,13 @@ flowchart TB
 
 For each organism, adaptive TASS looks at the other calls in the same sample and asks:
 
-| Question                                                                     | If yes, trust more | Trust less | Why                                                                                        |
-| ---------------------------------------------------------------------------- | ------------------ | ---------- | ------------------------------------------------------------------------------------------ |
-| **Is the sample crowded?** (many species, evenly spread)                     | MinHash, Gini      |            | In a busy community, read counts and coverage say less about any one organism.            |
+| Question                                                                       | If yes, trust more | Trust less | Why                                                                                      |
+| ------------------------------------------------------------------------------ | ------------------ | ---------- | ---------------------------------------------------------------------------------------- |
+| **Is the sample crowded?** (many species, evenly spread)                       | MinHash, Gini      |            | In a busy community, read counts and coverage say less about any one organism.           |
 | **Is a look-alike here?** (a _different_ species with a near-identical genome) | MinHash, Gini      | Breadth    | The look-alike's reads can cover this genome too. Unique k-mers are hard for it to fake. |
-| **Are other species of the same genus here?**                                | MinHash            | Breadth    | Same idea as the look-alike, but weaker (applies at strain level).                         |
-| **Is this organism rare?** (under 3% of the reads)                           | MinHash, Gini      |            | A trace call should rest on distinctive, evenly spread evidence.                           |
-| **Is this a species or genus built from 2+ children?**                       | Breadth, Gini      | MinHash    | Its reads are pooled from several references, so their combined coverage says more.       |
+| **Are other species of the same genus here?**                                  | MinHash            | Breadth    | Same idea as the look-alike, but weaker (applies at strain level).                       |
+| **Is this organism rare?** (under 3% of the reads)                             | MinHash, Gini      |            | A trace call should rest on distinctive, evenly spread evidence.                         |
+| **Is this a species or genus built from 2+ children?**                         | Breadth, Gini      | MinHash    | Its reads are pooled from several references, so their combined coverage says more.      |
 
 The weight only moves between the pieces of evidence; the total stays the same. For example, with a close relative in the sample:
 

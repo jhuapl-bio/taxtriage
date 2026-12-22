@@ -597,7 +597,7 @@ function drawHeatmap() {
       "<span style='font-weight:600;color:#8a5300;'>\u2691 Sample QC:</span>" +
       `<span style='color:#666;'>${nFlag} flagged sample${nFlag === 1 ? "" : "s"} \u2014 ` +
       "outlined column, hover the header for the reason</span>" +
-      "<span style='color:#888;font-style:italic;'>edit the rules in the right panel \u2192 Sample QC / Flags</span>";
+      "<span style='color:#888;font-style:italic;'>edit the rules in the right panel \u2192 Sample QC / Flags (Dev mode)</span>";
     _legendBar.appendChild(fgDiv);
   }
 
