@@ -198,6 +198,18 @@ def merge_sra_row(LinkedHashMap manifest_row, Map lookup) {
     return row
 }
 
+// Resolve symlinks so two names for one local file compare equal. Object-store
+// paths (s3://, ...) have no symlinks and throw UnsupportedOperationException on
+// toRealPath(), so they are returned unchanged and compared as given.
+// Top-level function, not a closure: see the strict-syntax note on sheet_col().
+def real_path(p) {
+    try {
+        return p.toRealPath()
+    } catch (UnsupportedOperationException e) {
+        return p
+    }
+}
+
 // Function to get list of [ meta, [ fastq_1, fastq_2 ] ]
 //
 // `resolved` is the list of already-staged Path objects for SRA-downloaded
@@ -300,8 +312,8 @@ def create_fastq_channel(LinkedHashMap row, List resolved = null) {
     if (resolved == null && !meta.is_bam && !meta.single_end && meta.fastq_2) {
         def r1_paths = meta.fastq_1.split(';').collect { it.trim() }.findAll { it }
         def r2_file  = file(meta.fastq_2.trim())
-        def r2_real  = r2_file.toRealPath()
-        if (r1_paths.any { file(it).toRealPath() == r2_real }) {
+        def r2_real  = real_path(r2_file)
+        if (r1_paths.any { real_path(file(it)) == r2_real }) {
             log.warn "Sample '${meta.id}': Read 1 and Read 2 are the same file " +
                      "(${r2_file}). Check --fastq_2 / the fastq_2 column for a typo " +
                      "(e.g. _1 vs _2). Continuing with this sample as SINGLE-END using Read 1 only."

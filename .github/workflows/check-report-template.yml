@@ -14,6 +14,9 @@ on:
       - "bin/report_template.py"
       - "scripts/test_sample_flags.js"
       - "scripts/test_insilico_picker.js"
+      - "scripts/test_import_review.js"
+      - "scripts/fetch_offline_report_libs.py"
+      - "assets/offline_report_libs/**"
   pull_request:
     paths:
       - "assets/heatmap.html"
@@ -21,6 +24,9 @@ on:
       - "bin/report_template.py"
       - "scripts/test_sample_flags.js"
       - "scripts/test_insilico_picker.js"
+      - "scripts/test_import_review.js"
+      - "scripts/fetch_offline_report_libs.py"
+      - "assets/offline_report_libs/**"
   workflow_dispatch:
 
 jobs:
@@ -38,6 +44,11 @@ jobs:
       - name: Assemble self-contained report (resolve all parts)
         run: python bin/report_template.py -o /tmp/report.html
 
+      # The bundled libraries must match the template's CDN links exactly, or an
+      # --offline_report build embeds the wrong version or needs the network.
+      - name: Offline report libraries are complete
+        run: python scripts/fetch_offline_report_libs.py --check
+
       - name: Each JS part must parse standalone
         run: |
           for f in assets/src/js/*.js; do
@@ -49,6 +60,10 @@ jobs:
       # which is exactly when the engine can break.
       - name: Sample QC rule engine tests
         run: node scripts/test_sample_flags.js
+
+      # What a file drop adds, replaces and keeps, before it is applied.
+      - name: Import preview tests
+        run: node scripts/test_import_review.js
 
       # The In-Silico tab's series picker is what keeps a 20+ sample run
       # readable, and it leans on the shared multi-select — both live under

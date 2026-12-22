@@ -62,6 +62,21 @@ jobs:
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "stable -> $TAG ($SHA)"
 
+      # manifest.version is what runs report (software_versions.yml, the ODR). A tag
+      # whose nextflow.config still says e.g. 3.3.14dev would ship mislabeled outputs.
+      - name: Check manifest.version matches the tag
+        run: |
+          set -euo pipefail
+          WANT="${{ steps.t.outputs.tag }}"; WANT="${WANT#v}"
+          GOT="$(git show "${{ steps.t.outputs.sha }}:nextflow.config" \
+            | sed -n '/^manifest[[:space:]]*{/,/^}/p' \
+            | sed -n "s/^[[:space:]]*version[[:space:]]*=[[:space:]]*['\"]\([^'\"]*\)['\"].*/\1/p")"
+          if [ "$GOT" != "$WANT" ]; then
+            echo "::error::nextflow.config manifest.version is '$GOT' but the tag is ${{ steps.t.outputs.tag }}. Bump it to '$WANT' and re-tag."
+            exit 1
+          fi
+          echo "manifest.version $GOT matches ${{ steps.t.outputs.tag }}"
+
       # A release is always cut from main, so `stable` only ever moves forward.
       # Refusing a non-ancestor catches a tag cut from a stray branch.
       - name: Refuse a backwards move

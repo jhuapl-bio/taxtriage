@@ -19,7 +19,7 @@ nextflow run jhuapl-bio/taxtriage ... --adaptive_tass --enable_matrix
 ## In plain terms
 
 !!! tip "In one sentence"
-    Adaptive TASS uses **the same evidence** as TASS (default). It changes **how much each piece of evidence counts**, depending on what else is in the sample, and marks down calls that could just be a close relative's reads.
+Adaptive TASS uses **the same evidence** as TASS (default). It changes **how much each piece of evidence counts**, depending on what else is in the sample, and marks down calls that could just be a close relative's reads.
 
 **An analogy.** TASS (default) marks every exam with the same rubric. Adaptive TASS first checks who sat at the next desk. If the student's twin was there, it gives credit mainly for the answers that only this student could have written.
 
@@ -42,13 +42,13 @@ flowchart TB
 
 For each organism, adaptive TASS looks at the other calls in the same sample and asks:
 
-| Question                                                                     | If yes, trust more | Trust less | Why                                                                                        |
-| ---------------------------------------------------------------------------- | ------------------ | ---------- | ------------------------------------------------------------------------------------------ |
-| **Is the sample crowded?** (many species, evenly spread)                     | MinHash, Gini      |            | In a busy community, read counts and coverage say less about any one organism.            |
+| Question                                                                       | If yes, trust more | Trust less | Why                                                                                      |
+| ------------------------------------------------------------------------------ | ------------------ | ---------- | ---------------------------------------------------------------------------------------- |
+| **Is the sample crowded?** (many species, evenly spread)                       | MinHash, Gini      |            | In a busy community, read counts and coverage say less about any one organism.           |
 | **Is a look-alike here?** (a _different_ species with a near-identical genome) | MinHash, Gini      | Breadth    | The look-alike's reads can cover this genome too. Unique k-mers are hard for it to fake. |
-| **Are other species of the same genus here?**                                | MinHash            | Breadth    | Same idea as the look-alike, but weaker (applies at strain level).                         |
-| **Is this organism rare?** (under 3% of the reads)                           | MinHash, Gini      |            | A trace call should rest on distinctive, evenly spread evidence.                           |
-| **Is this a species or genus built from 2+ children?**                       | Breadth, Gini      | MinHash    | Its reads are pooled from several references, so their combined coverage says more.       |
+| **Are other species of the same genus here?**                                  | MinHash            | Breadth    | Same idea as the look-alike, but weaker (applies at strain level).                       |
+| **Is this organism rare?** (under 3% of the reads)                             | MinHash, Gini      |            | A trace call should rest on distinctive, evenly spread evidence.                         |
+| **Is this a species or genus built from 2+ children?**                         | Breadth, Gini      | MinHash    | Its reads are pooled from several references, so their combined coverage says more.      |
 
 The weight only moves between the pieces of evidence; the total stays the same. For example, with a close relative in the sample:
 
@@ -79,7 +79,7 @@ The organism that is really there keeps its score. The look-alike passed the cut
 
 - **It is off by default.** Without `--adaptive_tass`, nothing about a run changes.
 - **TASS (default) stays in charge.** It drives every cutoff, filter and pipeline output. The adaptive score is written beside it.
-- **The report can switch.** In the HTML report, **TASS used in report** can show adaptive scores everywhere instead ([details](#in-the-html-report)).
+- **The report can switch.** In the HTML report, **Report uses** can show adaptive scores everywhere instead ([details](#in-the-html-report)).
 - **No MinHash, no adapting.** If the MinHash comparison did not run (for example with `--fast`), the sample keeps the default weights.
 - **The amounts are heuristics.** They have not been fitted on labelled data yet ([Calibration](#calibration)).
 
@@ -158,12 +158,12 @@ Nothing is removed or renamed, and every existing value is what a run without `-
 
 When any sample was run with `--adaptive_tass`, the report shows an **Adaptive TASS** section in the right-hand filter panel:
 
-- **TASS used in report**: `TASS (default)` or `Adaptive TASS`. This applies to the **whole report**: every tab, table, chart, filter, cutoff check, species / genus roll-up and data export uses the chosen score. With `Adaptive TASS`, each organism that has an adaptive score uses it; organisms (or samples) without one keep TASS (default). The cutoffs do not change (the suggested cutoff shift is never applied). An **Adaptive TASS** pill shows in the banner while it is in use (click it for the comparison). Saved sessions remember the choice; the records inside a session file are always stored with TASS (default).
-- **Heatmap: show change (adaptive − default)**: colours the heatmap (Value = TASS Score) by the difference. A masking before / after heatmap view, when present, turns this off and is always computed on TASS (default).
-- **Show adaptive TASS beside TASS in tables** (or **Show TASS (default) beside TASS** while adaptive is in use): a small chip with the other score after each TASS in the Summary table (`A▴/A▾` = adaptive, `D▴/D▾` = default), green / red when that score would flip the call at the current cutoff.
+- **Report uses**: `TASS (default)` or `Adaptive TASS`. This applies to the **whole report**: every tab, table, chart, filter, cutoff check, species / genus roll-up and data export uses the chosen score. With `Adaptive TASS`, each organism that has an adaptive score uses it; organisms (or samples) without one keep TASS (default). The cutoffs do not change (the suggested cutoff shift is never applied). An **Adaptive TASS** pill shows in the banner while it is in use (click it for the comparison). Saved sessions remember the choice; the records inside a session file are always stored with TASS (default).
+- **Change in heatmap**: colours the heatmap (Value = TASS Score) by the difference. A masking before / after heatmap view, when present, turns this off and is always computed on TASS (default).
+- **Adaptive TASS in tables** (or **TASS (default) in tables** while adaptive is in use): a small chip with the other score after each TASS in the Summary table (`A▴/A▾` = adaptive, `D▴/D▾` = default), green / red when that score would flip the call at the current cutoff.
 - **Hover**: any TASS in the Summary or Table tab, or a heatmap cell, shows both scores (marking the one in use), the ambiguity mark-down and the reasons.
-- A one-line summary: how many strains score higher / lower adaptively, and how many calls adaptive TASS adds or drops at the current cutoffs.
-- **Adaptive vs TASS (default)** opens a comparison: what the adaptive terms do, per-sample settings and change counts, a scatter of TASS (default) (x) against adaptive (y) with the cutoff, and a sortable table (pass / fail under each score, ambiguity mark-down, suggested cutoff shift, reasons) with CSV export.
+- **What changed** (click to open): how many strains score higher / lower adaptively, and how many calls adaptive TASS adds or drops at the current cutoffs.
+- **Compare** opens a comparison: what the adaptive terms do, per-sample settings and change counts, a scatter of TASS (default) (x) against adaptive (y) with the cutoff, and a sortable table (pass / fail under each score, ambiguity mark-down, suggested cutoff shift, reasons) with CSV export.
 
 The Table tab also gets **TASS (adaptive)**, **TASS Change (adaptive)**, **Adaptive Penalty**, **Adaptive Cutoff Shift** and **Adaptive Reasons** columns. Samples run without the flag have none of these values, and the section is hidden when no sample has them.
 

@@ -92,33 +92,38 @@
         title="Every score, cutoff check and view in this report uses TASS re-weighted in the Weight Explorer (same cutoffs). Click to open the explorer and revert."
         ><i class="fas fa-weight-hanging" aria-hidden="true"></i><span>Re-weighted TASS</span></span
       >
-      <button id="pipeline-info-btn" type="button" aria-label="Show pipeline run metadata">
+      <button id="pipeline-info-btn" type="button" aria-label="Run info — open the Admin dialog">
         <i class="fas fa-circle-info"></i><span class="info-btn-label">Run info</span>
       </button>
       <button
-        id="helpmode-btn"
+        id="help-menu-btn"
         type="button"
-        title="Help mode — show a help panel for whatever tab you're on"
-        aria-label="Toggle per-tab help mode"
-        aria-pressed="false"
+        aria-label="Help"
+        aria-haspopup="menu"
+        aria-expanded="false"
+        aria-controls="help-menu"
       >
-        <i class="fas fa-circle-info"></i><span class="help-btn-label">Help mode</span>
+        <i class="fas fa-circle-question"></i><span class="help-btn-label">Help</span>
+        <i class="fas fa-caret-down" aria-hidden="true"></i>
       </button>
-      <button
-        id="help-btn"
-        type="button"
-        title="Take the guided tour — learn what every tab does and how to drive them"
-        aria-label="Open the guided help tutorial"
-      >
-        <i class="fas fa-graduation-cap"></i><span class="help-btn-label">Guided tour</span>
+    </div>
+    <!-- Help menu: outside #banner so nothing on the page can draw over it (36_guided_help_tour.js) -->
+    <div id="help-menu" role="menu" aria-labelledby="help-menu-btn" hidden>
+      <button id="helpmode-btn" type="button" role="menuitemcheckbox" aria-checked="false">
+        <i class="fas fa-highlighter" aria-hidden="true"></i>
+        <span><b>Highlight</b><small>Point out the parts of the current tab</small></span>
+      </button>
+      <button id="help-btn" type="button" role="menuitem">
+        <i class="fas fa-graduation-cap" aria-hidden="true"></i>
+        <span><b>Guided tour</b><small>Step through every tab and what it does</small></span>
       </button>
     </div>
 
-    <!-- ── Per-tab contextual help panel (driven by Help mode) ── -->
+    <!-- ── Per-tab contextual help panel (driven by Help → Highlight) ── -->
     <aside id="tab-help-panel" aria-hidden="true" aria-live="polite">
       <div id="tab-help-head">
-        <span id="tab-help-eyebrow"><i class="fas fa-circle-info"></i> Help mode</span>
-        <button id="tab-help-close" type="button" title="Turn off help mode" aria-label="Close help panel">
+        <span id="tab-help-eyebrow"><i class="fas fa-highlighter"></i> Highlight</span>
+        <button id="tab-help-close" type="button" title="Turn off Highlight" aria-label="Close help panel">
           &times;
         </button>
       </div>
@@ -342,8 +347,18 @@
                 >
                   ⓘ
                 </button>
+                <!-- Text collapsed by default; opened while the report PDF prints (_exportReportPdf). -->
+                <button
+                  type="button"
+                  id="sum-det-legend-btn"
+                  aria-expanded="false"
+                  aria-controls="sum-det-legend"
+                  title="What the symbols, badges and colours in this table mean, and how to use it"
+                >
+                  Legend &amp; tips
+                </button>
               </div>
-              <div style="font-size: 0.75rem; color: #6c757d; margin-bottom: 0.5em">
+              <div id="sum-det-legend" class="sum-det-legend" hidden>
                 Organisms across the run (respects sidebar filters). Click a column header to sort · click a row to pin
                 for comparison.
                 <span style="color: #cc0000">●</span> = high-consequence pathogen ·
@@ -421,6 +436,7 @@
                 preview<span id="sum-rollup-hint" style="display: none">
                   ·
                   <span
+                    class="rescue-tag"
                     style="
                       display: inline-block;
                       font-size: 9px;
@@ -436,6 +452,7 @@
                   >
                   /
                   <span
+                    class="rescue-tag"
                     style="
                       display: inline-block;
                       font-size: 9px;
@@ -455,6 +472,12 @@
                   <span class="below-cutoff-badge">↓ below cutoff</span>
                   = below TASS cutoff but shown because VF/AMR genes were detected for its genus in-sample ·
                 </span>
+                <span class="tag-key-extra">
+                  <span class="tt-oflag-badge">QC</span> = organism QC flag ·
+                  <span class="subthr-aligned-badge">sub-threshold</span> /
+                  <span class="novelty-noalign-badge">novelty</span> = below the cutoff with aligned reads / novelty hit
+                  without alignment ·
+                </span>
                 <span id="sum-novelty-only-legend" style="display: none">
                   <span style="border-left: 3px solid #3949ab; padding-left: 4px">blue row</span>
                   = no passing detections, but novelty genus evidence exists for the sample
@@ -466,6 +489,26 @@
               </div>
               <div class="summary-tbl-toolbar">
                 <span id="summary-row-count" style="flex: 1; min-width: 110px"></span>
+                <span
+                  class="tt-tag-style"
+                  role="group"
+                  aria-label="Tag style"
+                  title="How the tags beside organism names are shown (crossover?, background?, PC, QC …). Hover a tag for its details either way."
+                >
+                  Tags
+                  <button type="button" data-tag-style="shape" aria-pressed="true">
+                    <i class="fas fa-shapes" aria-hidden="true"></i> Shapes
+                  </button>
+                  <button type="button" data-tag-style="text" aria-pressed="false">
+                    <i class="fas fa-font" aria-hidden="true"></i> Text
+                  </button>
+                </span>
+                <label
+                  class="tt-collapse-strains"
+                  title="Hide the strains listed under a species row (↳). The row shows how many are hidden; click that count to open one species."
+                >
+                  <input type="checkbox" data-collapse-strains /> Collapse strains
+                </label>
                 <label style="display: flex; align-items: center; gap: 0.3em">
                   <input type="checkbox" id="summary-group-sample" checked /> Group by Sample
                 </label>
@@ -1785,6 +1828,26 @@
             "
           >
             <span id="tbl-row-count" style="flex: 1; min-width: 120px"></span>
+            <span
+              class="tt-tag-style"
+              role="group"
+              aria-label="Tag style"
+              title="How the tags beside organism names are shown (crossover?, background?, PC, QC …). Hover a tag for its details either way."
+            >
+              Tags
+              <button type="button" data-tag-style="shape" aria-pressed="true">
+                <i class="fas fa-shapes" aria-hidden="true"></i> Shapes
+              </button>
+              <button type="button" data-tag-style="text" aria-pressed="false">
+                <i class="fas fa-font" aria-hidden="true"></i> Text
+              </button>
+            </span>
+            <label
+              class="tt-collapse-strains"
+              title="Hide the strains listed under a species row (↳). The row shows how many are hidden; click that count to open one species."
+            >
+              <input type="checkbox" data-collapse-strains /> Collapse strains
+            </label>
             <button
               id="tbl-add-note-col"
               type="button"
@@ -3461,12 +3524,19 @@
 
       <div id="sidebar-resizer" title="Drag to resize panel"></div>
       <div id="sidebar">
-        <!-- Sidebar header. The Export control sits on its OWN row rather than
-             beside the "Filters" heading: at the panel's minimum width an icon
-             plus a nowrap label on the same line pushed the sidebar wider than
-             its box and gave the whole panel a horizontal scrollbar. -->
+        <!-- Sidebar header: Export and "?" are icon-only, so they fit beside the
+             heading even at the panel's minimum width. -->
         <div id="sidebar-head">
           <h3>Filters</h3>
+          <button
+            type="button"
+            id="export-btn"
+            class="sidebar-export-btn"
+            aria-label="Export — report PDF, or the data tables from one or more tabs"
+            data-tip="&lt;b&gt;Export&lt;/b&gt;&lt;br&gt;&lt;span style='color:#ccc;font-size:0.9em'&gt;One dialog, two kinds of output. Pick the type at the top of the popup.&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;b style='color:#90caf9'&gt;Data tables&lt;/b&gt;&lt;br&gt;&lt;span style='color:#ccc;font-size:0.9em'&gt;The underlying tables from any combination of tabs — detections, per-sample summary, cross-sample organisms, coverage, VF/AMR, novelty, run metadata, in-silico — as one Excel workbook, one joined sheet, a stacked CSV, or a &lt;b&gt;pivot&lt;/b&gt; of organisms against a metadata field (hits per collection site, host type, run …) in wide or long layout.&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;b style='color:#90caf9'&gt;Report PDF&lt;/b&gt;&lt;br&gt;&lt;span style='color:#ccc;font-size:0.9em'&gt;The current filtered report as a printable layout. Opens your browser's Print dialog — set the destination to &lt;b&gt;Save as PDF&lt;/b&gt;.&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='color:#ccc;font-size:0.9em'&gt;Shortcut: &lt;code&gt;Ctrl/&amp;#8984;+Shift+E&lt;/code&gt;. The data tables are also written by the pipeline with &lt;code&gt;--export_data&lt;/code&gt;.&lt;/span&gt;"
+          >
+            <i class="fas fa-file-export" aria-hidden="true"></i>
+          </button>
           <button
             type="button"
             id="sidebar-help-btn"
@@ -3477,446 +3547,434 @@
             <i class="fas fa-circle-question"></i>
           </button>
         </div>
-        <button
-          type="button"
-          id="export-btn"
-          class="sidebar-export-btn"
-          title="Export — report PDF, or the data tables from one or more tabs"
-          data-tip="&lt;b&gt;Export&lt;/b&gt;&lt;br&gt;&lt;span style='color:#ccc;font-size:0.9em'&gt;One dialog, two kinds of output. Pick the type at the top of the popup.&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;b style='color:#90caf9'&gt;Data tables&lt;/b&gt;&lt;br&gt;&lt;span style='color:#ccc;font-size:0.9em'&gt;The underlying tables from any combination of tabs — detections, per-sample summary, cross-sample organisms, coverage, VF/AMR, novelty, run metadata, in-silico — as one Excel workbook, one joined sheet, a stacked CSV, or a &lt;b&gt;pivot&lt;/b&gt; of organisms against a metadata field (hits per collection site, host type, run …) in wide or long layout.&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;b style='color:#90caf9'&gt;Report PDF&lt;/b&gt;&lt;br&gt;&lt;span style='color:#ccc;font-size:0.9em'&gt;The current filtered report as a printable layout. Opens your browser's Print dialog — set the destination to &lt;b&gt;Save as PDF&lt;/b&gt;.&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style='color:#ccc;font-size:0.9em'&gt;Shortcut: &lt;code&gt;Ctrl/&amp;#8984;+Shift+E&lt;/code&gt;. The data tables are also written by the pipeline with &lt;code&gt;--export_data&lt;/code&gt;.&lt;/span&gt;"
-        >
-          <i class="fas fa-file-export"></i> <span>Export…</span>
-        </button>
-        <!-- Admin dialog: tab visibility, every pipeline param, Nextflow run info,
-             software versions and the report config (51_admin_panel.js). Removed
-             at load when the report was built with the dialog switched off. -->
-        <button
-          type="button"
-          id="admin-btn"
-          class="sidebar-export-btn sidebar-admin-btn"
-          title="Admin — tab visibility, pipeline parameters, run info, software versions, report config"
-        >
-          <i class="fas fa-user-gear"></i> <span>Admin…</span>
-        </button>
-        <label
-          >Search (Sample / Organism)
-          <button
-            class="info-tip-btn"
-            id="filter-text-tip-btn"
-            aria-label="Search help"
-            data-tip='<b>Search filter</b> — matches Sample ID and/or Organism name. Plain words work as a simple substring search; power users can use full <b>regular expressions</b>.<br><br><b>Simple substring:</b><br><code>listeria</code> — matches anything containing "listeria"<br><br><b>Multi-match (OR):</b><br><code>hominis|corona</code> — matches either term<br><br><b>Anchors / exact:</b><br><code>^Nano</code> — starts with "Nano"<br><code>^Listeria monocytogenes$</code> — exact name only<br><br><b>Scope</b> — limit matching to Sample names, Organism names, or both.<br><b>Shortcut</b> — press <code>/</code> anywhere to jump here, <code>Esc</code> to clear. Patterns follow JavaScript RegExp syntax.'
-          >
-            &#x24D8;
-          </button></label
-        >
-        <div id="filter-search-box">
-          <i class="fas fa-magnifying-glass" id="filter-search-icon" aria-hidden="true"></i>
-          <input
-            id="filter-text"
-            type="text"
-            style="font-size: 10px; margin-left: 2px"
-            placeholder="Type to search…  (e.g. listeria or ^Nano)"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <button type="button" id="filter-clear" title="Clear search (Esc)" aria-label="Clear search">&times;</button>
-        </div>
-        <div id="filter-search-footer">
-          <span id="filter-status" aria-live="polite"></span>
-          <button
-            type="button"
-            id="filter-opts-toggle"
-            title="Search options"
-            aria-expanded="false"
-            aria-controls="filter-search-meta"
-          >
-            <i class="fas fa-sliders-h" style="font-size: 0.85em"></i> Options ▾
-          </button>
-          <button
-            type="button"
-            id="tooltip-toggle-btn"
-            title="Toggle tooltips on/off"
-            style="
-              background: none;
-              border: 1px solid #ccd6e8;
-              border-radius: 4px;
-              cursor: pointer;
-              color: #1565c0;
-              font-size: 0.85em;
-              padding: 2px 6px;
-              line-height: 1;
-              display: inline-flex;
-              align-items: center;
-              gap: 0.3em;
-            "
-          >
-            <i class="fas fa-comment-dots"></i>
-            <span id="tooltip-toggle-label" style="font-size: 0.9em">Tooltips on</span>
-          </button>
-        </div>
-        <div id="filter-search-meta" role="group" aria-label="Search options">
-          <select id="filter-scope" title="Which fields the search matches against" aria-label="Search scope">
-            <option value="both" selected>Sample + Organism</option>
-            <option value="sample">Sample only</option>
-            <option value="organism">Organism only</option>
-          </select>
-          <label id="filter-ic-lbl" title="Ignore upper/lower case when matching">
-            <input type="checkbox" id="filter-ic" checked />
-            Aa
-          </label>
-        </div>
-        <div id="filter-chips" aria-label="Quick filters"></div>
-        <label id="filter-min-label"
-          >Min TASS Score (0–100)
-          <button
-            class="info-tip-btn"
-            aria-label="About TASS Score"
-            data-tip="<b>TASS Score</b> (Taxonomic Assignment Scoring System)<br>A 0–100 confidence metric for each organism detection. Higher scores indicate stronger evidence of a true detection based on read depth, coverage breadth, and classifier agreement.<br><br>Organisms with a TASS score below this threshold are hidden across all views. The recommended cutoff is computed per sample type from historical data and shown in the KPI panel above."
-          >
-            &#x24D8;
-          </button></label
-        >
-        <div
-          id="filter-min-wrap"
-          style="display: flex; align-items: center; gap: 0.4em; flex-wrap: wrap; margin-top: 0.15em"
-        >
-          <input
-            id="filter-min-range"
-            type="range"
-            value="70"
-            min="0"
-            max="100"
-            step="1"
-            style="flex: 1 1 100px; min-width: 100px; cursor: pointer"
-            aria-label="Min TASS Score slider"
-          />
-          <input
-            id="filter-min"
-            type="number"
-            value="70"
-            min="0"
-            max="100"
-            step="1"
-            style="width: 4.2em"
-            aria-label="Min TASS Score exact value"
-          />
-        </div>
-        <!-- Per-sample-type TASS cutoffs — populated dynamically, replaces global slider -->
-        <div id="per-type-tass-wrap" style="display: none; margin-top: 0.25em">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.3em">
-            <label style="font-size: 0.82em; color: #444; font-weight: 600; margin: 0">TASS by Sample Type</label>
-            <div style="display: flex; gap: 0.3em">
+        <!-- Data box: upload results / metadata, save / load the session. Every file is checked and
+             previewed before it changes the report (66_import_review.js). -->
+        <details id="data-io">
+          <summary>
+            <i class="fas fa-database" aria-hidden="true"></i> Data
+            <small>upload · save · load</small>
+          </summary>
+          <div id="data-io-body">
+            <h3 class="sb-h3">
+              Upload Data
               <button
+                class="info-tip-btn"
+                aria-label="Files you can upload"
+                data-tip="&lt;b&gt;Upload Data&lt;/b&gt;&lt;br&gt;Drop &lt;code&gt;all.samples.json&lt;/code&gt;, &lt;code&gt;.paths.json&lt;/code&gt;, &lt;code&gt;.xlsx&lt;/code&gt;, &lt;code&gt;.tsv&lt;/code&gt; or &lt;code&gt;.txt&lt;/code&gt; files, or an older report &lt;code&gt;.html&lt;/code&gt;.&lt;br&gt;&lt;br&gt;An Illumina &lt;b&gt;index-hopping table&lt;/b&gt; (.csv / .tsv / .xlsx) also works: it flags possible cross-sample hops."
+              >
+                &#x24D8;
+              </button>
+            </h3>
+            <div
+              id="upload-zone"
+              class="sb-drop"
+              ondragover="
+                event.preventDefault();
+                this.classList.add('drag-over');
+              "
+              ondragleave="this.classList.remove('drag-over')"
+              ondrop="handleUploadDrop(event)"
+              onclick="
+                if (event.target.tagName !== 'LABEL' && event.target.tagName !== 'INPUT')
+                  document.getElementById('file-upload-input').click();
+              "
+            >
+              <i class="fas fa-cloud-upload-alt" aria-hidden="true"></i>
+              <span class="sb-drop-name">Drop files here</span>
+              <label class="upload-btn" for="file-upload-input">Browse</label>
+              <input
+                type="file"
+                id="file-upload-input"
+                multiple
+                accept=".json,.xlsx,.xls,.tsv,.txt,.csv,.html,.htm"
+                style="display: none"
+                onchange="handleUploadFiles(this.files)"
+              />
+            </div>
+            <div id="upload-status" style="font-size: 0.75em; color: #555; margin-top: 0.4em"></div>
+            <button id="upload-clear-btn" class="upload-clear hidden" onclick="clearUploadedData()">
+              &#10005; Clear uploaded data
+            </button>
+
+            <!-- ── Metadata CSV upload ── -->
+            <h3 class="sb-h3">
+              Upload Metadata
+              <button
+                class="info-tip-btn"
+                aria-label="Metadata columns"
+                data-tip="&lt;b&gt;Metadata file&lt;/b&gt; (.csv, .tsv or .xlsx)&lt;br&gt;Columns: sample, run_id, latitude, longitude, depth, salinity, collection_time, location.&lt;br&gt;&lt;br&gt;AMD-P fields also work: sample_origin_country, sample_origin_state_province_territory, host_scientific_name, host_disease, environmental_site, sequencing_instrument, sequencing_platform …"
+              >
+                &#x24D8;
+              </button>
+            </h3>
+            <div
+              id="meta-upload-zone"
+              class="sb-drop"
+              ondragover="
+                event.preventDefault();
+                this.classList.add('drag-over');
+              "
+              ondragleave="this.classList.remove('drag-over')"
+              ondrop="handleMetaDrop(event)"
+              onclick="
+                if (event.target.tagName !== 'LABEL' && event.target.tagName !== 'INPUT')
+                  document.getElementById('meta-upload-input').click();
+              "
+            >
+              <i class="fas fa-map-pin" aria-hidden="true"></i>
+              <span class="sb-drop-name">Drop .csv / .tsv / .xlsx</span>
+              <label class="upload-btn" for="meta-upload-input">Browse</label>
+              <input
+                type="file"
+                id="meta-upload-input"
+                accept=".csv,.tsv,.txt,.xlsx,.xls"
+                style="display: none"
+                onchange="handleMetaFiles(this.files)"
+              />
+            </div>
+            <div id="meta-upload-status" style="font-size: 0.75em; color: #555; margin-top: 0.35em"></div>
+            <button id="meta-clear-btn" class="upload-clear hidden" onclick="clearMetaData()" style="margin-top: 0.3em">
+              &#10005; Clear metadata
+            </button>
+
+            <!-- ── Save / load session state ── -->
+            <h3 class="sb-h3">
+              Save / Load State
+              <button
+                class="info-tip-btn"
+                aria-label="About saved states"
+                data-tip="&lt;b&gt;Save / Load State&lt;/b&gt;&lt;br&gt;Save a self-contained snapshot of the current data &lt;i&gt;and&lt;/i&gt; all filters, then reload it later to return to exactly this view."
+              >
+                &#x24D8;
+              </button>
+            </h3>
+            <div id="state-io-row">
+              <button class="upload-btn" onclick="window.ttExportState && window.ttExportState()">
+                <i class="fas fa-download" style="margin-right: 0.35em"></i>Export State
+              </button>
+              <label class="upload-btn" for="state-load-input" style="cursor: pointer; color: #f0f7ff">
+                <i class="fas fa-upload" style="margin-right: 0.35em; color: #f0f7ff"></i>Load State
+              </label>
+              <input
+                type="file"
+                id="state-load-input"
+                accept=".json,.html,.htm"
+                style="display: none; color: #f0f7ff"
+                onchange="window.ttLoadStateFiles && window.ttLoadStateFiles(this.files)"
+              />
+            </div>
+            <div id="state-status" style="font-size: 0.75em; color: #555; margin-top: 0.4em"></div>
+          </div>
+        </details>
+        <div id="data-io-note" role="status"></div>
+        <!-- Dev mode is off but one of its controls still changes the report (63_dev_mode.js) -->
+        <div id="dev-mode-note" class="dev-mode-note" role="status" hidden></div>
+        <section class="sb-sec" id="sb-sec-search" aria-label="Search">
+          <!-- Everything between here and "Samples" uses the compact layout at the end of main.css -->
+          <div id="filter-search-row">
+            <div id="filter-search-box">
+              <i class="fas fa-magnifying-glass" id="filter-search-icon" aria-hidden="true"></i>
+              <input
+                id="filter-text"
+                type="text"
+                style="font-size: 10px; margin-left: 2px"
+                placeholder="Search sample / organism"
+                aria-label="Search sample or organism (regular expressions allowed)"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button type="button" id="filter-clear" title="Clear search (Esc)" aria-label="Clear search">
+                &times;
+              </button>
+            </div>
+            <button
+              class="info-tip-btn"
+              id="filter-text-tip-btn"
+              aria-label="Search help"
+              data-tip='<b>Search filter</b> — matches Sample ID and/or Organism name. Plain words work as a simple substring search; power users can use full <b>regular expressions</b>.<br><br><b>Simple substring:</b><br><code>listeria</code> — matches anything containing "listeria"<br><br><b>Multi-match (OR):</b><br><code>hominis|corona</code> — matches either term<br><br><b>Anchors / exact:</b><br><code>^Nano</code> — starts with "Nano"<br><code>^Listeria monocytogenes$</code> — exact name only<br><br><b>Scope</b> — limit matching to Sample names, Organism names, or both.<br><b>Shortcut</b> — press <code>/</code> anywhere to jump here, <code>Esc</code> to clear. Patterns follow JavaScript RegExp syntax.'
+            >
+              &#x24D8;
+            </button>
+            <button
+              type="button"
+              id="filter-opts-toggle"
+              class="dev-only"
+              title="Search options: scope and upper / lower case"
+              aria-label="Search options"
+              aria-expanded="false"
+              aria-controls="filter-search-meta"
+            >
+              <i class="fas fa-sliders-h" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div id="filter-search-footer"><span id="filter-status" aria-live="polite"></span></div>
+          <div id="filter-search-meta" class="dev-only" role="group" aria-label="Search options">
+            <select id="filter-scope" title="Which fields the search matches against" aria-label="Search scope">
+              <option value="both" selected>Sample + Organism</option>
+              <option value="sample">Sample only</option>
+              <option value="organism">Organism only</option>
+            </select>
+            <label id="filter-ic-lbl" title="Ignore upper/lower case when matching">
+              <input type="checkbox" id="filter-ic" checked />
+              Aa
+            </label>
+          </div>
+          <div id="filter-chips" aria-label="Quick filters"></div>
+        </section>
+        <section class="sb-sec" id="sb-sec-cutoff" aria-label="TASS cutoff">
+          <!-- One header for both cutoff modes (single slider / per sample type; 03_sample_sidebar.js).
+             The tooltips switch lives here but is not part of either mode, so it is always shown. -->
+          <div id="tass-head">
+            <label id="filter-min-label">Min TASS (0–100)</label>
+            <label id="per-type-tass-label" style="display: none">TASS cutoffs</label>
+            <button
+              class="info-tip-btn"
+              aria-label="About TASS Score"
+              data-tip="<b>TASS Score</b> (Taxonomic Assignment Scoring System)<br>A 0–100 confidence metric for each organism detection. Higher scores indicate stronger evidence of a true detection based on read depth, coverage breadth, and classifier agreement.<br><br>Organisms with a TASS score below this threshold are hidden across all views. The recommended cutoff is computed per sample type from historical data and shown in the KPI panel above."
+            >
+              &#x24D8;
+            </button>
+            <span class="sb-actions">
+              <button
+                type="button"
                 id="per-type-reset-all-btn"
-                title="Reset each type to its recommended default"
-                style="
-                  font-size: 0.72em;
-                  padding: 2px 7px;
-                  border: 1px solid #ccd6e8;
-                  border-radius: 4px;
-                  background: #fff;
-                  color: #1565c0;
-                  cursor: pointer;
-                "
+                class="sb-btn"
+                title="Reset cutoffs: each sample type back to its recommended default"
+                aria-label="Reset cutoffs"
+                style="display: none"
               >
-                Reset Cutoffs
+                Reset
               </button>
+              <button type="button" id="tooltip-toggle-btn" class="sb-btn" title="Toggle tooltips on/off">
+                <i class="fas fa-comment-dots" aria-hidden="true"></i>
+              </button>
+            </span>
+          </div>
+          <div
+            id="filter-min-wrap"
+            style="display: flex; align-items: center; gap: 0.4em; flex-wrap: wrap; margin-top: 0.15em"
+          >
+            <input
+              id="filter-min-range"
+              type="range"
+              value="70"
+              min="0"
+              max="100"
+              step="1"
+              style="flex: 1 1 100px; min-width: 100px; cursor: pointer"
+              aria-label="Min TASS Score slider"
+            />
+            <input
+              id="filter-min"
+              type="number"
+              value="70"
+              min="0"
+              max="100"
+              step="1"
+              style="width: 4.2em"
+              aria-label="Min TASS Score exact value"
+            />
+          </div>
+          <!-- Per-sample-type TASS cutoffs — populated dynamically, replaces global slider -->
+          <div id="per-type-tass-wrap" style="display: none">
+            <div id="per-type-tass-rows"></div>
+          </div>
+          <div class="row">
+            <input type="checkbox" id="filter-hc" />
+            <label for="filter-hc" title="Show only high-consequence pathogens">High threat priority only</label>
+          </div>
+          <div class="row" id="below-vfamr-row" style="display: none">
+            <input type="checkbox" id="filter-below-vfamr" />
+            <label
+              for="filter-below-vfamr"
+              title="When an organism is filtered out by the TASS cutoff but virulence-factor (VF) or AMR genes were detected for its genus in the same sample, still show it as a faded row in the detection tables."
+              >Below cutoff + VF/AMR</label
+            >
+            <button
+              class="info-tip-btn"
+              aria-label="About below-cutoff VF/AMR rows"
+              data-tip="<b>Below-cutoff VF/AMR detections</b><br>Organisms whose TASS score falls below the cutoff are normally hidden. When protein annotation (<code>--annotate</code>) is enabled and one or more Virulence-Factor or AMR genes were detected for the organism's genus <i>in the same sample</i>, this option re-surfaces that organism as a <b>faded</b> row in the Detections table and the full Table tab — flagging potential pathogen signal that the score alone would suppress.<br><br>These faded rows appear <i>only</i> in the detection tables; KPIs, charts and the heatmap stay restricted to detections that pass the cutoff.<br><br><i>On by default; uncheck to disable.</i>"
+            >
+              &#x24D8;
+            </button>
+          </div>
+          <div class="row" id="novelty-sub-row" style="display: none">
+            <input type="checkbox" id="filter-novelty-sub" />
+            <label
+              for="filter-novelty-sub"
+              title="Surface organisms hidden by the TASS cutoff that still carry signal: those with reference alignments below the cutoff, and those with no alignment but a genus/species-level novelty hit in the same sample."
+              >Sub-threshold + novelty</label
+            >
+            <button
+              class="info-tip-btn"
+              aria-label="About sub-threshold / novelty rows"
+              data-tip="<b>Sub-threshold &amp; novelty-supported detections</b><br>Organisms below the TASS cutoff are normally hidden. With this on, two extra kinds of row are re-surfaced as <b>faded</b> rows in the Detections table and the full Table tab:<br><br>&bull; <span style='color:#1565c0;font-weight:600'>&darr; sub-threshold (aligned)</span> — below the cutoff but with reference reads aligned.<br>&bull; <span style='color:#e8590c;font-weight:600'>&#10022; novelty, no alignment</span> — no reference alignment, but the novelty classifier placed this organism's genus/species in the same sample.<br><br>The Novelty column shows the matching signal. These rows appear <i>only</i> in the detection tables; KPIs, charts and the heatmap stay restricted to detections that pass the cutoff.<br><br><i>Off by default; check to enable.</i>"
+            >
+              &#x24D8;
+            </button>
+          </div>
+          <div class="row" hidden style="display: none">
+            <input type="checkbox" hidden id="filter-pass" />
+            <label for="filter-pass"></label>
+          </div>
+        </section>
+        <section class="sb-sec" id="sb-sec-show" aria-label="What to show">
+          <!-- PDF (ODR) view (62_odr_view.js): only the organisms the per-sample PDF lists -->
+          <div class="row" id="filter-odr-row">
+            <input type="checkbox" role="switch" class="sb-switch" id="filter-odr" />
+            <label
+              for="filter-odr"
+              title="Show only the organisms the Organism Discovery Report (PDF) lists — usually just the Primary pathogens that pass each sample's cutoff."
+              ><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF (ODR) view</label
+            >
+            <button
+              class="info-tip-btn"
+              aria-label="About the PDF (ODR) view"
+              data-tip="<b>PDF (ODR) view</b><br>Shows only what the Organism Discovery Report (the per-sample PDF) lists: <b>Primary</b> pathogens — plus any category the run enabled with <code>--show_commensals</code> / <code>--show_potentials</code> / <code>--show_opportunistics</code> / <code>--show_unidentified</code> — that pass the sample's PDF confidence cutoff, on their own TASS or through their species group.<br><br>The selection is made when the report is built, by the same code that writes the PDF, so the two always agree.<br><br>While on, the PDF's rules replace the <b>Microbial Category</b> selection and the <b>TASS cutoff</b> sliders. Search, sample visibility, kingdom, molecular type and High Consequence still narrow the view."
+            >
+              &#x24D8;
+            </button>
+          </div>
+          <div id="filter-odr-note" class="odr-note" hidden></div>
+          <div class="sb-field">
+            <span class="sb-field-lbl"
+              >Category
               <button
-                id="per-type-set-all-btn"
-                title="Set all types to the active type's current value"
-                style="
-                  font-size: 0.72em;
-                  padding: 2px 7px;
-                  border: 1px solid #90caf9;
-                  border-radius: 4px;
-                  background: #e3f2fd;
-                  cursor: pointer;
-                  display: none;
-                "
+                class="info-tip-btn"
+                aria-label="About Microbial Category"
+                data-tip="<b>Microbial Category</b><br>Classifies each detected organism by its typical clinical relevance:<br><br><b>Primary</b> — known pathogen, directly associated with disease<br><b>Commensal</b> — normal flora, usually harmless in healthy individuals<br><b>Opportunistic</b> — can cause disease in immunocompromised hosts<br><b>Potential</b> — possible pathogen under certain conditions<br><b>Uncategorized</b> — not listed in the TaxTriage pathogen sheet, so no clinical category has been curated (this says nothing about whether the organism is harmful)<br><br>Tick one or more; leave all unticked to show every category."
               >
-                Set All
+                &#x24D8;
+              </button></span
+            >
+            <!-- Microbial Category select box (62_odr_view.js) — same pattern as Kingdom / Domain -->
+            <div id="filter-mc-wrap">
+              <button
+                type="button"
+                id="filter-mc-btn"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-controls="filter-mc"
+              >
+                <span class="fk-label">Primary</span>
+                <span class="fk-badge">1</span>
+                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style="flex-shrink: 0; opacity: 0.5">
+                  <path d="M2 3.5l3 3 3-3" stroke="#555" stroke-width="1.5" stroke-linecap="round" />
+                </svg>
               </button>
+              <div id="filter-mc" role="listbox" aria-multiselectable="true" aria-label="Microbial Category">
+                <label class="fk-option"
+                  ><input type="checkbox" class="mc-cb" id="filter-mc-primary" value="Primary" checked /><span
+                    class="fk-dot"
+                    style="background: #c62828"
+                  ></span
+                  ><span style="margin-left: 2px">Primary</span></label
+                >
+                <label class="fk-option"
+                  ><input type="checkbox" class="mc-cb" id="filter-mc-opportunistic" value="Opportunistic" /><span
+                    class="fk-dot"
+                    style="background: #f57c00"
+                  ></span
+                  ><span style="margin-left: 2px">Opportunistic</span></label
+                >
+                <label class="fk-option"
+                  ><input type="checkbox" class="mc-cb" id="filter-mc-potential" value="Potential" /><span
+                    class="fk-dot"
+                    style="background: #6a1b9a"
+                  ></span
+                  ><span style="margin-left: 2px">Potential</span></label
+                >
+                <label class="fk-option"
+                  ><input type="checkbox" class="mc-cb" id="filter-mc-commensal" value="Commensal" /><span
+                    class="fk-dot"
+                    style="background: #1565c0"
+                  ></span
+                  ><span style="margin-left: 2px">Commensal</span></label
+                >
+                <label class="fk-option"
+                  ><input type="checkbox" class="mc-cb" id="filter-mc-uncategorized" value="Uncategorized" /><span
+                    class="fk-dot"
+                    style="background: #555"
+                  ></span
+                  ><span style="margin-left: 2px">Uncategorized</span></label
+                >
+                <div class="fk-clear-row">
+                  <button type="button" id="filter-mc-all" class="fk-clear-btn">Show all</button>
+                </div>
+              </div>
             </div>
           </div>
-          <div id="per-type-tass-rows"></div>
-        </div>
-        <!-- Weight Explorer (61_weight_explorer.js): opens the docked / floating / full-screen
-             panel that re-scores every detection live as the TASS weights are dragged. -->
-        <div id="wx-open-row">
-          <button
-            type="button"
-            id="wx-open-btn"
-            title="Drag the TASS weights and re-score every detection live. Dock beside this panel, float as a window, or open full screen."
-            aria-haspopup="dialog"
-            aria-controls="wx-panel"
-          >
-            <i class="fas fa-weight-hanging" aria-hidden="true"></i> Weight Explorer
-          </button>
-          <span id="wx-open-state" hidden>applied</span>
-        </div>
-        <div class="row" style="margin-top: 0.4em">
-          <input type="checkbox" id="filter-hc" />
-          <label for="filter-hc">High Consequence only</label>
-        </div>
-        <div class="row" id="rollup-row" style="margin-top: 0.2em">
-          <input type="checkbox" id="filter-rollup" />
-          <label
-            for="filter-rollup"
-            title="Keep a strain visible when its parent species or genus aggregation passes the TASS cutoff, even if the strain itself is below it."
-            >Roll up threshold (show species/genus-rescued strains)</label
-          >
-          <button
-            class="info-tip-btn"
-            aria-label="About Roll-up Threshold"
-            data-tip="<b>Roll-up Threshold</b><br>When enabled, a strain is kept visible if its parent <i>species</i> or <i>genus</i> aggregation passes the TASS cutoff — even if the strain's own score is below the threshold.<br><br>This prevents high-confidence parent-level calls from disappearing just because an individual strain is under-detected. Rescued strains are marked with a colored triangle in the charts.<br><br><i>Affects all data views.</i>"
-          >
-            &#x24D8;
-          </button>
-        </div>
-        <div class="row" id="below-vfamr-row" style="margin-top: 0.2em; display: none">
-          <input type="checkbox" id="filter-below-vfamr" />
-          <label
-            for="filter-below-vfamr"
-            title="When an organism is filtered out by the TASS cutoff but virulence-factor (VF) or AMR genes were detected for its genus in the same sample, still show it as a faded row in the detection tables."
-            >Show below-cutoff organisms with VF/AMR hits</label
-          >
-          <button
-            class="info-tip-btn"
-            aria-label="About below-cutoff VF/AMR rows"
-            data-tip="<b>Below-cutoff VF/AMR detections</b><br>Organisms whose TASS score falls below the cutoff are normally hidden. When protein annotation (<code>--annotate</code>) is enabled and one or more Virulence-Factor or AMR genes were detected for the organism's genus <i>in the same sample</i>, this option re-surfaces that organism as a <b>faded</b> row in the Detections table and the full Table tab — flagging potential pathogen signal that the score alone would suppress.<br><br>These faded rows appear <i>only</i> in the detection tables; KPIs, charts and the heatmap stay restricted to detections that pass the cutoff.<br><br><i>On by default; uncheck to disable.</i>"
-          >
-            &#x24D8;
-          </button>
-        </div>
-        <div class="row" id="novelty-sub-row" style="margin-top: 0.2em; display: none">
-          <input type="checkbox" id="filter-novelty-sub" />
-          <label
-            for="filter-novelty-sub"
-            title="Surface organisms hidden by the TASS cutoff that still carry signal: those with reference alignments below the cutoff, and those with no alignment but a genus/species-level novelty hit in the same sample."
-            >Show sub-threshold &amp; novelty-supported organisms</label
-          >
-          <button
-            class="info-tip-btn"
-            aria-label="About sub-threshold / novelty rows"
-            data-tip="<b>Sub-threshold &amp; novelty-supported detections</b><br>Organisms below the TASS cutoff are normally hidden. With this on, two extra kinds of row are re-surfaced as <b>faded</b> rows in the Detections table and the full Table tab:<br><br>&bull; <span style='color:#1565c0;font-weight:600'>&darr; sub-threshold (aligned)</span> — below the cutoff but with reference reads aligned.<br>&bull; <span style='color:#e8590c;font-weight:600'>&#10022; novelty, no alignment</span> — no reference alignment, but the novelty classifier placed this organism's genus/species in the same sample.<br><br>The Novelty column shows the matching signal. These rows appear <i>only</i> in the detection tables; KPIs, charts and the heatmap stay restricted to detections that pass the cutoff.<br><br><i>Off by default; check to enable.</i>"
-          >
-            &#x24D8;
-          </button>
-        </div>
-        <div class="row" style="margin-top: 0.35em; gap: 0.4em; align-items: center">
-          <label for="view-level" style="margin: 0">View level</label>
-          <select
-            id="view-level"
-            title="Switch the taxonomic granularity of the tables, heatmap, TASS chart and coverage plots between Strain (key), Species (subkey) and Genus (toplevelkey). Note: this updates those views only — the sunburst and summary cards stay at strain level. Most useful when a sample has a lot of strain-level discordance and you want the rolled-up species/genus call."
-          >
-            <option value="Strain" selected>Strain (key)</option>
-            <option value="Species">Species (subkey)</option>
-            <option value="Genus">Genus (toplevelkey)</option>
-          </select>
-        </div>
-        <div class="row">
-          <input type="checkbox" hidden id="filter-pass" />
-          <label for="filter-pass"></label>
-        </div>
-        <label style="margin-top: 0.6em">Molecular Type</label>
-        <div class="row" style="gap: 0.5em; flex-wrap: wrap">
-          <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer">
-            <input type="checkbox" id="filter-mt-dna" checked />
-            <span
-              style="
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                width: 14px;
-                height: 14px;
-                border-radius: 50%;
-                background: #1565c0;
-                color: #fff;
-                font-size: 8px;
-                font-weight: 700;
-                line-height: 1;
-              "
-              >D</span
-            >
-            DNA
-          </label>
-          <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer">
-            <input type="checkbox" id="filter-mt-rna" checked />
-            <span
-              style="
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                width: 14px;
-                height: 14px;
-                border-radius: 50%;
-                background: #6a1b9a;
-                color: #fff;
-                font-size: 8px;
-                font-weight: 700;
-                line-height: 1;
-              "
-              >R</span
-            >
-            RNA
-          </label>
-          <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer">
-            <input type="checkbox" id="filter-mt-both" checked /> Both/Unspecified
-          </label>
-        </div>
-        <!-- PDF (ODR) view (62_odr_view.js): only the organisms the per-sample PDF lists -->
-        <div class="row" id="filter-odr-row" style="margin-top: 0.6em">
-          <input type="checkbox" id="filter-odr" />
-          <label
-            for="filter-odr"
-            title="Show only the organisms the Organism Discovery Report (PDF) lists — usually just the Primary pathogens that pass each sample's cutoff."
-            ><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF (ODR) view</label
-          >
-          <button
-            class="info-tip-btn"
-            aria-label="About the PDF (ODR) view"
-            data-tip="<b>PDF (ODR) view</b><br>Shows only what the Organism Discovery Report (the per-sample PDF) lists: <b>Primary</b> pathogens — plus any category the run enabled with <code>--show_commensals</code> / <code>--show_potentials</code> / <code>--show_opportunistics</code> / <code>--show_unidentified</code> — that pass the sample's PDF confidence cutoff, on their own TASS or through their species group.<br><br>The selection is made when the report is built, by the same code that writes the PDF, so the two always agree.<br><br>While on, the PDF's rules replace the <b>Microbial Category</b> selection and the <b>TASS cutoff</b> sliders. Search, sample visibility, kingdom, molecular type and High Consequence still narrow the view."
-          >
-            &#x24D8;
-          </button>
-        </div>
-        <div id="filter-odr-note" class="odr-note" hidden></div>
-        <label style="margin-top: 0.5em; font-size: 0.82em; font-weight: 600; color: #374151; display: block"
-          >Microbial Category
-          <button
-            class="info-tip-btn"
-            aria-label="About Microbial Category"
-            data-tip="<b>Microbial Category</b><br>Classifies each detected organism by its typical clinical relevance:<br><br><b>Primary</b> — known pathogen, directly associated with disease<br><b>Commensal</b> — normal flora, usually harmless in healthy individuals<br><b>Opportunistic</b> — can cause disease in immunocompromised hosts<br><b>Potential</b> — possible pathogen under certain conditions<br><b>Uncategorized</b> — not listed in the TaxTriage pathogen sheet, so no clinical category has been curated (this says nothing about whether the organism is harmful)<br><br>Tick one or more; leave all unticked to show every category."
-          >
-            &#x24D8;
-          </button></label
-        >
-        <!-- Microbial Category select box (62_odr_view.js) — same pattern as Kingdom / Domain -->
-        <div id="filter-mc-wrap">
-          <button
-            type="button"
-            id="filter-mc-btn"
-            aria-haspopup="listbox"
-            aria-expanded="false"
-            aria-controls="filter-mc"
-          >
-            <span class="fk-label">Primary</span>
-            <span class="fk-badge">1</span>
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style="flex-shrink: 0; opacity: 0.5">
-              <path d="M2 3.5l3 3 3-3" stroke="#555" stroke-width="1.5" stroke-linecap="round" />
-            </svg>
-          </button>
-          <div id="filter-mc" role="listbox" aria-multiselectable="true" aria-label="Microbial Category">
-            <label class="fk-option"
-              ><input type="checkbox" class="mc-cb" id="filter-mc-primary" value="Primary" checked /><span
-                class="fk-dot"
-                style="background: #c62828"
-              ></span
-              ><span style="margin-left: 2px">Primary</span></label
-            >
-            <label class="fk-option"
-              ><input type="checkbox" class="mc-cb" id="filter-mc-opportunistic" value="Opportunistic" /><span
-                class="fk-dot"
-                style="background: #f57c00"
-              ></span
-              ><span style="margin-left: 2px">Opportunistic</span></label
-            >
-            <label class="fk-option"
-              ><input type="checkbox" class="mc-cb" id="filter-mc-potential" value="Potential" /><span
-                class="fk-dot"
-                style="background: #6a1b9a"
-              ></span
-              ><span style="margin-left: 2px">Potential</span></label
-            >
-            <label class="fk-option"
-              ><input type="checkbox" class="mc-cb" id="filter-mc-commensal" value="Commensal" /><span
-                class="fk-dot"
-                style="background: #1565c0"
-              ></span
-              ><span style="margin-left: 2px">Commensal</span></label
-            >
-            <label class="fk-option"
-              ><input type="checkbox" class="mc-cb" id="filter-mc-uncategorized" value="Uncategorized" /><span
-                class="fk-dot"
-                style="background: #555"
-              ></span
-              ><span style="margin-left: 2px">Uncategorized</span></label
-            >
-            <div class="fk-clear-row">
-              <button type="button" id="filter-mc-all" class="fk-clear-btn">Show all</button>
+
+          <!-- Kingdom / Domain multiselect dropdown -->
+          <div class="sb-field">
+            <span class="sb-field-lbl" title="Kingdom / Domain">Kingdom</span>
+            <div id="filter-kingdom-wrap">
+              <button type="button" id="filter-kingdom-btn" aria-haspopup="listbox" aria-expanded="false">
+                <span class="fk-label">All kingdoms</span>
+                <span class="fk-badge" id="fk-badge">0</span>
+                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style="flex-shrink: 0; opacity: 0.5">
+                  <path d="M2 3.5l3 3 3-3" stroke="#555" stroke-width="1.5" stroke-linecap="round" />
+                </svg>
+              </button>
+              <div id="filter-kingdom-panel" role="listbox" aria-multiselectable="true">
+                <label class="fk-option"
+                  ><input type="checkbox" class="fk-cb" value="Bacteria" /><span
+                    class="fk-dot"
+                    style="background: #e57373"
+                  ></span
+                  ><span style="margin-left: 2px">Bacteria</span></label
+                >
+                <label class="fk-option"
+                  ><input type="checkbox" class="fk-cb" value="Viruses" /><span
+                    class="fk-dot"
+                    style="background: #ffb74d"
+                  ></span
+                  ><span style="margin-left: 2px">Viruses</span></label
+                >
+                <label class="fk-option"
+                  ><input type="checkbox" class="fk-cb" value="Archaea" /><span
+                    class="fk-dot"
+                    style="background: #9575cd"
+                  ></span
+                  ><span style="margin-left: 2px">Archaea</span></label
+                >
+                <label class="fk-option"
+                  ><input type="checkbox" class="fk-cb" value="Fungi" /><span
+                    class="fk-dot"
+                    style="background: #a1887f"
+                  ></span
+                  ><span style="margin-left: 2px">Fungi</span></label
+                >
+                <label class="fk-option"
+                  ><input type="checkbox" class="fk-cb" value="Plantae" /><span
+                    class="fk-dot"
+                    style="background: #66bb6a"
+                  ></span
+                  ><span style="margin-left: 2px">Plants</span></label
+                >
+                <label class="fk-option"
+                  ><input type="checkbox" class="fk-cb" value="Animalia" /><span
+                    class="fk-dot"
+                    style="background: #42a5f5"
+                  ></span
+                  ><span style="margin-left: 2px">Animals</span></label
+                >
+                <label class="fk-option"
+                  ><input type="checkbox" class="fk-cb" value="OtherEuk" /><span
+                    class="fk-dot"
+                    style="background: #bdbdbd"
+                  ></span
+                  ><span style="margin-left: 2px">Other Eukaryota</span></label
+                >
+                <div id="fk-clear-row"><button type="button" id="fk-clear-btn">Clear all</button></div>
+              </div>
             </div>
           </div>
-        </div>
-
-        <!-- Kingdom / Domain multiselect dropdown -->
-        <label style="margin-top: 0.5em; font-size: 0.82em; font-weight: 600; color: #374151; display: block"
-          >Kingdom / Domain</label
-        >
-        <div id="filter-kingdom-wrap">
-          <button type="button" id="filter-kingdom-btn" aria-haspopup="listbox" aria-expanded="false">
-            <span class="fk-label">All kingdoms</span>
-            <span class="fk-badge" id="fk-badge">0</span>
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style="flex-shrink: 0; opacity: 0.5">
-              <path d="M2 3.5l3 3 3-3" stroke="#555" stroke-width="1.5" stroke-linecap="round" />
-            </svg>
-          </button>
-          <div id="filter-kingdom-panel" role="listbox" aria-multiselectable="true">
-            <label class="fk-option"
-              ><input type="checkbox" class="fk-cb" value="Bacteria" /><span
-                class="fk-dot"
-                style="background: #e57373"
-              ></span
-              ><span style="margin-left: 2px">Bacteria</span></label
-            >
-            <label class="fk-option"
-              ><input type="checkbox" class="fk-cb" value="Viruses" /><span
-                class="fk-dot"
-                style="background: #ffb74d"
-              ></span
-              ><span style="margin-left: 2px">Viruses</span></label
-            >
-            <label class="fk-option"
-              ><input type="checkbox" class="fk-cb" value="Archaea" /><span
-                class="fk-dot"
-                style="background: #9575cd"
-              ></span
-              ><span style="margin-left: 2px">Archaea</span></label
-            >
-            <label class="fk-option"
-              ><input type="checkbox" class="fk-cb" value="Fungi" /><span
-                class="fk-dot"
-                style="background: #a1887f"
-              ></span
-              ><span style="margin-left: 2px">Fungi</span></label
-            >
-            <label class="fk-option"
-              ><input type="checkbox" class="fk-cb" value="Plantae" /><span
-                class="fk-dot"
-                style="background: #66bb6a"
-              ></span
-              ><span style="margin-left: 2px">Plants</span></label
-            >
-            <label class="fk-option"
-              ><input type="checkbox" class="fk-cb" value="Animalia" /><span
-                class="fk-dot"
-                style="background: #42a5f5"
-              ></span
-              ><span style="margin-left: 2px">Animals</span></label
-            >
-            <label class="fk-option"
-              ><input type="checkbox" class="fk-cb" value="OtherEuk" /><span
-                class="fk-dot"
-                style="background: #bdbdbd"
-              ></span
-              ><span style="margin-left: 2px">Other Eukaryota</span></label
-            >
-            <div id="fk-clear-row"><button type="button" id="fk-clear-btn">Clear all</button></div>
-          </div>
-        </div>
-
+        </section>
         <!-- Region masking before / after (53_mask_compare.js); shown only when
              the run carries match_paths --mask_compare results -->
-        <div id="mcmp-section" hidden>
-          <h3 style="display: flex; align-items: center; gap: 0.4em">
+        <div id="mcmp-section" class="sb-sec" hidden>
+          <h3 class="sb-h3">
             Masking: before / after
             <button
               class="info-tip-btn"
@@ -3926,497 +3984,437 @@
             >
               &#x24D8;
             </button>
+            <button
+              type="button"
+              id="mcmp-open-btn"
+              class="sb-btn sb-h3-end"
+              title="Before / after table: every organism with and without the mask"
+            >
+              Compare
+            </button>
           </h3>
-          <label for="mcmp-mode" style="font-size: 0.82em; font-weight: 600; color: #374151; display: block"
-            >Heatmap TASS</label
-          >
-          <select id="mcmp-mode" style="width: 100%">
-            <option value="masked" selected>Masked (scored)</option>
-            <option value="unmasked">Unmasked (before mask)</option>
-            <option value="delta">Change (masked − unmasked)</option>
-          </select>
-          <label style="display: flex; align-items: center; gap: 0.35em; font-size: 0.85em; margin: 0.35em 0">
-            <input type="checkbox" id="mcmp-show-tables" /> Show unmasked TASS in tables
+          <div class="sb-field">
+            <label class="sb-field-lbl" for="mcmp-mode">Heatmap TASS</label>
+            <select id="mcmp-mode">
+              <option value="masked" selected>Masked (scored)</option>
+              <option value="unmasked">Unmasked (before mask)</option>
+              <option value="delta">Change (masked − unmasked)</option>
+            </select>
+          </div>
+          <label class="sb-check" title="Show unmasked TASS in tables">
+            <input type="checkbox" id="mcmp-show-tables" /> Unmasked TASS in tables
           </label>
-          <div id="mcmp-summary" class="mcmp-summary"></div>
-          <button type="button" id="mcmp-open-btn" class="mcmp-open-btn">
-            <i class="fas fa-table"></i> Before / after table
-          </button>
+          <details class="sb-more">
+            <summary>What changed</summary>
+            <div id="mcmp-summary" class="mcmp-summary"></div>
+          </details>
         </div>
 
         <!-- Adaptive TASS vs TASS (default) (56_adaptive_tass.js); shown only when
              the run carries match_paths --adaptive_tass results -->
-        <div id="adt-section" hidden>
-          <h3 style="display: flex; align-items: center; gap: 0.4em">
+        <div id="adt-section" class="sb-sec" hidden>
+          <h3 class="sb-h3">
             Adaptive TASS
             <button
               class="info-tip-btn"
               id="adt-tip-btn"
               aria-label="Adaptive TASS help"
-              data-tip="&lt;b&gt;Adaptive TASS vs TASS (default)&lt;/b&gt;&lt;br&gt;This run also computed an &lt;b&gt;adaptive&lt;/b&gt; TASS (--adaptive_tass, off by default), which shifts the score weights per organism by its context in the sample (community complexity, high-ANI organisms of other species, same-genus species, low abundance, roll-ups) and marks ambiguous calls with weak MinHash support down.&lt;br&gt;&lt;br&gt;&lt;b&gt;TASS used in report&lt;/b&gt; picks the score for the WHOLE report: every tab, table, chart, filter, cutoff check, roll-up and export. &lt;b&gt;TASS (default)&lt;/b&gt; is the usual score. &lt;b&gt;Adaptive TASS&lt;/b&gt; replaces it wherever an organism has an adaptive score; the cutoffs stay the same, and a banner pill shows while it is in use. Saved sessions keep the choice.&lt;br&gt;&lt;br&gt;&lt;b&gt;Heatmap: show change&lt;/b&gt; colours the heatmap (Value = TASS) by adaptive − default (green = higher with adaptive, red = lower).&lt;br&gt;&lt;b&gt;Show … beside TASS in tables&lt;/b&gt; adds a small chip with the other score after each TASS in the Summary table (A = adaptive, D = default; green / red when that score would flip the call).&lt;br&gt;Hovering any TASS in the Summary or Table tab, or a heatmap cell, always shows both scores and the reasons.&lt;br&gt;&lt;br&gt;&lt;b&gt;Adaptive vs TASS (default)&lt;/b&gt; opens the per-sample settings, a scatter of the two scores and a table with pass/fail at the current cutoffs (CSV export). Adaptive weights are heuristics: calibrate before relying on adaptive calls."
+              data-tip="&lt;b&gt;Adaptive TASS vs TASS (default)&lt;/b&gt;&lt;br&gt;This run also computed an &lt;b&gt;adaptive&lt;/b&gt; TASS (--adaptive_tass, off by default), which shifts the score weights per organism by its context in the sample (community complexity, high-ANI organisms of other species, same-genus species, low abundance, roll-ups) and marks ambiguous calls with weak MinHash support down.&lt;br&gt;&lt;br&gt;&lt;b&gt;Report uses&lt;/b&gt; picks the score for the WHOLE report: every tab, table, chart, filter, cutoff check, roll-up and export. &lt;b&gt;TASS (default)&lt;/b&gt; is the usual score. &lt;b&gt;Adaptive TASS&lt;/b&gt; replaces it wherever an organism has an adaptive score; the cutoffs stay the same, and a banner pill shows while it is in use. Saved sessions keep the choice.&lt;br&gt;&lt;br&gt;&lt;b&gt;Heatmap: show change&lt;/b&gt; colours the heatmap (Value = TASS) by adaptive − default (green = higher with adaptive, red = lower).&lt;br&gt;&lt;b&gt;Show … beside TASS in tables&lt;/b&gt; adds a small chip with the other score after each TASS in the Summary table (A = adaptive, D = default; green / red when that score would flip the call).&lt;br&gt;Hovering any TASS in the Summary or Table tab, or a heatmap cell, always shows both scores and the reasons.&lt;br&gt;&lt;br&gt;&lt;b&gt;Adaptive vs TASS (default)&lt;/b&gt; opens the per-sample settings, a scatter of the two scores and a table with pass/fail at the current cutoffs (CSV export). Adaptive weights are heuristics: calibrate before relying on adaptive calls."
+            >
+              &#x24D8;
+            </button>
+            <button
+              type="button"
+              id="adt-open-btn"
+              class="sb-btn sb-h3-end"
+              title="Adaptive vs TASS (default): settings, scatter plot and full table"
+            >
+              Compare
+            </button>
+          </h3>
+          <div class="sb-field">
+            <label class="sb-field-lbl" for="adt-score" title="TASS used in report">Report uses</label>
+            <select
+              id="adt-score"
+              title="Score used by every tab, table, filter, cutoff check and export. Cutoffs stay the same."
+            >
+              <option value="default" selected>TASS (default)</option>
+              <option value="adaptive">Adaptive TASS</option>
+            </select>
+          </div>
+          <label class="sb-check" title="Heatmap: show change (adaptive − default)">
+            <input type="checkbox" id="adt-hm-delta" /> Change in heatmap
+          </label>
+          <label class="sb-check">
+            <input type="checkbox" id="adt-show-tables" />
+            <span id="adt-show-tables-lbl">Adaptive TASS in tables</span>
+          </label>
+          <details class="sb-more">
+            <summary>What changed</summary>
+            <div id="adt-summary" class="mcmp-summary"></div>
+          </details>
+        </div>
+
+        <!-- Dev mode (63_dev_mode.js): the technical controls every report has. Hidden until the
+             switch in the Admin dialog (banner Run info) is on. Controls that exist only when a
+             workflow option is enabled (VF/AMR, novelty, masking, adaptive TASS, controls) stay
+             outside this block. -->
+        <div id="dev-controls" class="dev-only sb-sec">
+          <h3 id="dev-controls-head"><i class="fas fa-code" aria-hidden="true"></i> Dev mode</h3>
+          <!-- Weight Explorer (61_weight_explorer.js): opens the docked / floating / full-screen
+               panel that re-scores every detection live as the TASS weights are dragged. -->
+          <div id="wx-open-row">
+            <button
+              type="button"
+              id="wx-open-btn"
+              title="Drag the TASS weights and re-score every detection live. Dock beside this panel, float as a window, or open full screen."
+              aria-haspopup="dialog"
+              aria-controls="wx-panel"
+            >
+              <i class="fas fa-weight-hanging" aria-hidden="true"></i> Weight Explorer
+            </button>
+            <span id="wx-open-state" hidden>applied</span>
+          </div>
+          <div class="sb-field">
+            <label class="sb-field-lbl" for="view-level">View level</label>
+            <select
+              id="view-level"
+              title="Switch the taxonomic granularity of the tables, heatmap, TASS chart and coverage plots between Strain (key), Species (subkey) and Genus (toplevelkey). Note: this updates those views only — the sunburst and summary cards stay at strain level. Most useful when a sample has a lot of strain-level discordance and you want the rolled-up species/genus call."
+            >
+              <option value="Strain" selected>Strain (key)</option>
+              <option value="Species">Species (subkey)</option>
+              <option value="Genus">Genus (toplevelkey)</option>
+            </select>
+          </div>
+          <div class="row" id="rollup-row">
+            <input type="checkbox" id="filter-rollup" />
+            <label
+              for="filter-rollup"
+              title="Keep a strain visible when its parent species or genus aggregation passes the TASS cutoff, even if the strain itself is below it."
+              >Roll up threshold</label
+            >
+            <button
+              class="info-tip-btn"
+              aria-label="About Roll-up Threshold"
+              data-tip="<b>Roll-up Threshold</b><br>When enabled, a strain is kept visible if its parent <i>species</i> or <i>genus</i> aggregation passes the TASS cutoff — even if the strain's own score is below the threshold.<br><br>This prevents high-confidence parent-level calls from disappearing just because an individual strain is under-detected. Rescued strains are marked with a colored triangle in the charts.<br><br><i>Affects all data views.</i>"
+            >
+              &#x24D8;
+            </button>
+          </div>
+          <div class="row sb-mol" role="group" aria-label="Molecular type" title="Molecular type">
+            <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer">
+              <input type="checkbox" id="filter-mt-dna" checked />
+              <span
+                style="
+                  display: inline-flex;
+                  align-items: center;
+                  justify-content: center;
+                  width: 14px;
+                  height: 14px;
+                  border-radius: 50%;
+                  background: #1565c0;
+                  color: #fff;
+                  font-size: 8px;
+                  font-weight: 700;
+                  line-height: 1;
+                "
+                >D</span
+              >
+              DNA
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer">
+              <input type="checkbox" id="filter-mt-rna" checked />
+              <span
+                style="
+                  display: inline-flex;
+                  align-items: center;
+                  justify-content: center;
+                  width: 14px;
+                  height: 14px;
+                  border-radius: 50%;
+                  background: #6a1b9a;
+                  color: #fff;
+                  font-size: 8px;
+                  font-weight: 700;
+                  line-height: 1;
+                "
+                >R</span
+              >
+              RNA
+            </label>
+            <label
+              style="display: inline-flex; align-items: center; gap: 3px; cursor: pointer"
+              title="Both / unspecified"
+            >
+              <input type="checkbox" id="filter-mt-both" checked /> Other
+            </label>
+          </div>
+          <h3 class="sb-h3">
+            Sample QC / Flags
+            <button
+              class="info-tip-btn"
+              id="flag-tip-btn"
+              aria-label="Sample QC help"
+              data-tip="&lt;b&gt;Sample QC rules&lt;/b&gt; — filters that act on WHOLE SAMPLES rather than on individual detections.&lt;br&gt;&lt;br&gt;Build any number of rules from four sources: &lt;b&gt;sample metrics&lt;/b&gt; (total / aligned reads, platform, control type), &lt;b&gt;detection counts&lt;/b&gt; (distinct organisms above a TASS cutoff, detections passing threshold, highest TASS), &lt;b&gt;metadata columns&lt;/b&gt; (equals / contains / regex / is empty) and any &lt;b&gt;numeric detection column&lt;/b&gt; rolled up per sample.&lt;br&gt;&lt;br&gt;A matching sample is &lt;b&gt;flagged&lt;/b&gt; — marked in the Heatmap, Table, Metadata &amp;amp; Mapping and Summary tabs but still fully visible — or &lt;b&gt;flagged and hidden&lt;/b&gt;, which drops it from every chart and table exactly as the eye icon does.&lt;br&gt;&lt;br&gt;The dropdown beside &lt;b&gt;Filters…&lt;/b&gt; in this panel switches the whole report between &lt;b&gt;all samples&lt;/b&gt;, &lt;b&gt;hide flagged&lt;/b&gt; and &lt;b&gt;only flagged&lt;/b&gt; &mdash; nothing is ever removed from the data, only from the views.&lt;br&gt;&lt;br&gt;Organism counts are taken over the whole dataset (not just the rows currently displayed) and ignore host by default.&lt;br&gt;&lt;br&gt;These are SAMPLE flags, separate from the per-organism follow-up star.&lt;br&gt;&lt;br&gt;Defaults come from the pipeline&#39;s &lt;code&gt;--report_flag_*&lt;/code&gt; parameters; everything can be edited here and is saved with the session state."
             >
               &#x24D8;
             </button>
           </h3>
-          <label for="adt-score" style="font-size: 0.82em; font-weight: 600; color: #374151; display: block"
-            >TASS used in report</label
-          >
-          <select
-            id="adt-score"
-            style="width: 100%"
-            title="Score used by every tab, table, filter, cutoff check and export. Cutoffs stay the same."
-          >
-            <option value="default" selected>TASS (default)</option>
-            <option value="adaptive">Adaptive TASS</option>
-          </select>
-          <label style="display: flex; align-items: center; gap: 0.35em; font-size: 0.85em; margin: 0.35em 0 0">
-            <input type="checkbox" id="adt-hm-delta" /> Heatmap: show change (adaptive − default)
-          </label>
-          <label style="display: flex; align-items: center; gap: 0.35em; font-size: 0.85em; margin: 0.2em 0 0.35em">
-            <input type="checkbox" id="adt-show-tables" />
-            <span id="adt-show-tables-lbl">Show adaptive TASS beside TASS in tables</span>
-          </label>
-          <div id="adt-summary" class="mcmp-summary"></div>
-          <button type="button" id="adt-open-btn" class="mcmp-open-btn">
-            <i class="fas fa-balance-scale"></i> Adaptive vs TASS (default)
-          </button>
-        </div>
-
-        <h3 style="display: flex; align-items: center; gap: 0.4em">
-          Sample QC / Flags
-          <button
-            class="info-tip-btn"
-            id="flag-tip-btn"
-            aria-label="Sample QC help"
-            data-tip="&lt;b&gt;Sample QC rules&lt;/b&gt; — filters that act on WHOLE SAMPLES rather than on individual detections.&lt;br&gt;&lt;br&gt;Build any number of rules from four sources: &lt;b&gt;sample metrics&lt;/b&gt; (total / aligned reads, platform, control type), &lt;b&gt;detection counts&lt;/b&gt; (distinct organisms above a TASS cutoff, detections passing threshold, highest TASS), &lt;b&gt;metadata columns&lt;/b&gt; (equals / contains / regex / is empty) and any &lt;b&gt;numeric detection column&lt;/b&gt; rolled up per sample.&lt;br&gt;&lt;br&gt;A matching sample is &lt;b&gt;flagged&lt;/b&gt; — marked in the Heatmap, Table, Metadata &amp;amp; Mapping and Summary tabs but still fully visible — or &lt;b&gt;flagged and hidden&lt;/b&gt;, which drops it from every chart and table exactly as the eye icon does.&lt;br&gt;&lt;br&gt;The dropdown beside &lt;b&gt;Filters…&lt;/b&gt; in this panel switches the whole report between &lt;b&gt;all samples&lt;/b&gt;, &lt;b&gt;hide flagged&lt;/b&gt; and &lt;b&gt;only flagged&lt;/b&gt; &mdash; nothing is ever removed from the data, only from the views.&lt;br&gt;&lt;br&gt;Organism counts are taken over the whole dataset (not just the rows currently displayed) and ignore host by default.&lt;br&gt;&lt;br&gt;These are SAMPLE flags, separate from the per-organism follow-up star.&lt;br&gt;&lt;br&gt;Defaults come from the pipeline&#39;s &lt;code&gt;--report_flag_*&lt;/code&gt; parameters; everything can be edited here and is saved with the session state."
-          >
-            &#x24D8;
-          </button>
-        </h3>
-        <div id="flag-summary">
-          <div id="flag-summary-line" class="flag-line quiet"></div>
-          <div id="flag-summary-actions">
-            <button type="button" id="flag-open-btn" title="Open the sample filter / flag rule builder">
-              <i class="fas fa-flag"></i> Filter Samples
-            </button>
-            <label
-              id="flag-view-mode-lbl"
-              title="Which samples every chart and table shows: all of them, everything except the flagged ones, or nothing but the flagged ones"
-            >
-              <select id="flag-view-mode">
-                <option value="all">All samples</option>
-                <option value="hide">Hide flagged</option>
-                <option value="only">Only flagged</option>
-              </select>
-            </label>
-          </div>
-        </div>
-
-        <h3 style="display: flex; align-items: center; gap: 0.4em">
-          Organism QC / Flags
-          <button
-            class="info-tip-btn"
-            id="oflag-tip-btn"
-            aria-label="Organism QC help"
-            data-tip="&lt;b&gt;Organism QC rules&lt;/b&gt; — filters that act on individual DETECTIONS (organism rows) rather than whole samples.&lt;br&gt;&lt;br&gt;Each rule is one or more conditions that must all hold, e.g. &lt;i&gt;Genus is one of Streptococcus, Staphylococcus&lt;/i&gt; &lt;b&gt;and&lt;/b&gt; &lt;i&gt;# Reads Aligned &amp;lt; 50&lt;/i&gt;. Conditions can test any detection column or the organism&#39;s in-sample context: &lt;b&gt;shared ANI&lt;/b&gt; with another (stronger) hit in the same sample (needs &lt;code&gt;--enable_matrix&lt;/code&gt;), its genus&#39;s reads, its share / rank within the genus, aligned vs classifier reads, prevalence and lineage.&lt;br&gt;&lt;br&gt;A matching row is &lt;b&gt;flagged&lt;/b&gt; (amber badge in the Summary and Table, amber corner on the heatmap cell) or &lt;b&gt;flagged and hidden&lt;/b&gt; (removed from every chart and table). The dropdown switches the whole report between highlighting, hiding the flagged rows, or showing only them &mdash; nothing is deleted from the data.&lt;br&gt;&lt;br&gt;Defaults come from the pipeline&#39;s &lt;code&gt;--report_org_flag_*&lt;/code&gt; parameters and are saved with the session state."
-          >
-            &#x24D8;
-          </button>
-        </h3>
-        <div id="oflag-summary">
-          <div id="oflag-summary-line" class="flag-line quiet"></div>
-          <div id="oflag-summary-actions">
-            <label class="oflag-switch" title="Turn every organism rule on or off without deleting them">
-              <input type="checkbox" id="oflag-enabled-side" checked /> On
-            </label>
-            <button type="button" id="oflag-open-btn" title="Open the organism filter / flag rule builder">
-              <i class="fas fa-flag"></i> Filter Organisms
-            </button>
-            <label
-              id="oflag-view-mode-lbl"
-              title="Highlight flagged organism rows, hide them from every view, or show nothing but them"
-            >
-              <select id="oflag-view-mode">
-                <option value="all">Highlight flagged</option>
-                <option value="hide">Hide flagged</option>
-                <option value="only">Only flagged</option>
-              </select>
-            </label>
-          </div>
-        </div>
-
-        <h3 style="display: flex; align-items: center; justify-content: space-between; gap: 0.4em">
-          Samples
-          <span style="display: flex; gap: 0.3em; flex-shrink: 0">
-            <button
-              id="toggle-all-samples-btn"
-              title="Hide or show every sample at once"
-              onclick="toggleAllSamples()"
-              style="
-                font-size: 0.7em;
-                padding: 2px 8px;
-                border: 1px solid #1565c0;
-                border-radius: 4px;
-                background: #f0f7ff;
-                color: #0d47a1;
-                cursor: pointer;
-                white-space: nowrap;
-                font-weight: 600;
-                line-height: 1.5;
-              "
-            >
-              <i class="fas fa-eye-slash"></i> Hide All
-            </button>
-            <button
-              id="remove-all-samples-btn"
-              title="Permanently delete all samples and their data"
-              onclick="removeAllSamples()"
-              style="
-                font-size: 0.7em;
-                padding: 2px 8px;
-                border: 1px solid #d9534f;
-                border-radius: 4px;
-                background: #fff5f5;
-                color: #c0392b;
-                cursor: pointer;
-                white-space: nowrap;
-                font-weight: 600;
-                line-height: 1.5;
-              "
-            >
-              &#10005; Remove All
-            </button>
-          </span>
-        </h3>
-        <div
-          id="specimen-merge-bar"
-          style="
-            display: none;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 0.4em;
-            box-sizing: border-box;
-            width: 100%;
-            margin: 0 0 0.4em;
-            padding: 5px 7px;
-            border: 1px solid #d6e2f5;
-            border-radius: 5px;
-            background: #f6f9ff;
-          "
-        >
-          <span style="flex-basis: 100%; font-size: 0.72em; color: #0d47a1; font-weight: 600; white-space: nowrap">
-            <i class="fas fa-layer-group"></i> Specimens
-          </span>
-          <button
-            id="specimen-merge-toggle"
-            type="button"
-            style="
-              flex: 0 0 auto;
-              font-size: 0.7em;
-              padding: 3px 10px;
-              border: 1px solid #1565c0;
-              border-radius: 4px;
-              background: #fff;
-              color: #1565c0;
-              cursor: pointer;
-              white-space: nowrap;
-              font-weight: 600;
-              line-height: 1.5;
-            "
-          >
-            Merge: Off
-          </button>
-          <button
-            id="specimen-merge-group-btn"
-            type="button"
-            title="Drag samples together to build specimens and name them"
-            style="
-              flex: 0 0 auto;
-              font-size: 0.7em;
-              padding: 3px 10px;
-              border: 1px solid #1565c0;
-              border-radius: 4px;
-              background: #f0f7ff;
-              color: #0d47a1;
-              cursor: pointer;
-              white-space: nowrap;
-              font-weight: 600;
-              line-height: 1.5;
-            "
-          >
-            <i class="fas fa-object-group"></i> Group…
-          </button>
-          <button
-            id="specimen-merge-combine-all-btn"
-            type="button"
-            title="Combine every sample into a single specimen in one click (reads summed, TASS taken as the max)"
-            style="
-              flex: 0 0 auto;
-              font-size: 0.7em;
-              padding: 3px 10px;
-              border: 1px solid #1565c0;
-              border-radius: 4px;
-              background: #f0f7ff;
-              color: #0d47a1;
-              cursor: pointer;
-              white-space: nowrap;
-              font-weight: 600;
-              line-height: 1.5;
-            "
-          >
-            <i class="fas fa-object-ungroup"></i> Combine all
-          </button>
-          <span
-            id="specimen-merge-count"
-            style="flex-basis: 100%; font-size: 0.68em; color: #6b7c93; margin: 0; overflow-wrap: anywhere"
-          ></span>
-        </div>
-        <div
-          id="sample-list-tools"
-          style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 0.4em"
-        >
-          <div style="display: flex; align-items: center; gap: 4px; flex: 1 0 100%; min-width: 0">
-            <div style="position: relative; flex: 1 1 auto; min-width: 0">
-              <i
-                class="fas fa-magnifying-glass"
-                aria-hidden="true"
-                style="
-                  position: absolute;
-                  left: 7px;
-                  top: 50%;
-                  transform: translateY(-50%);
-                  color: #90a4ae;
-                  font-size: 0.72em;
-                "
-              ></i>
-              <input
-                id="sample-list-search"
-                type="search"
-                placeholder="Search samples… (regex, e.g. A|B)"
-                title="Matches as a case-insensitive regex — e.g. sampleA|sampleB, or ^ctrl"
-                aria-label="Search samples in the right panel (supports regex, e.g. A|B)"
-                style="
-                  box-sizing: border-box;
-                  width: 100%;
-                  padding: 4px 24px 4px 22px;
-                  border: 1px solid #c5d3e3;
-                  border-radius: 4px;
-                  font-size: 0.76em;
-                "
-              />
+          <div id="flag-summary">
+            <div id="flag-summary-line" class="flag-line quiet"></div>
+            <div id="flag-summary-actions">
+              <button type="button" id="flag-open-btn" title="Open the sample filter / flag rule builder">
+                <i class="fas fa-flag"></i> Rules
+              </button>
+              <label
+                id="flag-view-mode-lbl"
+                title="Which samples every chart and table shows: all of them, everything except the flagged ones, or nothing but the flagged ones"
+              >
+                <select id="flag-view-mode">
+                  <option value="all">All samples</option>
+                  <option value="hide">Hide flagged</option>
+                  <option value="only">Only flagged</option>
+                </select>
+              </label>
             </div>
-            <select
-              id="sample-list-page-size"
-              aria-label="Samples per page"
-              title="Samples per page"
-              style="
-                flex: 0 0 52px;
-                width: 52px;
-                min-width: 52px;
-                max-width: 52px;
-                padding: 3px 2px;
-                border: 1px solid #c5d3e3;
-                border-radius: 4px;
-                background: #fff;
-                font-size: 0.7em;
-              "
-            >
-              <option value="15">15</option>
-              <option value="25" selected>25</option>
-              <option value="50">50</option>
-              <option value="100">100</option>
-            </select>
           </div>
-          <label
-            for="sample-list-hide-nonmatch"
-            title="When you type a search above, also hide (from charts &amp; tables) every sample that doesn't match — not just from this list"
-            style="
-              display: flex;
-              align-items: center;
-              gap: 0.35em;
-              flex: 1 0 100%;
-              font-size: 0.68em;
-              color: #607d8b;
-              cursor: pointer;
-              user-select: none;
-            "
-          >
-            <input id="sample-list-hide-nonmatch" type="checkbox" checked style="margin: 0; cursor: pointer" />
-            Hide samples that don't match search
-          </label>
-          <div style="display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto">
+
+          <h3 class="sb-h3">
+            Organism QC / Flags
             <button
-              id="sample-list-prev"
-              type="button"
-              title="Previous sample page"
-              aria-label="Previous sample page"
-              style="
-                padding: 2px 6px;
-                border: 1px solid #c5d3e3;
-                border-radius: 4px;
-                background: #fff;
-                color: #456;
-                cursor: pointer;
-              "
+              class="info-tip-btn"
+              id="oflag-tip-btn"
+              aria-label="Organism QC help"
+              data-tip="&lt;b&gt;Organism QC rules&lt;/b&gt; — filters that act on individual DETECTIONS (organism rows) rather than whole samples.&lt;br&gt;&lt;br&gt;Each rule is one or more conditions that must all hold, e.g. &lt;i&gt;Genus is one of Streptococcus, Staphylococcus&lt;/i&gt; &lt;b&gt;and&lt;/b&gt; &lt;i&gt;# Reads Aligned &amp;lt; 50&lt;/i&gt;. Conditions can test any detection column or the organism&#39;s in-sample context: &lt;b&gt;shared ANI&lt;/b&gt; with another (stronger) hit in the same sample (needs &lt;code&gt;--enable_matrix&lt;/code&gt;), its genus&#39;s reads, its share / rank within the genus, aligned vs classifier reads, prevalence and lineage.&lt;br&gt;&lt;br&gt;A matching row is &lt;b&gt;flagged&lt;/b&gt; (amber badge in the Summary and Table, amber corner on the heatmap cell) or &lt;b&gt;flagged and hidden&lt;/b&gt; (removed from every chart and table). The dropdown switches the whole report between highlighting, hiding the flagged rows, or showing only them &mdash; nothing is deleted from the data.&lt;br&gt;&lt;br&gt;Defaults come from the pipeline&#39;s &lt;code&gt;--report_org_flag_*&lt;/code&gt; parameters and are saved with the session state."
             >
-              &#8249;
+              &#x24D8;
             </button>
-            <span
-              id="sample-list-page-info"
-              style="min-width: 44px; text-align: center; color: #607d8b; font-size: 0.68em"
-              >1 / 1</span
-            >
+          </h3>
+          <div id="oflag-summary">
+            <div id="oflag-summary-line" class="flag-line quiet"></div>
+            <div id="oflag-summary-actions">
+              <label class="oflag-switch" title="Turn every organism rule on or off without deleting them">
+                <input type="checkbox" id="oflag-enabled-side" checked /> On
+              </label>
+              <button type="button" id="oflag-open-btn" title="Open the organism filter / flag rule builder">
+                <i class="fas fa-flag"></i> Rules
+              </button>
+              <label
+                id="oflag-view-mode-lbl"
+                title="Highlight flagged organism rows, hide them from every view, or show nothing but them"
+              >
+                <select id="oflag-view-mode">
+                  <option value="all">Highlight flagged</option>
+                  <option value="hide">Hide flagged</option>
+                  <option value="only">Only flagged</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <section class="sb-sec" id="sb-sec-samples" aria-label="Samples">
+          <h3 class="sb-h3 sb-h3-split">
+            Samples
+            <span style="display: flex; gap: 0.3em; flex-shrink: 0">
+              <button
+                id="toggle-all-samples-btn"
+                title="Hide or show every sample at once"
+                onclick="toggleAllSamples()"
+                style="
+                  font-size: 0.7em;
+                  padding: 2px 8px;
+                  border: 1px solid #1565c0;
+                  border-radius: 4px;
+                  background: #f0f7ff;
+                  color: #0d47a1;
+                  cursor: pointer;
+                  white-space: nowrap;
+                  font-weight: 600;
+                  line-height: 1.5;
+                "
+              >
+                <i class="fas fa-eye-slash"></i> Hide All
+              </button>
+              <button
+                id="remove-all-samples-btn"
+                title="Permanently delete all samples and their data"
+                onclick="removeAllSamples()"
+                style="
+                  font-size: 0.7em;
+                  padding: 2px 8px;
+                  border: 1px solid #d9534f;
+                  border-radius: 4px;
+                  background: #fff5f5;
+                  color: #c0392b;
+                  cursor: pointer;
+                  white-space: nowrap;
+                  font-weight: 600;
+                  line-height: 1.5;
+                "
+              >
+                &#10005; Remove All
+              </button>
+            </span>
+          </h3>
+          <div id="specimen-merge-bar" style="display: none" role="group" aria-label="Specimens">
+            <button id="specimen-merge-toggle" type="button" class="sb-btn">Merge: Off</button>
             <button
-              id="sample-list-next"
+              id="specimen-merge-group-btn"
               type="button"
-              title="Next sample page"
-              aria-label="Next sample page"
-              style="
-                padding: 2px 6px;
-                border: 1px solid #c5d3e3;
-                border-radius: 4px;
-                background: #fff;
-                color: #456;
-                cursor: pointer;
-              "
+              class="sb-btn"
+              title="Drag samples together to build specimens and name them"
             >
-              &#8250;
+              Group…
             </button>
+            <button
+              id="specimen-merge-combine-all-btn"
+              type="button"
+              class="sb-btn"
+              title="Combine every sample into a single specimen in one click (reads summed, TASS taken as the max)"
+            >
+              Combine all
+            </button>
+            <span id="specimen-merge-count"></span>
           </div>
           <div
-            id="sample-list-match-info"
-            aria-live="polite"
-            style="flex-basis: 100%; color: #78909c; font-size: 0.66em"
-          ></div>
-        </div>
-        <!-- Show / hide every negative + positive control (55_controls.js); shown only when controls are loaded -->
-        <label
-          id="controls-toggle-row"
-          for="show-controls"
-          hidden
-          style="
-            display: none;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 2px 5px;
-            margin: 0 0 4px;
-            font-size: 0.72em;
-            color: #455a64;
-            cursor: pointer;
-          "
-        >
-          <input id="show-controls" type="checkbox" style="margin: 0; cursor: pointer" />
-          <i class="fas fa-vial" aria-hidden="true" style="color: #78909c"></i>
-          <span style="white-space: nowrap">Show controls</span>
-          <span id="controls-toggle-info" style="color: #78909c; white-space: nowrap"></span>
-        </label>
-        <div id="sample-list"></div>
-        <h3>Upload Data</h3>
-        <div
-          id="upload-zone"
-          ondragover="
-            event.preventDefault();
-            this.classList.add('drag-over');
-          "
-          ondragleave="this.classList.remove('drag-over')"
-          ondrop="handleUploadDrop(event)"
-          onclick="
-            if (event.target.tagName !== 'LABEL' && event.target.tagName !== 'INPUT')
-              document.getElementById('file-upload-input').click();
-          "
-        >
-          <i class="fas fa-cloud-upload-alt" style="font-size: 1.4em; color: #6c9abf"></i>
-          <span style="display: block; font-size: 0.78em; margin: 0.3em 0 0.5em"
-            >Drop all.samples.json, .paths.json, .xlsx, .tsv, or .txt files here &mdash; or an Illumina index-hopping
-            table (.csv / .tsv / .xlsx) to flag possible cross-sample hops</span
+            id="sample-list-tools"
+            style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 0.4em"
           >
-          <label class="upload-btn" for="file-upload-input">Browse Files</label>
-          <input
-            type="file"
-            id="file-upload-input"
-            multiple
-            accept=".json,.xlsx,.xls,.tsv,.txt,.csv,.html,.htm"
-            style="display: none"
-            onchange="handleUploadFiles(this.files)"
-          />
-        </div>
-        <div id="upload-status" style="font-size: 0.75em; color: #555; margin-top: 0.4em"></div>
-        <button id="upload-clear-btn" class="upload-clear hidden" onclick="clearUploadedData()">
-          &#10005; Clear uploaded data
-        </button>
-
-        <!-- ── Metadata CSV upload ── -->
-        <h3 style="margin-top: 1em">Upload Metadata File</h3>
-        <div
-          id="meta-upload-zone"
-          ondragover="
-            event.preventDefault();
-            this.classList.add('drag-over');
-          "
-          ondragleave="this.classList.remove('drag-over')"
-          ondrop="handleMetaDrop(event)"
-          onclick="
-            if (event.target.tagName !== 'LABEL' && event.target.tagName !== 'INPUT')
-              document.getElementById('meta-upload-input').click();
-          "
-          style="
-            border: 2px dashed #b0cce8;
-            border-radius: 8px;
-            padding: 0.8em 0.5em;
-            text-align: center;
-            cursor: pointer;
-            background: #f5f9ff;
-            transition: background 0.15s;
-          "
-        >
-          <i class="fas fa-map-pin" style="font-size: 1.2em; color: #1565c0; opacity: 0.7"></i>
-          <span style="display: block; font-size: 0.76em; margin: 0.25em 0 0.45em; color: #555">
-            Drop a metadata .csv or .xlsx here<br />
-            <span style="color: #888; font-size: 0.9em"
-              >columns: sample, run_id, latitude, longitude, depth, salinity, collection_time, location,<br />plus AMD-P
-              fields: sample_origin_country, sample_origin_state_province_territory, host_scientific_name, host_disease,
-              environmental_site, sequencing_instrument, sequencing_platform …</span
+            <div style="display: flex; align-items: center; gap: 4px; flex: 1 0 100%; min-width: 0">
+              <div style="position: relative; flex: 1 1 auto; min-width: 0">
+                <i
+                  class="fas fa-magnifying-glass"
+                  aria-hidden="true"
+                  style="
+                    position: absolute;
+                    left: 7px;
+                    top: 50%;
+                    transform: translateY(-50%);
+                    color: #90a4ae;
+                    font-size: 0.72em;
+                  "
+                ></i>
+                <input
+                  id="sample-list-search"
+                  type="search"
+                  placeholder="Search samples…"
+                  title="Matches as a case-insensitive regex — e.g. sampleA|sampleB, or ^ctrl"
+                  aria-label="Search samples in the right panel (supports regex, e.g. A|B)"
+                  style="
+                    box-sizing: border-box;
+                    width: 100%;
+                    padding: 4px 24px 4px 22px;
+                    border: 1px solid #c5d3e3;
+                    border-radius: 4px;
+                    font-size: 0.76em;
+                  "
+                />
+              </div>
+              <select
+                id="sample-list-page-size"
+                aria-label="Samples per page"
+                title="Samples per page"
+                style="
+                  flex: 0 0 52px;
+                  width: 52px;
+                  min-width: 52px;
+                  max-width: 52px;
+                  padding: 3px 2px;
+                  border: 1px solid #c5d3e3;
+                  border-radius: 4px;
+                  background: #fff;
+                  font-size: 0.7em;
+                "
+              >
+                <option value="15">15</option>
+                <option value="25" selected>25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+            </div>
+            <label
+              id="sample-list-hide-nonmatch-row"
+              for="sample-list-hide-nonmatch"
+              title="When you type a search above, also hide (from charts &amp; tables) every sample that doesn't match — not just from this list"
+              style="
+                display: flex;
+                align-items: center;
+                gap: 0.35em;
+                flex: 1 0 100%;
+                font-size: 0.68em;
+                color: #607d8b;
+                cursor: pointer;
+                user-select: none;
+              "
             >
-          </span>
-          <label class="upload-btn" for="meta-upload-input" style="font-size: 0.78em; padding: 0.25em 0.7em"
-            >Browse CSV</label
+              <input id="sample-list-hide-nonmatch" type="checkbox" checked style="margin: 0; cursor: pointer" />
+              Hide non-matching samples everywhere
+            </label>
+            <div id="sample-list-match-info" aria-live="polite"></div>
+            <div id="sample-list-pager" style="display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto">
+              <button
+                id="sample-list-prev"
+                type="button"
+                title="Previous sample page"
+                aria-label="Previous sample page"
+                style="
+                  padding: 2px 6px;
+                  border: 1px solid #c5d3e3;
+                  border-radius: 4px;
+                  background: #fff;
+                  color: #456;
+                  cursor: pointer;
+                "
+              >
+                &#8249;
+              </button>
+              <span
+                id="sample-list-page-info"
+                style="min-width: 44px; text-align: center; color: #607d8b; font-size: 0.68em"
+                >1 / 1</span
+              >
+              <button
+                id="sample-list-next"
+                type="button"
+                title="Next sample page"
+                aria-label="Next sample page"
+                style="
+                  padding: 2px 6px;
+                  border: 1px solid #c5d3e3;
+                  border-radius: 4px;
+                  background: #fff;
+                  color: #456;
+                  cursor: pointer;
+                "
+              >
+                &#8250;
+              </button>
+            </div>
+          </div>
+          <!-- Show / hide every negative + positive control (55_controls.js); shown only when controls are loaded -->
+          <label
+            id="controls-toggle-row"
+            for="show-controls"
+            hidden
+            style="
+              display: none;
+              flex-wrap: wrap;
+              align-items: center;
+              gap: 2px 5px;
+              margin: 0 0 4px;
+              font-size: 0.72em;
+              color: #455a64;
+              cursor: pointer;
+            "
           >
-          <input
-            type="file"
-            id="meta-upload-input"
-            accept=".csv,.tsv,.txt,.xlsx,.xls"
-            style="display: none"
-            onchange="handleMetaFiles(this.files)"
-          />
-        </div>
-        <div id="meta-upload-status" style="font-size: 0.75em; color: #555; margin-top: 0.35em"></div>
-        <button id="meta-clear-btn" class="upload-clear hidden" onclick="clearMetaData()" style="margin-top: 0.3em">
-          &#10005; Clear metadata
-        </button>
-
-        <!-- ── Save / load session state ── -->
-        <h3 style="margin-top: 1em">Save / Load State</h3>
-        <span style="display: block; font-size: 0.74em; color: #666; margin-bottom: 0.5em">
-          Save a self-contained snapshot of the current data <em>and</em> all filters, then reload it later to return to
-          exactly this view.
-        </span>
-        <div id="state-io-row" style="display: flex; gap: 0.4em; flex-wrap: wrap">
-          <button class="upload-btn" onclick="window.ttExportState && window.ttExportState()">
-            <i class="fas fa-download" style="margin-right: 0.35em"></i>Export State
-          </button>
-          <label class="upload-btn" for="state-load-input" style="cursor: pointer; color: #f0f7ff">
-            <i class="fas fa-upload" style="margin-right: 0.35em; color: #f0f7ff"></i>Load State
+            <input id="show-controls" type="checkbox" style="margin: 0; cursor: pointer" />
+            <i class="fas fa-vial" aria-hidden="true" style="color: #78909c"></i>
+            <span style="white-space: nowrap">Show controls</span>
+            <span id="controls-toggle-info" style="color: #78909c; white-space: nowrap"></span>
           </label>
-          <input
-            type="file"
-            id="state-load-input"
-            accept=".json,.html,.htm"
-            style="display: none; color: #f0f7ff"
-            onchange="window.ttLoadStateFiles && window.ttLoadStateFiles(this.files)"
-          />
-        </div>
-        <div id="state-status" style="font-size: 0.75em; color: #555; margin-top: 0.4em"></div>
-
+          <div id="sample-list"></div>
+        </section>
         <div id="data-capability-notice" style="display: none"></div>
       </div>
 
@@ -4874,6 +4872,10 @@
     <script src="src/js/60_version_compat.js"></script>
     <script src="src/js/61_weight_explorer.js"></script>
     <script src="src/js/62_odr_view.js"></script>
+    <script src="src/js/63_dev_mode.js"></script>
+    <script src="src/js/64_tag_style.js"></script>
+    <script src="src/js/65_collapse_strains.js"></script>
+    <script src="src/js/66_import_review.js"></script>
     <!-- Novelty floating cell tooltip — referenced by _novCellTip() -->
     <div id="nov-cell-tip"></div>
   </body>

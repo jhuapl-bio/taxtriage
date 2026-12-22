@@ -9,6 +9,7 @@ process CUSTOM_DUMPSOFTWAREVERSIONS {
 
     input:
     path versions
+    val  pipeline_version   // PipelineVersion.resolve(workflow); local patch to the nf-core module
 
     output:
     path "software_versions.yml"    , emit: yml

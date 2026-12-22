@@ -145,10 +145,6 @@ function _redrawDebounced() {
       const open = metaPanel.classList.toggle("open");
       optsToggle.classList.toggle("open", open);
       optsToggle.setAttribute("aria-expanded", String(open));
-      optsToggle.querySelector("i") &&
-        (optsToggle.innerHTML = `<i class="fas fa-sliders-h" style="font-size:0.85em"></i> Options ${
-          open ? "▴" : "▾"
-        }`);
     });
   }
 

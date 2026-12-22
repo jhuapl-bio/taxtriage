@@ -529,6 +529,8 @@ function _updateSampleListTools(filteredCount, totalCount, pages) {
   const prev = document.getElementById("sample-list-prev");
   const next = document.getElementById("sample-list-next");
   if (info) info.textContent = `${_sampleListPage + 1} / ${pages}`;
+  const pager = document.getElementById("sample-list-pager");
+  if (pager) pager.style.display = pages > 1 ? "inline-flex" : "none";
   if (match) {
     const start = filteredCount
       ? _sampleListPageIds.length
@@ -919,269 +921,150 @@ function _defaultTassForType(sampleType) {
   return Math.round(vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2);
 }
 
-/* ── Per-sample-type TASS cutoff UI ──────────────────────────────────── */
+/* ── Per-sample-type TASS cutoff UI ──────────────────────────────────────
+   One sample type: just its slider. Several: a Global slider that sets every
+   type to the same cutoff, and the per-type sliders folded below it. While the
+   types differ, Global shows their range and sits at the median. */
+let _ptTassOpen = false; // per-type sliders unfolded (kept across list rebuilds)
+
 function buildPerTypeTassUI() {
   const wrap = document.getElementById("per-type-tass-wrap");
   const rowsEl = document.getElementById("per-type-tass-rows");
   const resetAllBtn = document.getElementById("per-type-reset-all-btn");
-  const setAllBtn = document.getElementById("per-type-set-all-btn");
   if (!wrap || !rowsEl) return;
 
   const types = _tassTypeList();
-
-  if (!types.length) {
-    wrap.style.display = "none";
-    // Show global slider as normal fallback
-    const lbl = document.getElementById("filter-min-label");
-    const wrapEl = document.getElementById("filter-min-wrap");
-    if (lbl) lbl.style.display = "";
-    if (wrapEl) wrapEl.style.display = "";
-    return;
-  }
-
-  // Hide global slider — per-type controls replace it
-  const globalLbl = document.getElementById("filter-min-label");
-  const globalWrap = document.getElementById("filter-min-wrap");
-  if (globalLbl) globalLbl.style.display = "none";
-  if (globalWrap) globalWrap.style.display = "none";
-
-  wrap.style.display = "";
+  const show = (id, on) => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = on ? "" : "none";
+  };
+  // The plain slider is only for data with no sample types.
+  show("filter-min-label", !types.length);
+  show("filter-min-wrap", !types.length);
+  show("per-type-tass-label", types.length);
+  show("per-type-reset-all-btn", types.length);
+  show("per-type-tass-wrap", types.length);
   rowsEl.innerHTML = "";
+  if (!types.length) return;
 
-  // Initialise defaults on first build; preserve user overrides on rebuild
+  // Defaults on first build; user values survive a rebuild
   types.forEach((t) => {
     if (perTypeTass[t] == null) perTypeTass[t] = _defaultTassForType(t);
   });
 
-  const singleType = types.length === 1;
-  // which row is currently expanded (only for 2+ types)
-  let activeType = singleType ? types[0] : null;
+  const syncs = []; // each slider row re-reads perTypeTass
+  const apply = (keys, v) => {
+    const n = Math.max(0, Math.min(100, Math.round(parseFloat(v))));
+    if (isNaN(n)) return;
+    keys.forEach((t) => (perTypeTass[t] = n));
+    commit();
+  };
+  const commit = () => {
+    syncs.forEach((f) => f());
+    _invalidateFilterCache();
+    redraw();
+    if (window._resetHistSelectors) window._resetHistSelectors();
+  };
+  /** Slider + number box writing to `keys`; both labelled `name`. */
+  const sliderRow = (name, keys) => {
+    const row = document.createElement("div");
+    row.className = "pt-tass-slider";
+    const mk = (type) => {
+      const el = document.createElement("input");
+      Object.assign(el, { type, min: "0", max: "100", step: "1" });
+      el.setAttribute("aria-label", `TASS cutoff: ${name}`);
+      el.addEventListener("input", () => apply(keys, el.value));
+      row.appendChild(el);
+      return el;
+    };
+    return { row, range: mk("range"), num: mk("number") };
+  };
+  // Never rewrite the box being typed in ("7" on the way to "75", or cleared).
+  const setNum = (el, v) => {
+    if (document.activeElement !== el || parseFloat(el.value) !== v) el.value = v;
+  };
 
-  // Hint for multi-type mode
-  if (!singleType) {
-    const hint = document.createElement("div");
-    hint.style.cssText = "font-size:0.73em;color:#888;margin-bottom:0.4em;display:flex;align-items:center;gap:4px";
-    hint.innerHTML = '<i class="fas fa-hand-pointer" style="font-size:0.9em"></i> Click a type to adjust its cutoff';
-    rowsEl.appendChild(hint);
-  }
-
-  // One row per type
-  types.forEach((t) => {
-    const defaultVal = _defaultTassForType(t);
-
-    /* ─ wrapper card ─ */
+  const typeCard = (t) => {
+    const def = _defaultTassForType(t);
+    const name = t === UNKNOWN_SAMPLE_TYPE ? "unknown / untyped" : t;
     const card = document.createElement("div");
     card.className = "pt-tass-card";
     card.dataset.type = t;
-    card.style.cssText =
-      "border:1px solid transparent;border-radius:5px;margin-bottom:3px;overflow:hidden;transition:border-color 0.15s,background 0.1s";
-
-    /* ─ clickable header row ─ */
     const hdr = document.createElement("div");
     hdr.className = "pt-tass-hdr";
-    hdr.style.cssText =
-      "display:flex;align-items:center;gap:0.35em;padding:4px 7px;cursor:" +
-      (singleType ? "default" : "pointer") +
-      ";border-radius:5px;font-size:0.82em;transition:background 0.12s";
+    const lbl = document.createElement("span");
+    lbl.className = "pt-tass-name";
+    lbl.textContent = name;
+    lbl.title = t === UNKNOWN_SAMPLE_TYPE ? "Samples with no sample type (blank or 'unknown')" : name;
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "pt-tass-reset";
+    reset.innerHTML = `<i class="fas fa-rotate-left" aria-hidden="true"></i> ${def}`;
+    reset.title = `Reset to default (${def})`;
+    reset.addEventListener("click", () => apply([t], def));
+    hdr.append(lbl, reset);
+    const s = sliderRow(name, [t]);
+    card.append(hdr, s.row);
+    syncs.push(() => {
+      s.range.value = perTypeTass[t];
+      setNum(s.num, perTypeTass[t]);
+    });
+    return card;
+  };
 
-    const iconEl = document.createElement("i");
-    iconEl.className = "fas fa-sliders";
-    iconEl.style.cssText =
-      "font-size:0.85em;color:#1565c0;opacity:" +
-      (singleType ? "0.7" : "0.35") +
-      ";transition:opacity 0.15s,transform 0.2s;flex-shrink:0;width:12px;text-align:center";
+  if (types.length === 1) {
+    rowsEl.appendChild(typeCard(types[0]));
+  } else {
+    const card = document.createElement("div");
+    card.className = "pt-tass-card pt-tass-global";
+    const hdr = document.createElement("div");
+    hdr.className = "pt-tass-hdr";
+    hdr.title = "Sets every sample type to the same cutoff. Reset brings back each type's recommended value.";
+    const lbl = document.createElement("span");
+    lbl.className = "pt-tass-name";
+    lbl.textContent = "Global";
+    const range = document.createElement("span");
+    range.className = "pt-tass-range";
+    hdr.append(lbl, range);
+    const s = sliderRow("all sample types", types);
+    card.append(hdr, s.row);
 
-    const lblEl = document.createElement("span");
-    lblEl.textContent = t === UNKNOWN_SAMPLE_TYPE ? "unknown / untyped" : t;
-    if (t === UNKNOWN_SAMPLE_TYPE) lblEl.title = "Samples with no sample type (blank or 'unknown')";
-    lblEl.style.cssText =
-      "flex:1;text-transform:capitalize;font-weight:500;color:#333;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-
-    const valDisp = document.createElement("span");
-    valDisp.className = "pt-val-disp";
-    valDisp.textContent = (perTypeTass[t] ?? defaultVal).toFixed(0);
-    valDisp.style.cssText =
-      "font-size:0.9em;color:#1565c0;font-weight:600;min-width:2em;text-align:right;font-variant-numeric:tabular-nums";
-
-    hdr.appendChild(iconEl);
-    hdr.appendChild(lblEl);
-    hdr.appendChild(valDisp);
-    card.appendChild(hdr);
-
-    /* ─ expandable slider panel ─ */
-    const panel = document.createElement("div");
-    panel.className = "pt-tass-panel";
-    panel.style.cssText =
-      "padding:5px 8px 7px 8px;background:#f0f4fc;border-top:1px solid #d0daf0;display:" +
-      (singleType ? "block" : "none");
-
-    const sliderRow = document.createElement("div");
-    sliderRow.style.cssText = "display:flex;align-items:center;gap:0.4em";
-
-    const rangeEl = document.createElement("input");
-    rangeEl.type = "range";
-    rangeEl.min = "0";
-    rangeEl.max = "100";
-    rangeEl.step = "1";
-    rangeEl.value = perTypeTass[t] ?? defaultVal;
-    rangeEl.style.cssText = "flex:1;cursor:pointer;accent-color:#1565c0";
-
-    const numEl = document.createElement("input");
-    numEl.type = "number";
-    numEl.min = "0";
-    numEl.max = "100";
-    numEl.step = "1";
-    numEl.value = perTypeTass[t] ?? defaultVal;
-    numEl.style.cssText =
-      "width:3.6em;padding:0.1em 0.2em;border:1px solid #b0bec5;border-radius:4px;font-size:0.88em;text-align:right";
-
-    const resetBtn = document.createElement("button");
-    resetBtn.innerHTML = '<i class="fas fa-rotate-left"></i>';
-    resetBtn.title = `Reset to default (${defaultVal})`;
-    resetBtn.style.cssText =
-      "background:transparent;border:none;color:#90a4ae;cursor:pointer;font-size:0.95em;padding:0 2px;line-height:1;flex-shrink:0;transition:color 0.12s";
-    resetBtn.addEventListener("mouseenter", () => (resetBtn.style.color = "#1565c0"));
-    resetBtn.addEventListener("mouseleave", () => (resetBtn.style.color = "#90a4ae"));
-
-    // Default label below slider
-    const defLabel = document.createElement("div");
-    defLabel.style.cssText = "font-size:0.7em;color:#90a4ae;margin-top:2px;text-align:right";
-    defLabel.textContent = `default: ${defaultVal}`;
-
-    const applyVal = (v) => {
-      const clamped = Math.max(0, Math.min(100, Math.round(parseFloat(v))));
-      perTypeTass[t] = clamped;
-      rangeEl.value = clamped;
-      numEl.value = clamped;
-      valDisp.textContent = clamped.toFixed(0);
-      if (setAllBtn) {
-        setAllBtn.textContent = `Set All to ${clamped}`;
-        setAllBtn.style.display = "";
-      }
-      _invalidateFilterCache();
-      redraw();
-      if (window._resetHistSelectors) window._resetHistSelectors();
+    const list = document.createElement("div");
+    list.id = "per-type-tass-list";
+    types.forEach((t) => list.appendChild(typeCard(t)));
+    const fold = document.createElement("button");
+    fold.type = "button";
+    fold.id = "per-type-tass-fold";
+    fold.setAttribute("aria-controls", list.id);
+    const setOpen = (on) => {
+      _ptTassOpen = on;
+      list.hidden = !on;
+      fold.setAttribute("aria-expanded", String(on));
+      fold.textContent = `${on ? "▾" : "▸"} ${types.length} sample types`;
     };
+    fold.addEventListener("click", () => setOpen(!_ptTassOpen));
+    setOpen(_ptTassOpen);
 
-    rangeEl.addEventListener("input", () => applyVal(rangeEl.value));
-    numEl.addEventListener("input", () => {
-      if (!isNaN(parseFloat(numEl.value))) applyVal(numEl.value);
+    syncs.push(() => {
+      const v = types.map((t) => perTypeTass[t]).sort((a, b) => a - b);
+      const lo = v[0];
+      const hi = v[v.length - 1];
+      const mixed = lo !== hi;
+      card.classList.toggle("mixed", mixed);
+      range.textContent = mixed ? `now ${lo}–${hi}` : "";
+      s.range.value = mixed ? v[Math.floor(v.length / 2)] : lo;
+      s.num.placeholder = mixed ? "mixed" : "";
+      if (mixed) s.num.value = "";
+      else setNum(s.num, lo);
     });
-    resetBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      applyVal(defaultVal);
-    });
-
-    sliderRow.appendChild(rangeEl);
-    sliderRow.appendChild(numEl);
-    sliderRow.appendChild(resetBtn);
-    panel.appendChild(sliderRow);
-    panel.appendChild(defLabel);
-    card.appendChild(panel);
-    rowsEl.appendChild(card);
-
-    /* ─ hover + click behaviour (multi-type mode only) ─ */
-    if (!singleType) {
-      hdr.addEventListener("mouseenter", () => {
-        hdr.style.background = "#e8f0fe";
-        iconEl.style.opacity = "1";
-        iconEl.style.transform = "rotate(-25deg) scale(1.1)";
-      });
-      hdr.addEventListener("mouseleave", () => {
-        if (activeType !== t) {
-          hdr.style.background = "";
-          iconEl.style.opacity = "0.35";
-          iconEl.style.transform = "";
-        }
-      });
-      hdr.addEventListener("click", () => {
-        const isOpen = panel.style.display !== "none";
-        // Close all panels first
-        rowsEl.querySelectorAll(".pt-tass-card").forEach((c) => {
-          c.querySelector(".pt-tass-panel").style.display = "none";
-          c.style.borderColor = "transparent";
-          c.style.background = "";
-          const ic = c.querySelector(".pt-tass-hdr i");
-          if (ic) {
-            ic.style.opacity = "0.35";
-            ic.style.transform = "";
-          }
-          c.querySelector(".pt-tass-hdr").style.background = "";
-        });
-        activeType = null;
-        if (setAllBtn) setAllBtn.style.display = "none";
-
-        if (!isOpen) {
-          // Open this panel
-          panel.style.display = "block";
-          card.style.borderColor = "#90caf9";
-          card.style.background = "#f7fbff";
-          hdr.style.background = "#e8f0fe";
-          iconEl.style.opacity = "1";
-          iconEl.style.transform = "rotate(-25deg) scale(1.1)";
-          activeType = t;
-          const curVal = perTypeTass[t] ?? defaultVal;
-          if (setAllBtn) {
-            setAllBtn.textContent = `Set All to ${Math.round(curVal)}`;
-            setAllBtn.style.display = "";
-          }
-        }
-      });
-    }
-  });
-
-  /* ─ Reset All button ─ */
-  if (resetAllBtn) {
-    // Re-attach to avoid duplicate listeners from rebuilds
-    const newReset = resetAllBtn.cloneNode(true);
-    resetAllBtn.parentNode.replaceChild(newReset, resetAllBtn);
-    newReset.addEventListener("click", () => {
-      types.forEach((t) => {
-        const def = _defaultTassForType(t);
-        perTypeTass[t] = def;
-        const card = rowsEl.querySelector(`[data-type="${t}"]`);
-        if (!card) return;
-        const vd = card.querySelector(".pt-val-disp");
-        if (vd) vd.textContent = def.toFixed(0);
-        const panel = card.querySelector(".pt-tass-panel");
-        if (panel) {
-          const r = panel.querySelector("input[type=range]");
-          const n = panel.querySelector("input[type=number]");
-          if (r) r.value = def;
-          if (n) n.value = def;
-        }
-      });
-      _invalidateFilterCache();
-      redraw();
-      if (window._resetHistSelectors) window._resetHistSelectors();
-    });
+    rowsEl.append(card, fold, list);
   }
+  syncs.forEach((f) => f());
 
-  /* ─ Set All button ─ */
-  if (setAllBtn) {
-    const newSetAll = setAllBtn.cloneNode(true);
-    setAllBtn.parentNode.replaceChild(newSetAll, setAllBtn);
-    newSetAll.style.display = "none";
-    newSetAll.addEventListener("click", () => {
-      if (!activeType || perTypeTass[activeType] == null) return;
-      const val = perTypeTass[activeType];
-      types.forEach((t) => {
-        perTypeTass[t] = val;
-        const card = rowsEl.querySelector(`[data-type="${t}"]`);
-        if (!card) return;
-        const vd = card.querySelector(".pt-val-disp");
-        if (vd) vd.textContent = val.toFixed(0);
-        const panel = card.querySelector(".pt-tass-panel");
-        if (panel) {
-          const r = panel.querySelector("input[type=range]");
-          const n = panel.querySelector("input[type=number]");
-          if (r) r.value = val;
-          if (n) n.value = val;
-        }
-      });
-      _invalidateFilterCache();
-      redraw();
-      if (window._resetHistSelectors) window._resetHistSelectors();
-    });
-  }
+  // onclick, not addEventListener: this function runs on every list rebuild
+  if (resetAllBtn)
+    resetAllBtn.onclick = () => {
+      types.forEach((t) => (perTypeTass[t] = _defaultTassForType(t)));
+      commit();
+    };
 }

@@ -28,4 +28,5 @@ Refresh after bumping a library version in `assets/heatmap.html` (needs internet
 
 ```bash
 python scripts/fetch_offline_report_libs.py
+python scripts/fetch_offline_report_libs.py --check   # no download: anything missing or outdated?
 ```

@@ -889,7 +889,9 @@ class WorkflowTaxtriage {
             commandLine     : workflow.commandLine,
             profile         : workflow.profile,
             pipeline        : workflow.manifest?.name,
-            pipelineVersion : workflow.manifest?.version,
+            pipelineVersion : PipelineVersion.resolve(workflow),   // tag / git describe / commit, see lib/PipelineVersion.groovy
+            pipelineVersionSource : PipelineVersion.info(workflow).source,
+            manifestVersion : workflow.manifest?.version,
             repository      : workflow.repository,
             revision        : workflow.revision,
             commitId        : workflow.commitId,

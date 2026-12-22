@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════════════════════
        -  §  GUIDED HELP TOUR
-       -     A right-aligned "Help & Tour" button in the banner opens a dimmed
+       -     Banner Help → "Guided tour" (Help → "Highlight" = per-tab help) opens a dimmed
        -     overlay with a single glowing card that walks through every tab —
        -     description, how-to-operate tips and a small schematic figure. The
        -     matching tab button is spotlit and the tab is activated so the real
@@ -266,7 +266,7 @@
       tips: [
         "Click a sample's swatch to recolour it consistently across every tab.",
         "Toggle a sample off to drop it from all views at once.",
-        "Export Report PDF (top of the panel) captures the current filtered state.",
+        "Export (the icon beside Filters, top of the panel) captures the current filtered state.",
       ],
     },
     {
@@ -274,7 +274,7 @@
       icon: "fa-circle-check",
       title: "That's the tour!",
       fig: FIG.overview,
-      desc: "You've seen every tab and how the right panel ties them together. Re-open this tour any time from the Help & Tour button in the top-right corner.",
+      desc: "You've seen every tab and how the right panel ties them together. Re-open this tour any time from Help → Guided tour in the top-right corner.",
       tips: [
         "Hover icons and chart controls for inline tooltips with more detail.",
         "Filters and sample colours apply across all tabs simultaneously.",
@@ -478,6 +478,9 @@
     if (platforms.length) tip += row("Platform(s)", platforms.join(", "), "#a5d6a7");
     tip += row("Report built", generatedAt ? _fmtDate(generatedAt) : "—", "#ce93d8");
     tip += `</table>`;
+    tip +=
+      `<div style="margin-top:7px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.2);color:#f0abfc">` +
+      `<i class="fas fa-arrow-pointer"></i> Click to open the Admin dialog</div>`;
 
     btn.addEventListener("mouseover", (ev) => showTip(tip, ev));
     btn.addEventListener("mousemove", moveTip);
@@ -485,6 +488,41 @@
   })();
 
   document.getElementById("help-btn")?.addEventListener("click", open);
+
+  // ── Banner "Help" menu: Highlight (#helpmode-btn) / Guided tour (#help-btn) ──
+  (function initHelpMenu() {
+    const btn = document.getElementById("help-menu-btn");
+    const menu = document.getElementById("help-menu");
+    if (!btn || !menu) return;
+    const items = Array.from(menu.querySelectorAll("button"));
+    const setMenu = (show) => {
+      menu.hidden = !show;
+      btn.setAttribute("aria-expanded", show ? "true" : "false");
+      if (!show) return;
+      const r = btn.getBoundingClientRect();
+      menu.style.top = r.bottom + 6 + "px";
+      menu.style.left = Math.max(8, r.right - menu.offsetWidth) + "px";
+    };
+    btn.addEventListener("click", () => {
+      setMenu(menu.hidden);
+      if (!menu.hidden) items[0].focus({ focusVisible: false });
+    });
+    menu.addEventListener("click", () => setMenu(false));
+    document.addEventListener("click", (e) => {
+      if (!menu.hidden && !btn.contains(e.target) && !menu.contains(e.target)) setMenu(false);
+    });
+    menu.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const step = e.key === "ArrowDown" ? 1 : -1;
+        items[(items.indexOf(document.activeElement) + step + items.length) % items.length].focus();
+      } else if (e.key === "Escape") {
+        setMenu(false);
+        btn.focus();
+      } else if (e.key === "Tab") setMenu(false);
+    });
+    window.addEventListener("resize", () => setMenu(false));
+  })();
   btnSkip?.addEventListener("click", close);
   btnPrev?.addEventListener("click", () => show(idx - 1));
   btnNext?.addEventListener("click", () => (idx === steps.length - 1 ? close() : show(idx + 1)));
@@ -505,7 +543,7 @@
         A reusable stepped highlighter modelled on the attached report: a dim
         backdrop, a glowing ring that moves to each target (measured live from
         getBoundingClientRect) and a compact popover pinned next to it with
-        Back / Next / dots. Used by per-tab Help mode and the right-panel "?"
+        Back / Next / dots. Used by per-tab Highlight and the right-panel "?"
         button. Leaves the little bottom-left #tab-help-panel visible on top.
      ══════════════════════════════════════════════════════════════════════ */
   const Spotlight = (function () {
@@ -568,7 +606,9 @@
       return built && dim.classList.contains("show");
     }
     // first selector that exists (visible preferred); sel may be string or array
-    function resolve(sel) {
+    function resolve(sel, openBox) {
+      const box = openBox && document.querySelector(openBox); // a collapsed <details> to open first
+      if (box) box.open = true;
       if (!sel) return null;
       const list = Array.isArray(sel) ? sel : [sel];
       for (const s of list) {
@@ -623,7 +663,7 @@
       const s = steps[idx];
       if (!s) return;
       clearTarget();
-      target = resolve(s.sel);
+      target = resolve(s.sel, s.open);
       if (target) {
         target.classList.add("hs-target");
         try {
@@ -894,7 +934,7 @@
     ],
   };
 
-  // ── Right-panel walkthrough (the inline "?" button next to Export Report) ──
+  // ── Right-panel walkthrough (the inline "?" button next to Export) ──
   const SIDEBAR_STEPS = [
     {
       sel: ["#export-btn", "#sidebar h3"],
@@ -904,20 +944,43 @@
       tips: ["Every filter you set here applies across all tabs at once."],
     },
     {
+      sel: ["#upload-zone", "#data-io"],
+      open: "#data-io",
+      icon: "fa-file-import",
+      title: "Upload data and metadata",
+      desc: "Open <b>Data</b> to add results (<code>all.odr.json</code>, <code>.paths.json</code>, tables, an older report) or a metadata sheet. You can also drop files anywhere on the page. A preview lists what is new, replaced and unchanged, plus any problems, before you confirm.",
+      tips: [
+        "Drop several files at once: each one is recognised by its content.",
+        "Clear uploaded data / Clear metadata put the report back as it was.",
+      ],
+    },
+    {
+      sel: ["#state-io-row", "#data-io"],
+      open: "#data-io",
+      icon: "fa-floppy-disk",
+      title: "Save / load state",
+      desc: "<b>Export State</b> saves a self-contained snapshot of the current data <em>and</em> every filter, grouping and colour choice as a JSON file. <b>Load State</b> reopens one to return to exactly this view.",
+      tips: [
+        "Great for sharing an annotated view with a colleague.",
+        "State files reload offline — no pipeline rerun needed.",
+      ],
+    },
+    {
       sel: ["#filter-search-box", "#filter-text"],
       icon: "fa-magnifying-glass",
       title: "Search",
       desc: "Filter by <b>Sample</b> or <b>Organism</b>. Plain words do a substring match; power users can use regex.",
-      tips: ["Use the options toggle to set the scope and case-sensitivity."],
+      tips: ["In Dev mode, Options sets the scope and case-sensitivity."],
     },
     {
       sel: ["#per-type-tass-wrap", "#filter-min-wrap"],
       icon: "fa-crosshairs",
       title: "Confidence cutoff",
       desc: "Set the minimum TASS score. Detections below the cutoff drop out of every view.",
-      tips: ["Per-sample-type cutoffs can be set independently."],
+      tips: ["With several sample types, Global sets them all; unfold the list below it to set each one."],
     },
     {
+      dev: true, // only while Dev mode is on
       sel: ["#wx-open-btn"],
       icon: "fa-weight-hanging",
       title: "Weight Explorer",
@@ -928,11 +991,18 @@
       ],
     },
     {
-      sel: ["#filter-odr-row", "#filter-mc-wrap", "#filter-kingdom-wrap", "#filter-mt-dna"],
+      sel: ["#filter-odr-row", "#filter-mc-wrap", "#filter-kingdom-wrap"],
       icon: "fa-filter",
       title: "More filters",
-      desc: "Narrow by microbial category, kingdom, molecular type (DNA / RNA), high-confidence only and other toggles. 'PDF (ODR) view' shows only what the per-sample PDF lists.",
+      desc: "Narrow by microbial category, kingdom or high threat priority (high-consequence) organisms only. 'PDF (ODR) view' shows only what the per-sample PDF lists.",
       tips: [],
+    },
+    {
+      sel: ["#pipeline-info-btn"],
+      icon: "fa-code",
+      title: "Dev mode",
+      desc: "Click <b>Run info</b> to open the Admin dialog, then switch on <b>Dev mode</b> (top right) for the technical controls: Weight Explorer, search options, view level, roll-up threshold, molecular type, Sample QC and Organism QC.",
+      tips: ["Settings made in Dev mode keep applying when it is off; a note at the top of this panel lists them."],
     },
     {
       sel: ["#toggle-all-samples-btn", "#sidebar"],
@@ -961,29 +1031,9 @@
         "Page through long sample lists with the ‹ › arrows.",
       ],
     },
-    {
-      sel: ["#upload-zone", "#file-upload-input"],
-      icon: "fa-file-arrow-up",
-      title: "Load run data (JSON)",
-      desc: "Drop or browse for <code>all.samples.json</code>, <code>.paths.json</code>, <code>.xlsx</code>, <code>.tsv</code> or <code>.txt</code> files to load a run into this report. A metadata CSV can be added just below to enrich sample fields.",
-      tips: [
-        "Loaded data merges into the current view — filters still apply.",
-        "Clear uploaded data to return to the bundled run.",
-      ],
-    },
-    {
-      sel: ["#state-io-row", "#state-load-input"],
-      icon: "fa-floppy-disk",
-      title: "Save / load state",
-      desc: "<b>Export State</b> saves a self-contained snapshot of the current data <em>and</em> every filter, grouping and colour choice as a JSON file. <b>Load State</b> reopens one to return to exactly this view.",
-      tips: [
-        "Great for sharing an annotated view with a colleague.",
-        "State files reload offline — no pipeline rerun needed.",
-      ],
-    },
   ];
 
-  /* ── Per-tab Help mode ───────────────────────────────────────────────
+  /* ── Per-tab Highlight mode ───────────────────────────────────────────────
            A toggle that pins a small contextual panel showing help for whatever
            tab the user is on, and runs the stepped Spotlight walkthrough over
            that tab's major areas. The right-panel "?" button reuses the same
@@ -1030,7 +1080,10 @@
     }
     // Steps for the stepped Spotlight walkthrough (current scope).
     function walkStepsFor() {
-      if (scope === "sidebar") return SIDEBAR_STEPS;
+      if (scope === "sidebar") {
+        const dev = typeof ttDevMode !== "undefined" && ttDevMode.on();
+        return SIDEBAR_STEPS.filter((s) => !s.dev || dev);
+      }
       const tab = currentTab();
       if (TAB_AREAS[tab]) return TAB_AREAS[tab];
       const s = stepFor(tab);
@@ -1047,13 +1100,13 @@
         elTips.innerHTML = [
           "Search by sample or organism (regex supported).",
           "A sample's colour swatch sets its colour everywhere.",
-          "Export Report PDF captures the current filtered state.",
+          "Export (the icon beside Filters) captures the current filtered state.",
         ]
           .map((t) => `<li>${t}</li>`)
           .join("");
         return;
       }
-      if (elEyebrow) elEyebrow.innerHTML = '<i class="fas fa-circle-info"></i> Help mode';
+      if (elEyebrow) elEyebrow.innerHTML = '<i class="fas fa-highlighter"></i> Highlight';
       const tab = currentTab();
       const step = stepFor(tab);
       const info = (typeof PDF_SECTION_INFO !== "undefined" && PDF_SECTION_INFO[tab]) || {};
@@ -1075,8 +1128,9 @@
       if (steps && steps.length) Spotlight.start(steps, {});
     }
     function syncButtons() {
-      btn.classList.toggle("on", on && scope === "tab");
-      btn.setAttribute("aria-pressed", on && scope === "tab" ? "true" : "false");
+      const tabOn = on && scope === "tab";
+      btn.setAttribute("aria-checked", tabOn ? "true" : "false");
+      document.getElementById("help-menu-btn")?.classList.toggle("on", tabOn);
       if (sideBtn) {
         sideBtn.classList.toggle("on", on && scope === "sidebar");
         sideBtn.setAttribute("aria-pressed", on && scope === "sidebar" ? "true" : "false");
@@ -1108,7 +1162,7 @@
       setOn(false);
       open();
     });
-    // While help mode is on, follow tab switches: snap back to tab scope,
+    // While Highlight is on, follow tab switches: snap back to tab scope,
     // re-render the panel and restart the walkthrough for the new tab.
     const tabbar = document.getElementById("tabbar");
     if (tabbar)

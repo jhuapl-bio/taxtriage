@@ -1383,7 +1383,7 @@ function _renderSummaryTable(fd) {
     const _pi_s = rowPassInfo(r);
     const _rescued_s = _pi_s && _pi_s.rescued;
     const _rescueBadge = _rescued_s
-      ? `<span style="display:inline-block;margin-left:5px;font-size:9px;font-weight:700;` +
+      ? `<span class="rescue-tag" style="display:inline-block;margin-left:5px;font-size:9px;font-weight:700;` +
         `padding:0 4px;border-radius:3px;vertical-align:middle;line-height:1.5;` +
         `background:#ffe0b2;color:#c2410c;" ` +
         `title="Strain TASS ${_pi_s.strain.toFixed(1)} is below the cutoff (${
@@ -3281,7 +3281,7 @@ function _belowCutoffBadgeHTML(r) {
   return (
     `<span class="below-cutoff-badge" title="TASS ${sc} is below the cutoff (${thr}) — hidden by score, ` +
     `but shown because VF/AMR genes were detected for this organism's genus in this sample. ` +
-    `Uncheck &quot;Show below-cutoff organisms with VF/AMR hits&quot; to hide.">&#x2193; below cutoff</span>`
+    `Uncheck &quot;Below cutoff + VF/AMR&quot; to hide.">&#x2193; below cutoff</span>`
   );
 }
 
