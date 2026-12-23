@@ -28,38 +28,49 @@ process BCFTOOLS_MPILEUP {
     def args3 = task.ext.args3 ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
     def mpileup = save_mpileup ? "| tee ${prefix}.mpileup" : ""
-    def bgzip_mpileup = save_mpileup ? "bgzip ${prefix}.mpileup" : ""
+    def bgzip_mpileup = save_mpileup ? "bgzip -@ ${task.cpus} ${prefix}.mpileup" : ""
     def intervals_cmd = intervals ? "-T ${intervals}" : ""
+    def mpileup_out = (!save_mpileup && !(args =~ /(^|\s)(-O|--output-type)(\s|=|$)/)) ? '--output-type u' : ''
+    def call_out = !(args2 =~ /(^|\s)(-O|--output-type)(\s|=|$)/) ? '--output-type u' : ''
+    def view_out = !(args3 =~ /(^|\s)(-O|--output-type)(\s|=|$)/) ? '--output-type z' : ''
+    def write_tbi = (view_out == '--output-type z' && !(args3 =~ /(^|\s)(-W|--write-index)(\s|=|$)/)) ? '--write-index=tbi' : ''
     // --fasta-ref must be faidx-able (plain FASTA). A gzip/bgzip reference is
     // unpacked inside this task only (detected by magic bytes, not extension).
     """
-    echo "${meta.id}" > sample_name.list
+    set -euo pipefail
+    trap 'rm -f "${prefix}.mpileup_ref.fa" "${prefix}.mpileup_ref.fa.fai"' EXIT
+
+    echo "${meta.id}" >| sample_name.list
 
     REF="$fasta"
     if [ "\$(head -c 2 "\$REF" | od -An -tx1 | tr -d ' \\n')" = "1f8b" ]; then
-        gzip -dc "\$REF" > ${prefix}.mpileup_ref.fa
-        REF=${prefix}.mpileup_ref.fa
+        gzip -dc "\$REF" >| "${prefix}.mpileup_ref.fa"
+        REF="${prefix}.mpileup_ref.fa"
     fi
 
     bcftools \\
         mpileup \\
-        --fasta-ref \$REF \\
+        --threads ${task.cpus} \\
+        --fasta-ref "\$REF" \\
+        $mpileup_out \\
         $args \\
-        $bam \\
+        "$bam" \\
         $intervals_cmd \\
         $mpileup \\
-        | bcftools call --output-type v $args2 \\
+        | bcftools call --threads ${task.cpus} $call_out $args2 \\
         | bcftools reheader --samples sample_name.list \\
-        | bcftools view --output-file ${prefix}.vcf.gz --output-type z $args3
+        | bcftools view --threads ${task.cpus} --output-file "${prefix}.vcf.gz" $view_out $write_tbi $args3
 
     $bgzip_mpileup
 
-    tabix -p vcf -f ${prefix}.vcf.gz
-    rm -f ${prefix}.mpileup_ref.fa ${prefix}.mpileup_ref.fa.fai
+    if [ ! -f "${prefix}.vcf.gz.tbi" ]; then
+        tabix -p vcf -f "${prefix}.vcf.gz"
+    fi
+    rm -f "${prefix}.mpileup_ref.fa" "${prefix}.mpileup_ref.fa.fai"
 
-    bcftools stats ${prefix}.vcf.gz > ${prefix}.bcftools_stats.txt
+    bcftools stats --threads ${task.cpus} "${prefix}.vcf.gz" >| "${prefix}.bcftools_stats.txt"
 
-    cat <<-END_VERSIONS > versions.yml
+    cat <<-END_VERSIONS >| versions.yml
     "${task.process}":
         bcftools: \$(bcftools --version 2>&1 | head -n1 | sed 's/^.*bcftools //; s/ .*\$//')
     END_VERSIONS
