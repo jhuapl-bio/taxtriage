@@ -1854,8 +1854,20 @@ def main():
             _mask_cmp = _mc.launch(os.path.abspath(__file__), _ARG_PARSER, sys.argv[1:],
                                    args.mask_compare_out or _mc.default_out(args.output))
             if not args.mask_compare_parallel:
-                # serial (default): finish the unmasked run before this one allocates
-                _mask_cmp = {"done": _mc.wait(_mask_cmp)}
+                # serial (default): finish the unmasked run before this one allocates,
+                # preserving unmasked FASTA sketch / ANI cache files so the masked parent
+                # does not recompute them from scratch (never clobbering explicit user paths).
+                _mc_preserve_dir = args.output_dir if args.output_dir else (os.path.dirname(args.output) or ".")
+                _mc_preserve_names = []
+                if not args.sigfile:
+                    _mc_preserve_names.extend(("shared_windows_report.csv", "region_comparisons.csv"))
+                if not args.matrix:
+                    _mc_preserve_names.append("organism_ani_matrix.csv")
+                _mask_cmp = {"done": _mc.wait(
+                    _mask_cmp,
+                    preserve_dir=_mc_preserve_dir,
+                    preserve_names=_mc_preserve_names,
+                )}
         except Exception as _e:
             print(f"[mask_compare] WARNING: could not start the unmasked run: {_e}", file=sys.stderr)
     inputfile = args.input
@@ -2213,7 +2225,7 @@ def main():
         from fasta_utils import check_fasta_path
         for _fp in args.fasta:
             check_fasta_path(_fp, "-f/--fasta reference")
-        fastas = set(args.fasta)
+        fastas = list(dict.fromkeys(args.fasta))
     # ani_df holds the taxid-level ANI DataFrame (index & cols are taxid strings).
     # It is populated either by generating the matrix from FASTA signatures or by
     # loading a pre-existing CSV.  ani_data is the nested dict form used for lookup.
@@ -2386,33 +2398,17 @@ def main():
         with open(args.config, "r") as file:
             cfig = yaml.safe_load(file)
         file.close()
-    # set reflengths from the Reference Length file if provided, otherwise get the accession lengths from the bam file
+    # Index comparison_df by Reference (required downstream) and read lengths from
+    # comparison_df or BAM header (never re-decompress/parse FASTAs with SeqIO).
     orgn_lengths = dict()
     if comparison_df is not None and not comparison_df.empty and "Reference Length" in comparison_df.columns:
-        # set index to Reference column
         print("Using comparison file to get reference lengths")
         comparison_df.set_index('Reference', inplace=True)
-        for ref in comparison_df.index.unique():
-            # if Reference Length column exists set length else length is 0
-            length = 0
-            if 'Reference Length' in comparison_df.columns:
-                length = comparison_df.loc[ref, 'Reference Length']
-            orgn_lengths[ref] = length
-    elif args.fasta:
-        print("Using fasta files to get reference lengths")
-        from Bio import SeqIO
-        from fasta_utils import open_fasta_text
-        for fasta in fastas:
-            with open_fasta_text(fasta) as _fh:          # plain, gzip or bgzip
-                for record in SeqIO.parse(_fh, "fasta"):
-                    orgn_lengths[record.id] = len(record.seq)
+        orgn_lengths = comparison_df['Reference Length'].to_dict()
     else:
-        print("No fasta file provided, getting reference lengths from BAM file")
-        # get reference lengths from bam file
+        print("Getting reference lengths from BAM header")
         with pysam.AlignmentFile(inputfile, "rb") as bam_file:
-            for ref in bam_file.header.references:
-                orgn_lengths[ref] = bam_file.get_reference_length(ref)
-        bam_file.close()
+            orgn_lengths = dict(zip(bam_file.header.references, bam_file.lengths))
     print(len(orgn_lengths), ": total references found")
     dmnd = defaultdict()
     if args.diamond:
@@ -2986,58 +2982,71 @@ def main():
     _sw_cluster_dominance: dict = {}
     _output_dir_for_sw = args.output_dir if args.output_dir else os.path.dirname(args.output)
     _sw_report_path = os.path.join(_output_dir_for_sw, "shared_windows_report.csv")
-    if os.path.exists(_sw_report_path):
+    if (
+        not (os.path.exists(_sw_report_path) and os.path.getsize(_sw_report_path) > 0)
+        and getattr(args, "sigfile", None)
+        and os.path.basename(args.sigfile) == "shared_windows_report.csv"
+        and os.path.exists(args.sigfile)
+    ):
+        _sw_report_path = args.sigfile
+    if os.path.exists(_sw_report_path) and os.path.getsize(_sw_report_path) > 0:
         try:
-            _sw_df = pd.read_csv(_sw_report_path)
-            if not _sw_df.empty and "query_contig" in _sw_df.columns and "match_contig" in _sw_df.columns:
-                # Build union-find across (query_contig, match_contig) pairs
-                _uf_parent: dict = {}
+            with open(_sw_report_path, newline="") as _sw_fh:
+                _sw_reader = csv.DictReader(_sw_fh)
+                _sw_cols = set(_sw_reader.fieldnames or [])
+                if "query_contig" in _sw_cols and "match_contig" in _sw_cols:
+                    # Build union-find across (query_contig, match_contig) pairs
+                    # and per-accession dominance counts in a single streaming pass.
+                    _uf_parent: dict = {}
 
-                def _uf_find(x):
-                    while _uf_parent.get(x, x) != x:
-                        _uf_parent[x] = _uf_parent.get(_uf_parent[x], _uf_parent[x])
-                        x = _uf_parent[x]
-                    return x
+                    def _uf_find(x):
+                        while _uf_parent.get(x, x) != x:
+                            _uf_parent[x] = _uf_parent.get(_uf_parent[x], _uf_parent[x])
+                            x = _uf_parent[x]
+                        return x
 
-                def _uf_union(a, b):
-                    ra, rb = _uf_find(a), _uf_find(b)
-                    if ra != rb:
-                        _uf_parent[ra] = rb
+                    def _uf_union(a, b):
+                        ra, rb = _uf_find(a), _uf_find(b)
+                        if ra != rb:
+                            _uf_parent[ra] = rb
 
-                for _, row in _sw_df.iterrows():
-                    qa = str(row.get("query_contig", "")).strip()
-                    mb = str(row.get("match_contig", "")).strip()
-                    if qa and mb and qa != mb:
-                        _uf_union(qa, mb)
+                    _all_accs_in_sw = set()
+                    _sw_partner_count: dict = defaultdict(set)
+                    _sw_region_count: dict = defaultdict(int)
+                    _has_sw_rows = False
+                    for _swr in _sw_reader:
+                        _has_sw_rows = True
+                        _qa_raw = _swr.get("query_contig")
+                        _mb_raw = _swr.get("match_contig")
+                        if _qa_raw is not None:
+                            _all_accs_in_sw.add(str(_qa_raw))
+                        if _mb_raw is not None:
+                            _all_accs_in_sw.add(str(_mb_raw))
+                        _qa = (_qa_raw or "").strip()
+                        _mb = (_mb_raw or "").strip()
+                        if _qa and _mb and _qa != _mb:
+                            _uf_union(_qa, _mb)
+                            _sw_partner_count[_qa].add(_mb)
+                            _sw_partner_count[_mb].add(_qa)
+                            _sw_region_count[_qa] += 1
+                            _sw_region_count[_mb] += 1
 
-                # Map each accession to its cluster root
-                _all_accs_in_sw = set(_sw_df["query_contig"].astype(str)) | set(_sw_df["match_contig"].astype(str))
-                for _acc in _all_accs_in_sw:
-                    _acc_to_conflict_cluster[_acc] = f"conflict_cluster_{_uf_find(_acc)}"
+                    if _has_sw_rows:
+                        for _acc in _all_accs_in_sw:
+                            _acc_to_conflict_cluster[_acc] = f"conflict_cluster_{_uf_find(_acc)}"
 
-                _n_clusters = len(set(_acc_to_conflict_cluster.values()))
-                print(f"Loaded shared_windows_report.csv: {len(_all_accs_in_sw)} accessions "
-                      f"→ {_n_clusters} cross-genus conflict clusters")
+                        _n_clusters = len(set(_acc_to_conflict_cluster.values()))
+                        print(f"Loaded shared_windows_report.csv: {len(_all_accs_in_sw)} accessions "
+                              f"→ {_n_clusters} cross-genus conflict clusters")
 
-                # Derive per-accession cluster_dominance from shared windows
-                # so the penalty works regardless of --compare_references mode.
-                _sw_partner_count: dict = defaultdict(set)
-                _sw_region_count: dict = defaultdict(int)
-                for _, _swr in _sw_df.iterrows():
-                    _qa = str(_swr.get("query_contig", "")).strip()
-                    _mb = str(_swr.get("match_contig", "")).strip()
-                    if _qa and _mb and _qa != _mb:
-                        _sw_partner_count[_qa].add(_mb)
-                        _sw_partner_count[_mb].add(_qa)
-                        _sw_region_count[_qa] += 1
-                        _sw_region_count[_mb] += 1
-                _sw_cluster_dominance: dict = {}
-                for _acc in _all_accs_in_sw:
-                    _sw_cluster_dominance[_acc] = {
-                        "n_shared_regions": _sw_region_count.get(_acc, 0),
-                        "n_cluster_partners": len(_sw_partner_count.get(_acc, set())),
-                        "cluster_removal_frac": 0.0,
-                    }
+                        _sw_cluster_dominance = {
+                            _acc: {
+                                "n_shared_regions": _sw_region_count.get(_acc, 0),
+                                "n_cluster_partners": len(_sw_partner_count.get(_acc, set())),
+                                "cluster_removal_frac": 0.0,
+                            }
+                            for _acc in _all_accs_in_sw
+                        }
         except Exception as _sw_err:
             print(f"Warning: could not load shared_windows_report.csv for conflict clustering: {_sw_err}")
 
