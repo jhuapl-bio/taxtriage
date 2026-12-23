@@ -33,7 +33,7 @@
 process ALIGNMENT_TRENDS {
     tag "all_samples"
     label 'process_low'
-    publishDir "${params.outdir}/alignment_trends", mode: 'copy'
+    publishDir "${params.outdir}/alignment_trends", mode: params.publish_dir_mode
 
     conda (params.enable_conda ? "bioconda::pysam conda-forge::matplotlib conda-forge::openpyxl" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
