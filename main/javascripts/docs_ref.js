@@ -3,5 +3,5 @@ window.TAXTRIAGE_DOCS = {
   "ref": "main",
   "version": "main",
   "label": "development",
-  "commit": "b744771831147b0f2a9ebba72bfab2dcf14482d9"
+  "commit": "c0072a5af8df9ed627c54bf172ed36c83766da61"
 };
