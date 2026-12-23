@@ -277,14 +277,14 @@ When de novo assembly is enabled for long reads (`--use_denovo`, `--use_diamond`
 3. **`minimap2_preset` column** (`lr:hq` / `lr:hqae` → `nano-hq`, `map-hifi` → `pacbio-hifi`, `map-pb` → `pacbio-raw`, `map-ont` → `nano-raw`)
 4. **`platform` fallback** (`PACBIO` → `pacbio-hifi`, `OXFORD` → `nano-raw`)
 
-| Preset        | Flye flag       | Best for                                                   |
-| ------------- | --------------- | ---------------------------------------------------------- |
+| Preset        | Flye flag       | Best for                                                                      |
+| ------------- | --------------- | ----------------------------------------------------------------------------- |
 | `nano-hq`     | `--nano-hq`     | ONT R10.4+ / Q20+ high-quality reads (<5% error; much faster than `nano-raw`) |
-| `nano-raw`    | `--nano-raw`    | Legacy ONT R9 / regular raw reads (default for `OXFORD`)   |
-| `nano-corr`   | `--nano-corr`   | Error-corrected ONT reads                                  |
-| `pacbio-hifi` | `--pacbio-hifi` | PacBio HiFi / CCS reads (default for `PACBIO`)             |
-| `pacbio-raw`  | `--pacbio-raw`  | Legacy PacBio CLR raw reads                                |
-| `pacbio-corr` | `--pacbio-corr` | Error-corrected PacBio reads                               |
+| `nano-raw`    | `--nano-raw`    | Legacy ONT R9 / regular raw reads (default for `OXFORD`)                      |
+| `nano-corr`   | `--nano-corr`   | Error-corrected ONT reads                                                     |
+| `pacbio-hifi` | `--pacbio-hifi` | PacBio HiFi / CCS reads (default for `PACBIO`)                                |
+| `pacbio-raw`  | `--pacbio-raw`  | Legacy PacBio CLR raw reads                                                   |
+| `pacbio-corr` | `--pacbio-corr` | Error-corrected PacBio reads                                                  |
 
 ### Example (mixed R9, R10, and PacBio HiFi sheet)
 
