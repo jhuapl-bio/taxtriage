@@ -48,6 +48,7 @@ process REMOVE_HOSTREADS {
         -p ${prefix} \\
         -q ${min_mapq} \\
         -s ${singleton_out} \\
+        -t ${task.cpus} \\
         ${single_end_flag} \\
         ${include_singletons_flag} \\
         ${denovo_flag} \\
