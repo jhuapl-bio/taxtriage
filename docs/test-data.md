@@ -89,6 +89,8 @@ Cutoff 68.23.
 | _Enterococcus faecalis_         |          90 |            90 |            53 | 100.0 | yes    |
 | _Pseudomonas aeruginosa_        |           8 |             8 |             7 |  90.2 | yes    |
 
+_Cryptococcus neoformans_ is not reported because it appears to be missing from the test database.
+
 ### Miseq Run A
 
 Cutoff 75.
@@ -148,14 +150,3 @@ Cutoff 75.
     same reads but trims Miseq Run A. The alignments were then scored with the default
     settings. Expect small differences in your run, and larger ones after changes to
     the scoring or the reference genomes that are downloaded.
-
----
-
-## Things that look wrong but are not
-
-- **_Cryptococcus_ is not reported.** None of its 256 reads are classified as _Cryptococcus_, which appears to be missing from the test database. Most of the 317 unclassified Nanopore reads are these.
-- **_Salmonella_ is low in Kraken2 for Nanopore.** It gets 42 of 106 reads, the same number as came from the chromosome. The other 64 came from the pSLT plasmid.
-- **Kraken2 calls some RSV bovine.** The 50 pairs from `NC_001803` are filed under _Orthopneumovirus bovis_. They align to RSV A, so the final report has them under human RSV.
-- **Strain rows can score far below their species.** Several near-identical _B. subtilis_ references are downloaded and the reads split between them. In Miseq Run A the species scores 77.8, but no strain row scores above 16.
-- **Six organisms in the positive control do not pass.** They are thin background, 47 to 200 pairs each, which covers about 1% of a bacterial or yeast genome or less.
-- **Host removal is not exercised.** Human (taxid 9606) is set for removal, but there are no human reads.
