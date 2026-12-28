@@ -233,8 +233,8 @@ def filter_records(records, min_tass=None, level=None, passing_only=False,
         if thr is not None and (_num(r.get("TASS Score")) or 0.0) < thr:
             continue
         if passing_only:
-            thr = (thresholds or {}).get(str(r.get("Specimen ID") or ""), default_threshold)
-            if not _truthy(r.get("Passes Threshold")) and (_num(r.get("TASS Score")) or 0.0) < thr:
+            sample_thr = (thresholds or {}).get(str(r.get("Specimen ID") or ""), default_threshold)
+            if not _truthy(r.get("Passes Threshold")) and (_num(r.get("TASS Score")) or 0.0) < sample_thr:
                 continue
         if high_consequence_only and not _truthy(r.get("High Consequence")):
             continue
