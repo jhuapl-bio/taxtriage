@@ -106,12 +106,32 @@ def launch(script, parser, argv, out_json):
             "t0": time.time()}
 
 
-def wait(handle):
-    """Wait for the child; return the unmasked JSON path or None on failure."""
+def wait(handle, preserve_dir=None, preserve_names=()):
+    """Wait for the child; return the unmasked JSON path or None on failure.
+
+    When *preserve_dir* and *preserve_names* are provided and the child
+    succeeded, any non-empty listed cache files (e.g. shared_windows_report.csv,
+    organism_ani_matrix.csv) that do not already exist in *preserve_dir* are
+    copied there before the child's scratch directory is removed.
+    """
     if not handle:
         return None
     rc = handle["proc"].wait()
     handle["log"].close()
+    if rc == 0 and os.path.exists(handle["out"]) and preserve_dir and preserve_names:
+        try:
+            os.makedirs(preserve_dir, exist_ok=True)
+            for fname in preserve_names:
+                src = os.path.join(handle["work"], fname)
+                dst = os.path.join(preserve_dir, fname)
+                if (
+                    os.path.exists(src)
+                    and os.path.getsize(src) > 0
+                    and not (os.path.exists(dst) and os.path.getsize(dst) > 0)
+                ):
+                    shutil.copy2(src, dst)
+        except OSError as exc:
+            print(f"[mask_compare] WARNING: could not preserve cache files: {exc}", file=sys.stderr)
     shutil.rmtree(handle["work"], ignore_errors=True)
     dt = time.time() - handle["t0"]
     if rc != 0 or not os.path.exists(handle["out"]):
