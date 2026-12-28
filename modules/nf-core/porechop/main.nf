@@ -20,24 +20,33 @@ process PORECHOP {
     script:
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
+    def gzip_level = !params.save_output_fastqs ? '-1' : ''
+    def can_stream = !(args =~ /(^|\s)(-o|--output|-b|--barcode_dir)(\s|=|$)/)
     """
-   
-    porechop \\
-        -i $reads \\
-        -t $task.cpus \\
-        $args \\
-        -o ${prefix}.tmp.fastq.gz
+    set -euo pipefail
+    trap 'rm -f "${prefix}.tmp.fastq.gz"' EXIT
 
-    if [ -s ${prefix}.tmp.fastq.gz ]
-    then
-        mv ${prefix}.tmp.fastq.gz ${prefix}.fastq.gz
+    if [ "${can_stream}" = "true" ]; then
+        rm -f "${prefix}.tmp.fastq.gz"
+        porechop -i "$reads" -t $task.cpus $args \\
+            | {
+                IFS= read -r first_line || true
+                if [ -n "\${first_line}" ]; then
+                    { printf '%s\\n' "\${first_line}"; cat; } | gzip $gzip_level -c >| "${prefix}.tmp.fastq.gz"
+                fi
+            }
     else
-        rm ${prefix}.tmp.fastq.gz
-        cp $reads ${prefix}.fastq.gz
+        porechop -i "$reads" -t $task.cpus $args -o "${prefix}.tmp.fastq.gz"
     fi
-    
 
-    cat <<-END_VERSIONS > versions.yml
+    if [ -s "${prefix}.tmp.fastq.gz" ]; then
+        mv "${prefix}.tmp.fastq.gz" "${prefix}.fastq.gz"
+    else
+        rm -f "${prefix}.tmp.fastq.gz"
+        cp "$reads" "${prefix}.fastq.gz"
+    fi
+
+    cat <<-END_VERSIONS >| versions.yml
     "${task.process}":
         porechop: \$( porechop --version )
     END_VERSIONS
