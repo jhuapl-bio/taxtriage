@@ -8414,6 +8414,74 @@ body.report-pdf-printing #tt-admin-overlay {
   color: #c62828;
 }
 
+/* ── Strain above the species-name row (ttFamilyTassHTML) ── */
+.fam-tass {
+  display: block;
+  width: fit-content;
+  margin: 1px 0 0 auto;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: help;
+}
+.fam-tass-sp {
+  background: #f3e5f5;
+  color: #6a1b9a;
+}
+.fam-tass-up {
+  background: #e0f2f1;
+  color: #00695c;
+}
+#table-body .fam-tass {
+  margin-right: auto;
+}
+#tooltip .fam-tass-tbl {
+  width: auto;
+  margin: 4px 0;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-size: 0.9em;
+}
+#tooltip .fam-tass-tbl td {
+  border: 0;
+  white-space: nowrap;
+}
+#tooltip .fam-tass {
+  display: inline-block;
+  margin: 1px 4px 1px 0;
+}
+
+/* ── Organism names (67_organism_names.js) ── */
+.org-alt {
+  display: block;
+  padding-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #6b7785;
+  font-size: 0.86em;
+  font-weight: 400;
+  line-height: 1.25;
+}
+.org-alt-sci {
+  font-style: italic;
+}
+.org-alt-kid {
+  padding-left: 30px;
+}
+.tt-names:not([hidden]),
+.tt-names label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  white-space: nowrap;
+}
+.tt-names:not([hidden]) {
+  gap: 0.7em;
+}
+
 /* ── Dev mode (63_dev_mode.js) ── */
 body:not(.tt-dev-mode) .dev-only {
   display: none !important;

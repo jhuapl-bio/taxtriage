@@ -78,6 +78,11 @@ function renderTableHeaders() {
       th.addEventListener("mousemove", moveTip);
       th.addEventListener("mouseout", hideTip);
     }
+    if (c === "TASS Score") {
+      th.addEventListener("mouseover", (ev) => showTip(TT_TASS_TIP, ev));
+      th.addEventListener("mousemove", moveTip);
+      th.addEventListener("mouseout", hideTip);
+    }
     if (c === sortCol) th.classList.add(sortAsc ? "sort-asc" : "sort-desc");
     th.addEventListener("click", () => {
       if (sortCol === c) sortAsc = !sortAsc;

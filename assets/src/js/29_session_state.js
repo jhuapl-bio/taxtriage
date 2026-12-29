@@ -207,6 +207,9 @@
       if (typeof ttCollapseStrains !== "undefined") app.collapseStrains = ttCollapseStrains.get();
     } catch (e) {}
     try {
+      if (typeof ttOrganismNames !== "undefined") app.organismNames = ttOrganismNames.get();
+    } catch (e) {}
+    try {
       app.sortCol = sortCol;
       app.sortAsc = sortAsc;
     } catch (e) {}
@@ -301,6 +304,9 @@
       // false = no redraw here: the restore draws everything once at the end.
       if (typeof ttCollapseStrains !== "undefined" && typeof app.collapseStrains === "boolean")
         ttCollapseStrains.set(app.collapseStrains, false);
+    } catch (e) {}
+    try {
+      if (typeof ttOrganismNames !== "undefined") ttOrganismNames.set(app.organismNames, false);
     } catch (e) {}
     // Restore before the first redraw so the map draws with group colours on
     // the very first paint rather than flashing per-sample colours first.

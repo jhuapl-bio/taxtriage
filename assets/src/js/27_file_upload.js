@@ -100,6 +100,8 @@
       ...(org.reference_strain && !(org.members && org.members.length)
         ? { "Reference Strain": String(org.reference_strain) }
         : {}),
+      ...(org.scientific_name ? { "Scientific Name": String(org.scientific_name) } : {}),
+      ...(org.common_name ? { "Common Name": String(org.common_name) } : {}),
       ...(org.index_hop_source && typeof _ttHopSourceCols === "function" ? _ttHopSourceCols(org.index_hop_source) : {}),
     };
   }

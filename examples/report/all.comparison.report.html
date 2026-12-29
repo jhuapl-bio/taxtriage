@@ -108199,7 +108199,7 @@
           <button
             class="info-tip-btn"
             aria-label="About TASS Score"
-            data-tip="<b>TASS Score</b> (Taxonomic Assignment Scoring System)<br>A 0–100 confidence metric for each organism detection. Higher scores indicate stronger evidence of a true detection based on read depth, coverage breadth, and classifier agreement.<br><br>Organisms with a TASS score below this threshold are hidden across all views. The recommended cutoff is computed per sample type from historical data and shown in the KPI panel above."
+            data-tip="<b>TASS Score</b> (Threat Agnostic Sentinel Surveillance)<br>A 0–100 confidence metric for each organism detection. Higher scores indicate stronger evidence of a true detection based on read depth, coverage breadth, and classifier agreement.<br><br>Organisms with a TASS score below this threshold are hidden across all views. The recommended cutoff is computed per sample type from historical data and shown in the KPI panel above."
           >
             &#x24D8;
           </button></label
@@ -119893,7 +119893,7 @@
         if (tassCard) {
           let tassTip =
             `<b style="color:#90caf9">TASS Cutoff</b><br>` +
-            `<span style="color:#ccc;font-size:0.88em">Taxonomic Assignment Scoring System threshold.<br>` +
+            `<span style="color:#ccc;font-size:0.88em">Threat Agnostic Sentinel Surveillance (TASS) score cutoff.<br>` +
             `Detections below this score are hidden across all tabs.</span><br><br>`;
           if (_typeVals && _typeVals.length > 0) {
             tassTip +=
@@ -119979,7 +119979,7 @@
           label: "TASS",
           align: "right",
           num: true,
-          tip: "<b>TASS Score</b><br>Taxonomic Assignment Scoring System confidence score for the row (higher is stronger evidence).<br><br><span style='color:#ccc'>This is the primary score used by the cutoff filter. Rows below cutoff are hidden unless rescued by rollup logic or VF/AMR exceptions.</span>",
+          tip: "<b>TASS Score</b><br>Threat Agnostic Sentinel Surveillance: confidence score for the row (higher is stronger evidence).<br><br><span style='color:#ccc'>This is the primary score used by the cutoff filter. Rows below cutoff are hidden unless rescued by rollup logic or VF/AMR exceptions.</span>",
         },
         {
           key: "_rescue",

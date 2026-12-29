@@ -64,6 +64,7 @@ from ground_truth import optimize_weights, compute_tp_fp_counts_by_taxid
 from optimize_weights import annotate_aggregate_dict, compute_assignment_confidence, compute_scores_per, calculate_aggregate_scores, calculate_classes, calculate_normalized_groups, compute_tass_score, pathogen_label, normalize_category, canonicalize_categories, breadth_score_sigmoid, getGiniCoeff, load_control_data, compute_control_comparison, find_missing_positive_controls
 from map_taxid import load_taxdump, load_names, get_root
 from reference_strain import annotate_reference_strains
+from organism_names import annotate_names
 from utils import taxid_to_rank, calculate_var, load_matchfile
 
 
@@ -4036,6 +4037,9 @@ def main():
     for v in final_json:
         v['sampletype'] = sampletype
         v['total_reads'] = total_reads
+    # Scientific + common name of every taxid (display only, see organism_names.py).
+    _n_named = annotate_names(final_json, args.taxdump, _pathogen_name_by_taxid)
+    print(f"[names] scientific / common names from names.dmp for {_n_named} node(s)")
     # print final weights used:
     print("Final weights used for scoring: ")
     for k, v in weights.items():

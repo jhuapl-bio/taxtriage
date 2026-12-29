@@ -865,7 +865,7 @@ function drawSummary() {
   if (tassCard) {
     let tassTip =
       `<b style="color:#90caf9">TASS Cutoff</b><br>` +
-      `<span style="color:#ccc;font-size:0.88em">Taxonomic Assignment Scoring System threshold.<br>` +
+      `<span style="color:#ccc;font-size:0.88em">Threat Agnostic Sentinel Surveillance (TASS) score cutoff.<br>` +
       `Detections below this score are hidden across all tabs.</span><br><br>`;
     if (_typeVals && _typeVals.length > 0) {
       tassTip +=
@@ -925,14 +925,16 @@ const _SUM_COLS = [
     key: "Detected Organism",
     label: "Organism",
     align: "left",
-    tip: "<b>Organism</b><br>Detected organism name for this row at the current view level (Strain/Species/Genus).<br><br><span style='color:#ccc'>Includes badges for risk/level/rescue context. Click row to pin for comparison.</span>",
+    tip: "<b>Organism</b><br>Detected organism name for this row at the current view level (Strain/Species/Genus).<br><br><span style='color:#ccc'>Includes badges for risk/level/rescue context. Click row to pin for comparison.<br>Grey line: the organism's other name (scientific or common, from NCBI Taxonomy) when it has one. Choose which comes first under <b>Names</b> above the table.</span>",
   },
   {
     key: "TASS Score",
     label: "TASS",
     align: "right",
     num: true,
-    tip: "<b>TASS Score</b><br>Taxonomic Assignment Scoring System confidence score for the row (higher is stronger evidence).<br><br><span style='color:#ccc'>This is the primary score used by the cutoff filter. Rows below cutoff are hidden unless rescued by rollup logic or VF/AMR exceptions. For region-masked samples this is the masked score; hover a value to see the TASS before masking.</span>",
+    tip:
+      TT_TASS_TIP +
+      "<br><br><span style='color:#ccc'>This is the primary score used by the cutoff filter. Rows below cutoff are hidden unless rescued by rollup logic or VF/AMR exceptions. For region-masked samples this is the masked score; hover a value to see the TASS before masking.</span>",
   },
   {
     key: "_spark",
@@ -1193,6 +1195,7 @@ function _summaryRescueTipHTML(row) {
 }
 
 function _renderSummaryTable(fd) {
+  if (typeof ttOrganismNames !== "undefined") ttOrganismNames.sync(); // uploads can bring names
   const wrap = document.getElementById("summary-top-wrap");
   // Append faded below-cutoff rows that carry VF/AMR hits (toggle-gated).
   const _belowExtra = _belowCutoffExtraRows();
@@ -1278,7 +1281,7 @@ function _renderSummaryTable(fd) {
       const d = num(a[col]) - num(b[col]);
       return _sumSortAsc ? d : -d;
     }
-    const d = String(a[col] || "").localeCompare(String(b[col] || ""));
+    const d = String(ttSortVal(a, col) || "").localeCompare(String(ttSortVal(b, col) || ""));
     return _sumSortAsc ? d : -d;
   };
   const _sumGrpIdx = _sampleOrGroupIndexMap();
@@ -1403,7 +1406,7 @@ function _renderSummaryTable(fd) {
       `<td style="position:relative;padding-right:70px;padding-left:4px;white-space:nowrap;overflow:hidden;">` +
       `<span style="display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;max-width:100%">${ttFamilyIndentHTML(
         r,
-      )}${_orgBadges(r)}<i>${r["Detected Organism"] || ""}</i>${ttRefStrainHTML(r)}${_ncbiLink(r)}${_oflagBadge}${
+      )}${_orgBadges(r)}<i>${ttOrgMainHTML(r)}</i>${ttRefStrainHTML(r)}${_ncbiLink(r)}${_oflagBadge}${
         typeof ttHopBadgesHTML === "function" ? ttHopBadgesHTML(r) : ""
       }${typeof ttCtBadgeHTML === "function" ? ttCtBadgeHTML(r) : ""}${
         typeof ttPosCtlBadgeHTML === "function" ? ttPosCtlBadgeHTML(r) : ""
@@ -1415,7 +1418,7 @@ function _renderSummaryTable(fd) {
         typeof insilicoBadgeHTML === "function" ? insilicoBadgeHTML(r) : ""
       }</span>` +
       // Star sits inline, right after the organism text.
-      `${_watchStarHTML(r, true, null, true)}` +
+      `${_watchStarHTML(r, true, null, true)}${ttOrgAltHTML(r)}` +
       // Right-anchored group: level badge (flush right), then the pin hint
       // which only appears on hover/pin and shifts the badge left.
       `<span style="position:absolute;right:6px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;white-space:nowrap;">${
@@ -1450,7 +1453,7 @@ function _renderSummaryTable(fd) {
           `<td style="text-align:right;white-space:nowrap"${_mt ? ` title="${_esc(_mt)}"` : ""}>` +
           `${num(r["TASS Score"]).toFixed(1)}${
             typeof ttMaskCmpInlineHTML === "function" ? ttMaskCmpInlineHTML(r) : ""
-          }${typeof ttAdaptInlineHTML === "function" ? ttAdaptInlineHTML(r) : ""}</td>`
+          }${typeof ttAdaptInlineHTML === "function" ? ttAdaptInlineHTML(r) : ""}${ttFamilyTassHTML(r)}</td>`
         );
       })() +
       (_visSumCols.some((c) => c.key === "_spark")

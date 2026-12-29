@@ -184,7 +184,7 @@ function filteredData(opts) {
           ? specimenOf(rawSample)
           : rawSample;
       const inSample = rx.test(rawSample) || (viewSample !== rawSample && rx.test(viewSample));
-      const inOrg = rx.test(r["Detected Organism"] || "");
+      const inOrg = ["Detected Organism", "Scientific Name", "Common Name"].some((c) => r[c] && rx.test(r[c]));
       if (scope === "sample") {
         if (!inSample) return false;
       } else if (scope === "organism") {

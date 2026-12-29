@@ -509,6 +509,21 @@
                 >
                   <input type="checkbox" data-collapse-strains /> Collapse strains
                 </label>
+                <span
+                  class="tt-names"
+                  hidden
+                  title="Scientific and common names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
+                >
+                  <label
+                    >Names
+                    <select data-name-mode>
+                      <option value="listed">As listed</option>
+                      <option value="scientific">Scientific first</option>
+                      <option value="common">Common first</option>
+                    </select></label
+                  >
+                  <label><input type="checkbox" data-name-both checked /> Other name below</label>
+                </span>
                 <label style="display: flex; align-items: center; gap: 0.3em">
                   <input type="checkbox" id="summary-group-sample" checked /> Group by Sample
                 </label>
@@ -1848,6 +1863,21 @@
             >
               <input type="checkbox" data-collapse-strains /> Collapse strains
             </label>
+            <span
+              class="tt-names"
+              hidden
+              title="Scientific and common names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
+            >
+              <label
+                >Names
+                <select data-name-mode>
+                  <option value="listed">As listed</option>
+                  <option value="scientific">Scientific first</option>
+                  <option value="common">Common first</option>
+                </select></label
+              >
+              <label><input type="checkbox" data-name-both checked /> Other name below</label>
+            </span>
             <button
               id="tbl-add-note-col"
               type="button"
@@ -3730,7 +3760,7 @@
             <button
               class="info-tip-btn"
               aria-label="About TASS Score"
-              data-tip="<b>TASS Score</b> (Taxonomic Assignment Scoring System)<br>A 0–100 confidence metric for each organism detection. Higher scores indicate stronger evidence of a true detection based on read depth, coverage breadth, and classifier agreement.<br><br>Organisms with a TASS score below this threshold are hidden across all views. The recommended cutoff is computed per sample type from historical data and shown in the KPI panel above."
+              data-tip="<b>TASS Score</b> (Threat Agnostic Sentinel Surveillance)<br>A 0–100 confidence metric for each organism detection. Higher scores indicate stronger evidence of a true detection based on read depth, coverage breadth, and classifier agreement.<br><br>Organisms with a TASS score below this threshold are hidden across all views. The recommended cutoff is computed per sample type from historical data and shown in the KPI panel above."
             >
               &#x24D8;
             </button>
@@ -4876,6 +4906,7 @@
     <script src="src/js/64_tag_style.js"></script>
     <script src="src/js/65_collapse_strains.js"></script>
     <script src="src/js/66_import_review.js"></script>
+    <script src="src/js/67_organism_names.js"></script>
     <!-- Novelty floating cell tooltip — referenced by _novCellTip() -->
     <div id="nov-cell-tip"></div>
   </body>

@@ -1584,7 +1584,7 @@ function _renderOneRow(row) {
         badge.style.cssText = "color:#c62828;margin-right:2px";
         contentSpan.appendChild(badge);
       }
-      contentSpan.appendChild(document.createTextNode(val));
+      contentSpan.insertAdjacentHTML("beforeend", ttOrgMainHTML(row));
       contentSpan.insertAdjacentHTML("beforeend", ttRefStrainHTML(row));
       if (mt === "dna" || mt === "rna" || mt === "both") {
         const mtBadge = document.createElement("span");
@@ -1632,6 +1632,7 @@ function _renderOneRow(row) {
       td.appendChild(contentSpan);
       // Star sits inline, right after the organism text.
       td.appendChild(starEl);
+      td.insertAdjacentHTML("beforeend", ttOrgAltHTML(row));
       // Right-anchored group: level badge (flush right when not hovered), then
       // the pin-hint thumbtack which only appears on hover/pin and pushes the
       // badge left. Absolute so overflow:hidden on the cell doesn't clip it.
@@ -1822,6 +1823,7 @@ function _renderOneRow(row) {
         }
       }
     }
+    if (c === "TASS Score") td.insertAdjacentHTML("beforeend", ttFamilyTassHTML(row));
     // Species TASS / Genus TASS: same gradient styling as TASS Score,
     // 2-dp, so parent confidence is legible alongside the strain score.
     if (c === "Species TASS" || c === "Genus TASS") {
@@ -1888,13 +1890,13 @@ function populateTable() {
         nb = parseFloat(b[sc]);
       if (!isNaN(na) && !isNaN(nb)) return sortCol ? (sortAsc ? na - nb : nb - na) : nb - na;
       return sortAsc
-        ? String(a[sc] || "").localeCompare(String(b[sc] || ""))
-        : String(b[sc] || "").localeCompare(String(a[sc] || ""));
+        ? String(ttSortVal(a, sc) || "").localeCompare(String(ttSortVal(b, sc) || ""))
+        : String(ttSortVal(b, sc) || "").localeCompare(String(ttSortVal(a, sc) || ""));
     });
   } else if (sortCol) {
     fd = [...fd].sort((a, b) => {
-      const va = a[sortCol],
-        vb = b[sortCol];
+      const va = ttSortVal(a, sortCol),
+        vb = ttSortVal(b, sortCol);
       const na = parseFloat(va),
         nb = parseFloat(vb);
       if (!isNaN(na) && !isNaN(nb)) return sortAsc ? na - nb : nb - na;

@@ -41,6 +41,7 @@ test_output/
 !scripts/test_import_review.js
 !bin/test_index_hopping.py
 !bin/test_adaptive_tass.py
+!bin/test_organism_names.py
 ./nf-core
 tmp*
 ./nf-core

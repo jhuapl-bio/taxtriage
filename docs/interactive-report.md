@@ -146,6 +146,36 @@ The indent shows the taxonomy only. It does not mean the lower row's reads are p
 
 Reports built from JSONs made before this feature show no strain in brackets.
 
+#### When a strain scores higher than its species name
+
+`Species A (Strain X)` can have a lower TASS than `Species A Strain Y` below it. Nothing is wrong: both rows are single reference genomes, each scored on the reads that match it. The species total is a different number. It pools all strains and, unless the run used `--disable_monotone_rollup`, it is never below the best strain.
+
+When this happens, both TASS cells in the Summary and Table tabs carry a mark:
+
+| Mark           | On                   | Meaning                                                        |
+| -------------- | -------------------- | -------------------------------------------------------------- |
+| `species 81.5` | the species-name row | The species total. A strain below scores higher than this row. |
+| `▲ +12.3`      | the strain row       | How many TASS points it scores above the species-name row.     |
+
+Hover a mark to see the strains, their reads and the species total side by side. The TASS column header explains the same thing.
+
+### Scientific and common names
+
+The pathogen sheet lists some organisms by common name and others by scientific name. When the run has an NCBI taxdump (`--taxdump` or `--download_taxdump`), each detection also carries both forms from `names.dmp`. The Summary and Table tabs show the second one in grey below the first:
+
+```text
+Rat lungworm
+Angiostrongylus cantonensis
+```
+
+- **Names** (above both tables) picks the form shown first: _As listed_ (default, the name used by the rest of the report), _Scientific first_ or _Common first_. Untick **Other name below** to hide the grey line.
+- An organism with only one form keeps it, whichever option is chosen. Names that differ only in capitals or punctuation count as one.
+- The common name is NCBI's GenBank common name if there is one, then the sheet's virus name if NCBI lists it for that taxid, then NCBI's other common names. Lab labels such as "CDC Enteric Group 75" are skipped. A strain does not take its species' common name.
+- If the sheet's name is neither NCBI's scientific nor its common name (often an older name), it stays first under _As listed_ with the scientific name below. A pair that does not belong together points to a wrong taxid in the sheet.
+- The search box finds an organism by any of its names. Charts, filters, exports' _Detected Organism_ column and the PDF keep the listed name; the Table tab and data exports add the _Scientific Name_ and _Common Name_ columns.
+
+The choice is remembered in that browser and saved with the exported session state. For JSONs made before this feature, rebuild the report with `make_report.py --taxdump <dir>`.
+
 ### Roll-up rescue markers
 
 When a strain's own TASS score is **below** the cutoff but its species or genus roll-up **passes**, the heatmap flags it with a corner triangle (◤) so the call is not silently lost:

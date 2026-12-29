@@ -45,6 +45,7 @@ from odr_selection import (
     ODR_SHOW_FLAGS, odr_categories, odr_listed_rows, odr_use_subkey, get_sample_min_conf,
     _scale_tass_in_tree,
 )
+from organism_names import lookup_names
 from hmp_outliers import HMP_COLUMNS, HMP_HIDDEN_COLUMNS, annotate_rows, annotate_rows_from_json
 
 # Raw per-organism HMP fields match_paths.py writes into the paths JSON (only
@@ -240,6 +241,11 @@ def parse_args(argv=None):
         help="Optional: pathogen reference sheet (assets/pathogen_sheet.csv). When given, novelty "
              "candidates and VF/AMR hits are cross-referenced against it so the report can flag "
              "listed pathogens that have NO reference alignment (taxid, then name, then genus rollup).",
+    )
+    parser.add_argument(
+        "--taxdump", default=None, metavar="DIR",
+        help="Optional: NCBI taxdump directory (names.dmp). Adds the Scientific Name / Common Name of "
+             "each taxid when the input JSONs were made before match_paths.py stored them.",
     )
     parser.add_argument(
         "--metadata", nargs="*", default=[], metavar="FILE",
@@ -1167,6 +1173,10 @@ def _resolve_microbial_cats(cat_args):
     return result or None  # if everything was invalid, fall back to no filter
 
 
+# Column -> field of the paths JSON (match_paths.py, organism_names.py).
+_NAME_COLS = {"Scientific Name": "scientific_name", "Common Name": "common_name"}
+
+
 def _flatten_organism(org, sample_name, sample_type, total_reads,
                       species_parent=None, genus_parent=None, level="Strain"):
     """
@@ -1298,6 +1308,10 @@ def _flatten_organism(org, sample_name, sample_type, total_reads,
     # column: "Detected Organism" is a join key across the report.
     _ref_cols = ({"Reference Strain": str(org["reference_strain"])}
                  if level == "Strain" and org.get("reference_strain") else {})
+    # Both forms of the name (bin/organism_names.py), for the same reason.
+    for _col, _k in _NAME_COLS.items():
+        if org.get(_k):
+            _ref_cols[_col] = str(org[_k])
 
     if int(org.get("hmp_site_count", 0) or 0) > 0:
         _HMP_JSON_SRC[(str(sample_name), str(org.get("key", "")), str(level),
@@ -3185,10 +3199,21 @@ def main():
         print(f"[make_report] index hopping: {_n_hop}/{len(sample_meta)} sample(s) matched; "
               f"{_n_sus} strain-level detection(s) flagged as possible index hops")
 
-    # ── reference strain: present on some rows -> present (blank) on all ──────
-    if any("Reference Strain" in r for r in rows):
+    # ── names: fill what the JSON does not carry from --taxdump ──────────────
+    if args.taxdump:
+        _sheet = {t: p["n"] for t, p in load_pathogens(args.pathogens)["by_taxid"].items()}
+        _names = lookup_names(args.taxdump, {str(r.get("Taxonomic ID #", "")) for r in rows}, _sheet)
         for r in rows:
-            r.setdefault("Reference Strain", None)
+            for _col, _v in zip(_NAME_COLS, _names.get(str(r.get("Taxonomic ID #", "")), ())):
+                if _v:
+                    r.setdefault(_col, _v)
+        print(f"[make_report] names.dmp: scientific / common names for {len(_names)} taxid(s)")
+
+    # ── text columns present on some rows -> present (blank) on all ──────────
+    _text_cols = [c for c in ("Reference Strain", *_NAME_COLS) if any(c in r for r in rows)]
+    for r in rows:
+        for c in _text_cols:
+            r.setdefault(c, None)
 
     # ── derive column lists ────────────────────────────────────────────────────
     # These fields are carried on each record for client-side analysis (the
@@ -3200,7 +3225,7 @@ def main():
     numeric_cols = []
     if rows:
         for col in all_cols:
-            if col == "Reference Strain":  # a name, even when it looks numeric ("168")
+            if col in _text_cols:  # a name, even when it looks numeric ("168")
                 continue
             vals = [r[col] for r in rows if r.get(col) is not None]
             if vals and all(
