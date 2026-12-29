@@ -58,6 +58,7 @@ workflow ALIGNMENT {
 
             // Flatten 'fastas' by one level if it's nested
             def flattenedFastas = fastas.collectMany { it }
+            def refCount = flattenedFastas.size()
             flattenedFastas.each { fastaItem ->
                 // if fastaItem is a list
                 if (fastaItem instanceof List) {
@@ -67,6 +68,7 @@ workflow ALIGNMENT {
                     def mm = meta.collectEntries{ k, v -> [k, v] }
                     mm.id = id
                     mm.oid = meta.id
+                    mm.ref_count = refCount
                     outputs << [mm, fastq, fastaItem]
                 } else {
                     // If the item is a single file, return it as is
@@ -74,6 +76,7 @@ workflow ALIGNMENT {
                     def mm = meta.collectEntries{ k, v -> [k, v] }
                     mm.id = id
                     mm.oid = meta.id
+                    mm.ref_count = refCount
                     outputs.add([mm, fastq, fastaItem])
                 }
             }
@@ -116,9 +119,9 @@ workflow ALIGNMENT {
     sorted_bams = collected_bams
 
     sorted_bams
-        .map { meta, file -> [meta.oid, file] } // Extract oid and file
-        .groupTuple() // Group by oid
-        .map { oid, files -> [[id:oid], files] } // Replace oid with id in the metadata
+        .map { meta, file -> [groupKey(meta.oid, meta.ref_count), file] } // Emit each sample as soon as all its references complete
+        .groupTuple(remainder: true) // Flush partial groups on close if any reference alignment was ignored
+        .map { oid, files -> [[id: oid.toString()], files] } // Convert GroupKey back to plain String id
         .set{ merged_bams_channel }
 
     if (params.get_variants || params.reference_assembly){
