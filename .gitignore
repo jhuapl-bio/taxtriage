@@ -42,6 +42,7 @@ test_output/
 !bin/test_index_hopping.py
 !bin/test_adaptive_tass.py
 !bin/test_organism_names.py
+!bin/test_taxon_info.py
 ./nf-core
 tmp*
 ./nf-core

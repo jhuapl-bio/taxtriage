@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Scientific and common name of each reported taxid, from NCBI names.dmp.
+"""Scientific, common and equivalent names of each reported taxid, from NCBI names.dmp.
 
 The pathogen sheet names some organisms by common name ("Rat lungworm") and
 others by scientific name, and the report shows that name. match_paths.py stores
-both forms on every node of its JSON (`scientific_name`, `common_name`); the HTML
-report shows the second one under the first and can switch between them.
+these on every node of its JSON (`scientific_name`, `common_name`, and the list
+`equivalent_names`); the HTML report shows the other names under the first and can
+switch between them.
 Display only: `name`, keys and scores are not changed. A form NCBI does not have
 is left out, never guessed (nor copied from a parent taxon).
 """
@@ -53,13 +54,24 @@ def pick_names(classes, sheet_name=""):
     return sci, ""
 
 
+def pick_equivalents(classes):
+    """All of NCBI's equivalent names, each once and without repeats of the scientific
+    name. The report shows the first one, so lab labels (_NOT_A_NAME) go last."""
+    seen, out = {norm_name(n) for n in classes.get("scientific name", [])}, []
+    for n in sorted(classes.get("equivalent name", []), key=lambda n: bool(_NOT_A_NAME.search(n))):
+        if norm_name(n) not in seen:
+            seen.add(norm_name(n))
+            out.append(n)
+    return out
+
+
 def lookup_names(taxdump, taxids, sheet_names=None):
-    """{taxid: (scientific, common)}; {} when `taxdump` has no names.dmp."""
+    """{taxid: (scientific, common, [equivalent])}; {} when `taxdump` has no names.dmp."""
     path = os.path.join(str(taxdump or ""), "names.dmp")
     if not taxdump or not os.path.isfile(path):
         return {}
     sheet_names = sheet_names or {}
-    return {t: pick_names(c, sheet_names.get(t, "")) for t, c in read_names(path, taxids).items()}
+    return {t: (*pick_names(c, sheet_names.get(t, "")), pick_equivalents(c)) for t, c in read_names(path, taxids).items()}
 
 
 def walk(nodes):
@@ -69,16 +81,18 @@ def walk(nodes):
 
 
 def annotate_names(organisms, taxdump, sheet_names=None):
-    """Set `scientific_name` / `common_name` on every node (genus, species, strain) of the
+    """Set `scientific_name` / `common_name` / `equivalent_names` on every node (genus, species, strain) of the
     organism tree. Returns the number of nodes named."""
     nodes = list(walk(organisms))
     names = lookup_names(taxdump, {str(n.get("key", "")) for n in nodes}, sheet_names)
     count = 0
     for n in nodes:
-        sci, com = names.get(str(n.get("key", "")), ("", ""))
+        sci, com, equiv = names.get(str(n.get("key", "")), ("", "", []))
         if sci:
             n["scientific_name"] = sci
         if com:
             n["common_name"] = com
-        count += bool(sci or com)
+        if equiv:
+            n["equivalent_names"] = equiv
+        count += bool(sci or com or equiv)
     return count

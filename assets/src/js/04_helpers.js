@@ -191,11 +191,25 @@ function ttFamilyTassHTML(r) {
 
 /* ── Scientific / common names (menu: 67_organism_names.js) ─────────────────
    "Detected Organism" is the name the run lists (pathogen sheet first) and stays
-   the key everywhere. The two NCBI forms come from bin/organism_names.py. */
-let ttNameMode = "listed"; // listed | scientific | common: the form shown first
+   the key everywhere. The NCBI forms come from bin/organism_names.py. There can be
+   many equivalent names: the cell shows the first one and an ellipsis, and the
+   hover card lists them all. */
+let ttNameMode = "listed"; // listed | scientific | common | equivalent: the form shown first
 let ttNameBoth = true; // show the other form below it
 
-/** {main, alt, mainKind, altKind}; alt is "" when there is no second form. */
+const TT_NAME_KINDS = {
+  scientific: "Scientific name (NCBI Taxonomy)",
+  common: "Common name (NCBI Taxonomy)",
+  equivalent: "Equivalent name (NCBI Taxonomy)",
+  listed: "Name in the pathogen sheet",
+};
+function ttEquivalents(r) {
+  return String(r["Equivalent Names"] || "")
+    .split("; ")
+    .filter(Boolean);
+}
+/** {main, alt, mainKind, altKind, equiv}; alt is "" when there is no second form,
+    equiv = the equivalent names that are neither main nor alt. */
 function ttOrgNames(r) {
   const same = (a, b) => {
     const n = (s) =>
@@ -204,10 +218,12 @@ function ttOrgNames(r) {
         .replace(/[^a-z0-9]+/g, "");
     return n(a) === n(b);
   };
+  const equiv = ttEquivalents(r);
   const names = {
     listed: String(r["Detected Organism"] || ""),
     scientific: String(r["Scientific Name"] || ""),
     common: String(r["Common Name"] || ""),
+    equivalent: equiv[0] || "",
   };
   if (same(names.common, names.listed)) names.common = names.listed; // keep the listed capitals
   const mainKind = names[ttNameMode] ? ttNameMode : "listed";
@@ -220,31 +236,128 @@ function ttOrgNames(r) {
     mainKind: names.common && same(main, names.common) ? "common" : mainKind,
     altKind,
     listed: names.listed,
+    equiv: equiv.filter((e) => !same(e, main) && !(altKind && same(e, names[altKind]))),
   };
+}
+/** Hover card with every name of the organism. */
+function ttOrgNamesTip(r) {
+  const line = (label, v) =>
+    v ? `<tr><td style="padding:1px 10px 1px 0;color:#b0bec5">${label}</td><td>${ttAttrEsc(v)}</td></tr>` : "";
+  const equiv = ttEquivalents(r);
+  return (
+    `<b style="color:#90caf9">Names of taxid ${ttAttrEsc(r["Taxonomic ID #"])}</b><table class="fam-tass-tbl">` +
+    line("Listed as", r["Detected Organism"]) +
+    line("Scientific", r["Scientific Name"]) +
+    line("Common", r["Common Name"]) +
+    `</table>` +
+    (equiv.length
+      ? `<div style="color:#b0bec5;margin-top:4px">Equivalent name${
+          equiv.length > 1 ? `s (${equiv.length})` : ""
+        }</div>` + `<ul class="org-eq-list">${equiv.map((e) => `<li>${ttAttrEsc(e)}</li>`).join("")}</ul>`
+      : "") +
+    `<div style="color:#b0bec5;font-size:0.9em">Source: NCBI Taxonomy</div>`
+  );
 }
 function ttOrgMainHTML(r) {
   const n = ttOrgNames(r);
+  const plain = n.mainKind === "common" || n.mainKind === "equivalent" ? ' style="font-style:normal"' : "";
+  if (n.mainKind === "equivalent")
+    return (
+      `<span${plain} title="" data-fam-tip="${ttAttrEsc(ttOrgNamesTip(r))}">` +
+      `${ttAttrEsc(n.main)}${ttEquivalents(r).length > 1 ? '<span class="org-more">, …</span>' : ""}</span>`
+    );
   return (
     `<span${n.main !== n.listed ? ` title="Listed as: ${ttAttrEsc(n.listed)}"` : ""}` +
-    `${n.mainKind === "common" ? ' style="font-style:normal"' : ""}>${ttAttrEsc(n.main)}</span>`
+    `${plain}>${ttAttrEsc(n.main)}</span>`
   );
 }
 function ttOrgAltHTML(r) {
   if (!ttNameBoth) return "";
   const n = ttOrgNames(r);
-  if (!n.alt) return "";
-  const what = {
-    scientific: "Scientific name (NCBI Taxonomy)",
-    common: "Common name (NCBI Taxonomy)",
-    listed: "Name in the pathogen sheet",
-  }[n.altKind];
-  return (
-    `<span class="org-alt${n.altKind === "scientific" ? " org-alt-sci" : ""}${
-      _ttFamChildren.has(r) ? " org-alt-kid" : ""
-    }" ` + `title="${what}">${ttAttrEsc(n.alt)}</span>`
-  );
+  // With "Equivalent first" the equivalents are already in the line above.
+  const equiv = n.mainKind === "equivalent" ? [] : n.equiv;
+  if (!n.alt && !equiv.length) return "";
+  const alt = n.alt
+    ? `<span${n.altKind === "scientific" ? ' class="org-alt-sci"' : ""}>${ttAttrEsc(n.alt)}</span>`
+    : "";
+  const also = equiv.length
+    ? `<span class="org-eq">${alt ? " · " : ""}also ${ttAttrEsc(equiv[0])}${
+        equiv.length > 1 ? '<span class="org-more">, …</span>' : ""
+      }</span>`
+    : "";
+  const tip = also ? `title="" data-fam-tip="${ttAttrEsc(ttOrgNamesTip(r))}"` : `title="${TT_NAME_KINDS[n.altKind]}"`;
+  return `<span class="org-alt${_ttFamChildren.has(r) ? " org-alt-kid" : ""}" ${tip}>${alt}${also}</span>`;
 }
 /** Value to sort a column by: the organism column sorts by the name on screen. */
 function ttSortVal(r, col) {
   return col === "Detected Organism" ? ttOrgNames(r).main : r[col];
+}
+
+/* ── Potential hosts and pictures from NCBI Taxonomy (bin/taxon_info.py) ─────
+   Sidebar menu: 68_potential_hosts.js. NCBI lists hosts for viruses mostly, so
+   "not listed" is a choice of its own and never means "no host". */
+const TT_HOST_NONE = "__none__"; // the "Not listed" choice
+const ttHostSel = new Set(); // hosts ticked in the sidebar; empty = no filter
+let _ttGenusHosts = { rows: null, n: -1, map: null };
+
+/** Hosts of a row. NCBI lists none for a genus, so a genus row has those of the
+    organisms found under it in the same sample. */
+function ttRowHosts(r) {
+  const own = String(r["Potential Hosts"] || "")
+    .split(", ")
+    .filter(Boolean);
+  if (own.length || r["Level"] !== "Genus") return own;
+  if (_ttGenusHosts.rows !== DATA || _ttGenusHosts.n !== DATA.length) {
+    const map = new Map();
+    for (const x of DATA) {
+      if (!x["Potential Hosts"] || x["Level"] === "Genus") continue;
+      const k = x["Specimen ID"] + "\u0001" + x["Genus Name"];
+      if (!map.has(k)) map.set(k, new Set());
+      x["Potential Hosts"].split(", ").forEach((h) => map.get(k).add(h));
+    }
+    _ttGenusHosts = { rows: DATA, n: DATA.length, map };
+  }
+  return Array.from(_ttGenusHosts.map.get(r["Specimen ID"] + "\u0001" + r["Genus Name"]) || []);
+}
+/** Does the row have one of the chosen hosts? */
+function ttHostMatch(r, sel) {
+  const hosts = ttRowHosts(r);
+  return hosts.length ? hosts.some((h) => sel.has(h)) : sel.has(TT_HOST_NONE);
+}
+function ttAnyHosts() {
+  return DATA.some((r) => r["Potential Hosts"]);
+}
+function ttHostCellHTML(r) {
+  const hosts = ttRowHosts(r);
+  if (!hosts.length)
+    return '<span style="color:#ccc" title="NCBI Taxonomy lists no host for this taxid. That does not mean it has none.">—</span>';
+  const how =
+    r["Level"] === "Genus" && !r["Potential Hosts"]
+      ? "Potential hosts of the organisms found under this genus in this sample"
+      : "Potential hosts (NCBI Taxonomy)";
+  return hosts
+    .map((h) => `<span class="host-chip${h === "human" ? " host-human" : ""}" title="${how}">${ttAttrEsc(h)}</span>`)
+    .join("");
+}
+/** Picture icon after the organism name. The picture is loaded from NCBI on hover,
+    never when the report opens. */
+function ttOrgImageHTML(r) {
+  const img = (Array.isArray(r["NCBI Image"]) ? r["NCBI Image"] : [])[0];
+  if (!img || !/^https?:\/\//.test(img.url || "")) return "";
+  const lic = String(img.license || "").replace(/\s*\(https?:.*\)\s*$/, "");
+  const credit = [img.attribution, img.source, lic].filter(Boolean).map(ttAttrEsc).join(" · ");
+  const parent = String(img.taxid) !== String(r["Taxonomic ID #"]);
+  const tip =
+    `<b style="color:#90caf9">${ttAttrEsc(img.name)}</b>` +
+    `<div class="org-img-box"><img src="${ttAttrEsc(img.url)}" alt="" referrerpolicy="no-referrer" ` +
+    `onerror="this.replaceWith('Picture not reachable. It is loaded from NCBI and needs internet access.')"></div>` +
+    (parent ? `<div>Picture of the species, not of this strain.</div>` : "") +
+    `<div style="max-width:300px;color:#b0bec5;font-size:0.9em">${
+      credit ? credit + "<br>" : ""
+    }Reference picture from NCBI Taxonomy, ` +
+    `not from this sample. Click to open it.</div>`;
+  return (
+    `<a class="org-img" href="${ttAttrEsc(img.url)}" target="_blank" rel="noopener noreferrer" title="" ` +
+    `aria-label="Picture of ${ttAttrEsc(img.name)}" data-fam-tip="${ttAttrEsc(tip)}"><i class="fas fa-image"></i></a>`
+  );
 }

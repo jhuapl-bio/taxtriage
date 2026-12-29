@@ -209,6 +209,7 @@
     try {
       if (typeof ttOrganismNames !== "undefined") app.organismNames = ttOrganismNames.get();
     } catch (e) {}
+    app.hosts = Array.from(ttHostSel);
     try {
       app.sortCol = sortCol;
       app.sortAsc = sortAsc;
@@ -308,6 +309,9 @@
     try {
       if (typeof ttOrganismNames !== "undefined") ttOrganismNames.set(app.organismNames, false);
     } catch (e) {}
+    // Sessions saved before the host filter have no list: no filter.
+    ttHostSel.clear();
+    (Array.isArray(app.hosts) ? app.hosts : []).forEach((h) => ttHostSel.add(String(h)));
     // Restore before the first redraw so the map draws with group colours on
     // the very first paint rather than flashing per-sample colours first.
     try {

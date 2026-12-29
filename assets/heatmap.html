@@ -512,7 +512,7 @@
                 <span
                   class="tt-names"
                   hidden
-                  title="Scientific and common names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
+                  title="Scientific, common and equivalent names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
                 >
                   <label
                     >Names
@@ -520,9 +520,10 @@
                       <option value="listed">As listed</option>
                       <option value="scientific">Scientific first</option>
                       <option value="common">Common first</option>
+                      <option value="equivalent">Equivalent first</option>
                     </select></label
                   >
-                  <label><input type="checkbox" data-name-both checked /> Other name below</label>
+                  <label><input type="checkbox" data-name-both checked /> Other names below</label>
                 </span>
                 <label style="display: flex; align-items: center; gap: 0.3em">
                   <input type="checkbox" id="summary-group-sample" checked /> Group by Sample
@@ -1866,7 +1867,7 @@
             <span
               class="tt-names"
               hidden
-              title="Scientific and common names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
+              title="Scientific, common and equivalent names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
             >
               <label
                 >Names
@@ -1874,9 +1875,10 @@
                   <option value="listed">As listed</option>
                   <option value="scientific">Scientific first</option>
                   <option value="common">Common first</option>
+                  <option value="equivalent">Equivalent first</option>
                 </select></label
               >
-              <label><input type="checkbox" data-name-both checked /> Other name below</label>
+              <label><input type="checkbox" data-name-both checked /> Other names below</label>
             </span>
             <button
               id="tbl-add-note-col"
@@ -4000,6 +4002,45 @@
               </div>
             </div>
           </div>
+
+          <!-- Potential host multiselect (68_potential_hosts.js fills it from the data) -->
+          <div class="sb-field" id="filter-host-field" hidden>
+            <span class="sb-field-lbl" title="Potential host (NCBI Taxonomy)"
+              >Host
+              <button
+                class="info-tip-btn"
+                aria-label="About the host filter"
+                data-tip="<b>Host</b><br>Keeps only organisms that NCBI Taxonomy lists with one of the ticked potential hosts. Leave all unticked to show everything.<br><br>This is general knowledge about the organism, not a finding in the sample.<br><br><b>Not listed</b>: NCBI names hosts for viruses mostly, and leaves out most bacteria, fungi and parasites, including common human pathogens. Tick it together with a host to keep those in view.<br><br><b>human</b> and <b>vertebrates</b> are separate entries: an organism listed only for human does not come up under vertebrates."
+              >
+                &#x24D8;
+              </button></span
+            >
+            <div id="filter-host-wrap">
+              <button
+                type="button"
+                id="filter-host-btn"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-controls="filter-host-panel"
+              >
+                <span class="fk-label">All hosts</span>
+                <span class="fk-badge">0</span>
+                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style="flex-shrink: 0; opacity: 0.5">
+                  <path d="M2 3.5l3 3 3-3" stroke="#555" stroke-width="1.5" stroke-linecap="round" />
+                </svg>
+              </button>
+              <div id="filter-host-panel" role="listbox" aria-multiselectable="true" aria-label="Potential host">
+                <div id="filter-host-list"></div>
+                <div class="fk-clear-row">
+                  <button type="button" id="fh-clear-btn" class="fk-clear-btn">Clear all</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="filter-host-note" hidden>
+            <b>0</b> detections hidden: NCBI lists no host for them.
+            <button type="button" id="filter-host-add-none" class="fk-clear-btn">Show them too</button>
+          </div>
         </section>
         <!-- Region masking before / after (53_mask_compare.js); shown only when
              the run carries match_paths --mask_compare results -->
@@ -4907,6 +4948,7 @@
     <script src="src/js/65_collapse_strains.js"></script>
     <script src="src/js/66_import_review.js"></script>
     <script src="src/js/67_organism_names.js"></script>
+    <script src="src/js/68_potential_hosts.js"></script>
     <!-- Novelty floating cell tooltip — referenced by _novCellTip() -->
     <div id="nov-cell-tip"></div>
   </body>

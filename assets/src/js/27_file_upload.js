@@ -33,6 +33,19 @@
     return out;
   }
 
+  /* ── NCBI names, hosts and pictures (mirrors make_report._taxdump_cols) ── */
+  function _taxdumpCols(org) {
+    const list = (v) => (Array.isArray(v) ? v : []);
+    const cols = {
+      "Scientific Name": String(org.scientific_name || ""),
+      "Common Name": String(org.common_name || ""),
+      "Equivalent Names": list(org.equivalent_names).join("; "),
+      "Potential Hosts": list(org.hosts).join(", "),
+      "NCBI Image": list(org.images).slice(0, 3), // hidden column
+    };
+    return Object.fromEntries(Object.entries(cols).filter(([, v]) => v.length));
+  }
+
   /* ── flatten one organism entry (mirrors Python _flatten_organism) ─────── */
   function _flattenOrg(org, sampleName, sampleType, totalReads) {
     const strain_reads = parseFloat(org.numreads || 0) || 0;
@@ -100,8 +113,7 @@
       ...(org.reference_strain && !(org.members && org.members.length)
         ? { "Reference Strain": String(org.reference_strain) }
         : {}),
-      ...(org.scientific_name ? { "Scientific Name": String(org.scientific_name) } : {}),
-      ...(org.common_name ? { "Common Name": String(org.common_name) } : {}),
+      ..._taxdumpCols(org),
       ...(org.index_hop_source && typeof _ttHopSourceCols === "function" ? _ttHopSourceCols(org.index_hop_source) : {}),
     };
   }
@@ -534,7 +546,10 @@
   /* ── derive ALL_COLS and NUMERIC from rows ──────────────────────────────── */
   function _deriveSchema(rows) {
     if (!rows.length) return { cols: [], numeric: new Set() };
-    const cols = Object.keys(rows[0]);
+    // Names, hosts and other optional columns are not on every row.
+    const seen = new Set();
+    for (const r of rows) for (const k in r) seen.add(k);
+    const cols = Array.from(seen);
     const numeric = new Set();
     for (const col of cols) {
       const sample = rows

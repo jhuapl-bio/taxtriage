@@ -284,7 +284,7 @@
                 "download_taxdump": {
                     "type": "boolean",
                     "fa_icon": "fas fa-download",
-                    "description": "Download the ncbi taxonomy database and decompress it. "
+                    "description": "Download the ncbi taxonomy database (new_taxdump) and decompress it. "
                 },
                 "download_db": {
                     "type": "boolean",
@@ -323,7 +323,7 @@
                 "taxdump": {
                     "type": "string",
                     "format": "file-path",
-                    "hint": "Path to a directory that contains ncbi taxonomy dmp files (must contain names.dmp, nodes.dmp)",
+                    "hint": "Path to a directory that contains ncbi taxonomy dmp files (must contain names.dmp, nodes.dmp; host.dmp, only in new_taxdump, and images.dmp add potential hosts and pictures to the reports)",
                     "description": "",
                     "fa_icon": "fas fa-file-signature"
                 },

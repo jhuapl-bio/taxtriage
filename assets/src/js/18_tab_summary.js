@@ -925,7 +925,7 @@ const _SUM_COLS = [
     key: "Detected Organism",
     label: "Organism",
     align: "left",
-    tip: "<b>Organism</b><br>Detected organism name for this row at the current view level (Strain/Species/Genus).<br><br><span style='color:#ccc'>Includes badges for risk/level/rescue context. Click row to pin for comparison.<br>Grey line: the organism's other name (scientific or common, from NCBI Taxonomy) when it has one. Choose which comes first under <b>Names</b> above the table.</span>",
+    tip: "<b>Organism</b><br>Detected organism name for this row at the current view level (Strain/Species/Genus).<br><br><span style='color:#ccc'>Includes badges for risk/level/rescue context. Click row to pin for comparison.<br>Grey line: the organism's other names (scientific, common, equivalent, from NCBI Taxonomy) when it has any; hover it to see them all. <i class='fas fa-image'></i> = a reference picture. Choose which comes first under <b>Names</b> above the table.</span>",
   },
   {
     key: "TASS Score",
@@ -954,6 +954,13 @@ const _SUM_COLS = [
     label: "Category",
     align: "left",
     tip: "<b>Category</b><br>Microbial category assigned to the detection (for triage/risk grouping).<br><br><span style='color:#ccc'>Useful for narrowing views to clinically relevant classes.</span>",
+  },
+  {
+    key: "Potential Hosts",
+    label: "Host",
+    align: "left",
+    host: true,
+    tip: "<b>Host</b><br>Potential hosts of the organism, as listed by NCBI Taxonomy.<br><br><span style='color:#ccc'>General knowledge about the organism, not a finding in this sample. NCBI lists hosts for viruses mostly: <b>—</b> means not listed, not that there is no host. Filter by host in the right panel.</span>",
   },
   {
     key: "_rescue",
@@ -1262,13 +1269,15 @@ function _renderSummaryTable(fd) {
   const _anyMasked = (typeof DATA !== "undefined" ? DATA : fd).some(
     (r) => r && r["Masked bp %"] !== null && r["Masked bp %"] !== undefined && r["Masked bp %"] !== "",
   );
+  const _anyHosts = ttAnyHosts();
   const _visSumCols = _SUM_COLS.filter(
     (c) =>
       !(c.key === "_spark" && _sumViewLevel !== "Strain") &&
       !(c.key === "_vfamr" && !HAS_PROT) &&
       !(c.key === "_novelty" && !HAS_NOVELTY) &&
       !(c.hmp && !(typeof ttHmpAvailable === "function" && ttHmpAvailable())) &&
-      !(c.mask && !_anyMasked),
+      !(c.mask && !_anyMasked) &&
+      !(c.host && !_anyHosts),
   );
   const _showHmpCol = _visSumCols.some((c) => c.hmp);
 
@@ -1406,11 +1415,11 @@ function _renderSummaryTable(fd) {
       `<td style="position:relative;padding-right:70px;padding-left:4px;white-space:nowrap;overflow:hidden;">` +
       `<span style="display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;max-width:100%">${ttFamilyIndentHTML(
         r,
-      )}${_orgBadges(r)}<i>${ttOrgMainHTML(r)}</i>${ttRefStrainHTML(r)}${_ncbiLink(r)}${_oflagBadge}${
-        typeof ttHopBadgesHTML === "function" ? ttHopBadgesHTML(r) : ""
-      }${typeof ttCtBadgeHTML === "function" ? ttCtBadgeHTML(r) : ""}${
-        typeof ttPosCtlBadgeHTML === "function" ? ttPosCtlBadgeHTML(r) : ""
-      }${
+      )}${_orgBadges(r)}<i>${ttOrgMainHTML(r)}</i>${ttRefStrainHTML(r)}${ttOrgImageHTML(r)}${_ncbiLink(
+        r,
+      )}${_oflagBadge}${typeof ttHopBadgesHTML === "function" ? ttHopBadgesHTML(r) : ""}${
+        typeof ttCtBadgeHTML === "function" ? ttCtBadgeHTML(r) : ""
+      }${typeof ttPosCtlBadgeHTML === "function" ? ttPosCtlBadgeHTML(r) : ""}${
         typeof ttHmpMarkerHTML === "function"
           ? ttHmpMarkerHTML(r).replace('data-hmp-mark="1"', `data-hmp-key="${key}"`)
           : ""
@@ -1467,6 +1476,7 @@ function _renderSummaryTable(fd) {
         typeof _mergedSampleBadgeHTML === "function" ? _mergedSampleBadgeHTML(r) : ""
       }</td>` +
       `<td><span style="color:${cc};font-weight:600">${cat}</span></td>` +
+      (_anyHosts ? `<td style="white-space:nowrap">${ttHostCellHTML(r)}</td>` : "") +
       `<td style="text-align:center">${_summaryRescueCellHTML(r, key)}</td>` +
       (HAS_PROT ? `<td style="text-align:center">${_vfamrCellHTML(r)}</td>` : "") +
       (HAS_NOVELTY ? `<td style="text-align:center">${_noveltyCellHTML(r)}</td>` : "") +
@@ -3250,6 +3260,7 @@ function _belowCutoffExtraRows() {
       const b2 = _rowKingdomBucket(r);
       if (!b2 || !kingdomFilter2.has(b2)) continue;
     }
+    if (ttHostSel.size && !ttHostMatch(r, ttHostSel)) continue;
     const mt = (r["Mol Type"] || "").toLowerCase();
     if (mt === "dna" && !mtDNA) continue;
     if (mt === "rna" && !mtRNA) continue;
@@ -3375,6 +3386,7 @@ function _noveltySubThresholdExtraRows() {
       const b3 = _rowKingdomBucket(r);
       if (!b3 || !kingdomFilter3.has(b3)) continue;
     }
+    if (ttHostSel.size && !ttHostMatch(r, ttHostSel)) continue;
     const mt = (r["Mol Type"] || "").toLowerCase();
     if (mt === "dna" && !mtDNA) continue;
     if (mt === "rna" && !mtRNA) continue;

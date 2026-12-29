@@ -156,7 +156,7 @@ If no internet is available, provide local copies of the 4 required files/folder
 | Kraken2 database directory | `--db ./k2_viral`                          | [K2 Indices](https://benlangmead.github.io/aws-indexes/k2)                                       |
 | Reference FASTA            | `--reference_fasta ./refer.fasta`          |                                                                                                  |
 | NCBI assembly summary      | `--assembly ./assembly_summary_refseq.txt` | [NCBI Assembly Summary](https://ftp.ncbi.nlm.nih.gov/genomes/refseq/assembly_summary_refseq.txt) |
-| Taxdump                    | `--taxdump ./taxdump`                      | [NCBI Taxdump](https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/taxdump.tar.gz)                         |
+| Taxdump                    | `--taxdump ./taxdump`                      | [NCBI new_taxdump](https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/new_taxdump/new_taxdump.tar.gz)     |
 
 Example command:
 

@@ -991,10 +991,10 @@
       ],
     },
     {
-      sel: ["#filter-odr-row", "#filter-mc-wrap", "#filter-kingdom-wrap"],
+      sel: ["#filter-odr-row", "#filter-mc-wrap", "#filter-kingdom-wrap", "#filter-host-wrap"],
       icon: "fa-filter",
       title: "More filters",
-      desc: "Narrow by microbial category, kingdom or high threat priority (high-consequence) organisms only. 'PDF (ODR) view' shows only what the per-sample PDF lists.",
+      desc: "Narrow by microbial category, kingdom, potential host (NCBI Taxonomy) or high threat priority (high-consequence) organisms only. 'PDF (ODR) view' shows only what the per-sample PDF lists.",
       tips: [],
     },
     {

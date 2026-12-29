@@ -26,13 +26,22 @@ process DOWNLOAD_TAXDUMP {
     output:
         path("names.dmp"), optional: false, emit: names
         path("nodes.dmp"), optional: false, emit: nodes
+        // Only the declared files reach the next steps on cloud work directories, which
+        // read the whole directory (.parent), so list everything that is used from it.
+        path("merged.dmp"), optional: true, emit: merged
+        path("host.dmp"), optional: true, emit: hosts    // potential hosts (bin/taxon_info.py)
+        path("images.dmp"), optional: true, emit: images // organism pictures (bin/taxon_info.py)
 
     when:
     task.ext.when == null || task.ext.when
 
     script: // This script is bundled with the pipeline, in nf-core/taxtriage/bin/
-    def url = 'https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/taxdump.tar.gz'
+    // new_taxdump = the same names/nodes plus host.dmp and more. Its lineage files
+    // (about 2 GB unpacked) are not used and are left out.
+    def url = 'https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/new_taxdump/new_taxdump.tar.gz'
     """
-    wget $url --no-check-certificate -O taxdump.tar.gz && tar -xvzf  taxdump.tar.gz && rm taxdump.tar.gz
+    wget $url --no-check-certificate -O taxdump.tar.gz
+    tar -xvzf taxdump.tar.gz --exclude='*lineage.dmp'
+    rm taxdump.tar.gz
     """
 }

@@ -4531,12 +4531,14 @@ body.has-search #filter-clear {
 
 /* ── Kingdom/Domain dropdown multiselect ─────────────────────────── */
 #filter-kingdom-wrap,
-#filter-mc-wrap {
+#filter-mc-wrap,
+#filter-host-wrap {
   position: relative;
   margin-top: 0.5em;
 }
 #filter-kingdom-btn,
-#filter-mc-btn {
+#filter-mc-btn,
+#filter-host-btn {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -4555,19 +4557,22 @@ body.has-search #filter-clear {
     background 0.15s;
 }
 #filter-kingdom-btn:hover,
-#filter-mc-btn:hover:not(:disabled) {
+#filter-mc-btn:hover:not(:disabled),
+#filter-host-btn:hover {
   border-color: #90caf9;
   background: #edf4fd;
 }
 #filter-kingdom-btn .fk-label,
-#filter-mc-btn .fk-label {
+#filter-mc-btn .fk-label,
+#filter-host-btn .fk-label {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 #filter-kingdom-btn .fk-badge,
-#filter-mc-btn .fk-badge {
+#filter-mc-btn .fk-badge,
+#filter-host-btn .fk-badge {
   display: none;
   background: #1565c0;
   color: #fff;
@@ -4579,11 +4584,13 @@ body.has-search #filter-clear {
   flex-shrink: 0;
 }
 #filter-kingdom-btn.has-sel .fk-badge,
-#filter-mc-btn.has-sel .fk-badge {
+#filter-mc-btn.has-sel .fk-badge,
+#filter-host-btn.has-sel .fk-badge {
   display: inline-block;
 }
 #filter-kingdom-panel,
-#filter-mc {
+#filter-mc,
+#filter-host-panel {
   display: none;
   position: absolute;
   top: calc(100% + 3px);
@@ -4598,7 +4605,8 @@ body.has-search #filter-clear {
   min-width: 160px;
 }
 #filter-kingdom-panel.open,
-#filter-mc.open {
+#filter-mc.open,
+#filter-host-panel.open {
   display: block;
 }
 .fk-option {
@@ -8471,6 +8479,71 @@ body.report-pdf-printing #tt-admin-overlay {
 .org-alt-kid {
   padding-left: 30px;
 }
+.org-more {
+  color: #1565c0;
+  font-weight: 700;
+}
+.org-eq-list {
+  margin: 2px 0 4px;
+  padding-left: 16px;
+}
+/* ── NCBI pictures and potential hosts (04_helpers.js, 68_potential_hosts.js) ── */
+.org-img {
+  margin-left: 4px;
+  color: #78909c;
+  font-size: 0.85em;
+}
+.org-img:hover {
+  color: #1565c0;
+}
+.org-img-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 300px;
+  height: 210px;
+  margin: 4px 0;
+  background: #1c262b;
+  text-align: center;
+}
+.org-img-box img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.host-chip {
+  display: inline-block;
+  margin-right: 3px;
+  padding: 0 6px;
+  border: 1px solid #cfd8dc;
+  border-radius: 9px;
+  background: #f5f7f8;
+  color: #455a64;
+  font-size: 0.85em;
+  line-height: 1.6;
+}
+.host-human {
+  border-color: #80cbc4;
+  background: #e0f2f1;
+  color: #00695c;
+  font-weight: 600;
+}
+#filter-host-field[hidden] {
+  display: none;
+}
+#filter-host-note {
+  margin: 0.25em 0 0.4em;
+  color: #6b7785;
+  font-size: 0.76em;
+}
+#filter-host-note .fk-clear-btn {
+  color: #1565c0;
+  font-size: 1em;
+  text-decoration: underline;
+}
+.fh-n {
+  margin-left: auto;
+  color: #90a4ae;
+}
 .tt-names:not([hidden]),
 .tt-names label {
   display: inline-flex;
@@ -10252,7 +10325,8 @@ body.tt-tags-shape .novelty-noalign-badge::before {
 }
 /* The menus are wider than their half-width fields: open them leftwards. */
 #sidebar .sb-field #filter-mc,
-#sidebar .sb-field #filter-kingdom-panel {
+#sidebar .sb-field #filter-kingdom-panel,
+#sidebar .sb-field #filter-host-panel {
   left: auto;
 }
 #sidebar .sb-check {

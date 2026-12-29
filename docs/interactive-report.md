@@ -159,22 +159,41 @@ When this happens, both TASS cells in the Summary and Table tabs carry a mark:
 
 Hover a mark to see the strains, their reads and the species total side by side. The TASS column header explains the same thing.
 
-### Scientific and common names
+### Scientific, common and equivalent names
 
-The pathogen sheet lists some organisms by common name and others by scientific name. When the run has an NCBI taxdump (`--taxdump` or `--download_taxdump`), each detection also carries both forms from `names.dmp`. The Summary and Table tabs show the second one in grey below the first:
+The pathogen sheet lists some organisms by common name and others by scientific name. When the run has an NCBI taxdump (`--taxdump` or `--download_taxdump`), each detection also carries the other forms from `names.dmp`. The Summary and Table tabs show them in grey below the first:
 
 ```text
 Rat lungworm
 Angiostrongylus cantonensis
+
+Monkeypox virus
+also mpox, …
 ```
 
-- **Names** (above both tables) picks the form shown first: _As listed_ (default, the name used by the rest of the report), _Scientific first_ or _Common first_. Untick **Other name below** to hide the grey line.
+NCBI can list many **equivalent names** for one taxid. The row shows the first one after _also_, and an ellipsis (…) when there are more. Hover the grey line to see all names.
+
+- **Names** (above both tables) picks the form shown first: _As listed_ (default, the name used by the rest of the report), _Scientific first_, _Common first_ or _Equivalent first_ (the first equivalent name; hover it for the rest). Untick **Other names below** to hide the grey line.
 - An organism with only one form keeps it, whichever option is chosen. Names that differ only in capitals or punctuation count as one.
 - The common name is NCBI's GenBank common name if there is one, then the sheet's virus name if NCBI lists it for that taxid, then NCBI's other common names. Lab labels such as "CDC Enteric Group 75" are skipped. A strain does not take its species' common name.
 - If the sheet's name is neither NCBI's scientific nor its common name (often an older name), it stays first under _As listed_ with the scientific name below. A pair that does not belong together points to a wrong taxid in the sheet.
-- The search box finds an organism by any of its names. Charts, filters, exports' _Detected Organism_ column and the PDF keep the listed name; the Table tab and data exports add the _Scientific Name_ and _Common Name_ columns.
+- The search box finds an organism by any of its names. Charts, filters, exports' _Detected Organism_ column and the PDF keep the listed name; the Table tab and data exports add the _Scientific Name_, _Common Name_ and _Equivalent Names_ columns.
 
 The choice is remembered in that browser and saved with the exported session state. For JSONs made before this feature, rebuild the report with `make_report.py --taxdump <dir>`.
+
+### Potential hosts and pictures
+
+These come from `host.dmp` and `images.dmp` in NCBI's `new_taxdump` archive, which `--download_taxdump` fetches. The older `taxdump` archive has no `host.dmp`: with a `--taxdump` directory made from it, the host column and filter do not appear.
+
+- **Host** column (Summary) and _Potential Hosts_ (Table tab, exports): the hosts NCBI Taxonomy lists for the taxid, e.g. `human` `vertebrates`. A genus row shows the hosts of the organisms found under it. This is general knowledge about the organism, not a finding in the sample.
+- **Host** filter (right panel, below Kingdom): tick one or more hosts to keep only organisms listed with one of them, on every tab. NCBI lists `human` and `vertebrates` separately.
+- **Not listed**: NCBI gives hosts mostly for viruses. Most bacteria, fungi and parasites have none, including common human pathogens such as _P. aeruginosa_, and so does SARS-CoV-2. A dash means "not listed", not "no host". While the filter hides such organisms, a note under it says how many, with a link to show them too.
+- For many bacteria NCBI lists `bacteria` as a host (e.g. _S. pyogenes_, _E. coli_). The report shows the entries as NCBI has them.
+- **Picture icon** (<i class="fas fa-image"></i>) after an organism name: hover for NCBI's reference picture with its author, source and license, click to open it. A strain without a picture shows the one of its species, and the card says so. Pictures are fetched from ncbi.nlm.nih.gov only when you hover or click, so they need internet access, also in an offline report.
+
+The per-sample PDF shows the hosts as a small note next to the taxid, e.g. `[host: human, vertebrates]`, explained in its Color Key.
+
+For JSONs made before this feature, use `--taxdump <new_taxdump dir>` with `make_report.py` or `create_report.py`.
 
 ### Roll-up rescue markers
 
