@@ -904,13 +904,17 @@ workflow TAXTRIAGE {
     // trimmed FASTQs -- MultiQC has no parser for reads, so they added nothing.
     ch_multiqc_files = ch_multiqc_files.mix(realOnly(TRIMGALORE.out.log).collect { it[1] }.ifEmpty([]) )
 
+    ch_porechop_in = ch_reads.filter { (it[0].platform == 'OXFORD' || it[0].platform == "PACBIO") && it[0].trim }
     PORECHOP(
-        ch_reads.filter { (it[0].platform == 'OXFORD' || it[0].platform == "PACBIO") && it[0].trim  }
+        ch_porechop_in
     )
-    ch_porechop_out  = PORECHOP.out.reads
-    trimmed_reads = ch_trimgalore_reads.mix(PORECHOP.out.reads)
+    // Samples whose porechop task failed (after retries -> errorStrategy 'ignore')
+    // fall back to their untrimmed input reads rather than silently dropping out.
+    // Do not mix PORECHOP.out.reads into ch_multiqc_files: MultiQC has no parser
+    // for raw FASTQs, so doing so only staged multi-GB ONT FASTQs in MULTIQC.
+    ch_porechop_reads = fallbackOnFailure(ch_porechop_in, PORECHOP.out.reads, Channel.empty(), 'porechop')
+    trimmed_reads = ch_trimgalore_reads.mix(ch_porechop_reads)
     ch_reads = nontrimmed_reads.mix(trimmed_reads)
-    ch_multiqc_files = ch_multiqc_files.mix(realOnly(ch_porechop_out).collect { it[1] }.ifEmpty([]))
 
     // Run asynchronously off the critical path; folded into meta before SPIKEIN / REPORT.
     COUNT_READS(ch_reads)
