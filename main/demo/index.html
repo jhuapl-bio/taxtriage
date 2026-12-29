@@ -8812,6 +8812,74 @@ body.report-pdf-printing #tt-admin-overlay {
   color: #c62828;
 }
 
+/* ── Strain above the species-name row (ttFamilyTassHTML) ── */
+.fam-tass {
+  display: block;
+  width: fit-content;
+  margin: 1px 0 0 auto;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: help;
+}
+.fam-tass-sp {
+  background: #f3e5f5;
+  color: #6a1b9a;
+}
+.fam-tass-up {
+  background: #e0f2f1;
+  color: #00695c;
+}
+#table-body .fam-tass {
+  margin-right: auto;
+}
+#tooltip .fam-tass-tbl {
+  width: auto;
+  margin: 4px 0;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-size: 0.9em;
+}
+#tooltip .fam-tass-tbl td {
+  border: 0;
+  white-space: nowrap;
+}
+#tooltip .fam-tass {
+  display: inline-block;
+  margin: 1px 4px 1px 0;
+}
+
+/* ── Organism names (67_organism_names.js) ── */
+.org-alt {
+  display: block;
+  padding-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #6b7785;
+  font-size: 0.86em;
+  font-weight: 400;
+  line-height: 1.25;
+}
+.org-alt-sci {
+  font-style: italic;
+}
+.org-alt-kid {
+  padding-left: 30px;
+}
+.tt-names:not([hidden]),
+.tt-names label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  white-space: nowrap;
+}
+.tt-names:not([hidden]) {
+  gap: 0.7em;
+}
+
 /* ── Dev mode (63_dev_mode.js) ── */
 body:not(.tt-dev-mode) .dev-only {
   display: none !important;
@@ -13074,6 +13142,21 @@ body.wx-docked #content {
                 >
                   <input type="checkbox" data-collapse-strains /> Collapse strains
                 </label>
+                <span
+                  class="tt-names"
+                  hidden
+                  title="Scientific and common names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
+                >
+                  <label
+                    >Names
+                    <select data-name-mode>
+                      <option value="listed">As listed</option>
+                      <option value="scientific">Scientific first</option>
+                      <option value="common">Common first</option>
+                    </select></label
+                  >
+                  <label><input type="checkbox" data-name-both checked /> Other name below</label>
+                </span>
                 <label style="display: flex; align-items: center; gap: 0.3em">
                   <input type="checkbox" id="summary-group-sample" checked /> Group by Sample
                 </label>
@@ -14413,6 +14496,21 @@ body.wx-docked #content {
             >
               <input type="checkbox" data-collapse-strains /> Collapse strains
             </label>
+            <span
+              class="tt-names"
+              hidden
+              title="Scientific and common names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
+            >
+              <label
+                >Names
+                <select data-name-mode>
+                  <option value="listed">As listed</option>
+                  <option value="scientific">Scientific first</option>
+                  <option value="common">Common first</option>
+                </select></label
+              >
+              <label><input type="checkbox" data-name-both checked /> Other name below</label>
+            </span>
             <button
               id="tbl-add-note-col"
               type="button"
@@ -16295,7 +16393,7 @@ body.wx-docked #content {
             <button
               class="info-tip-btn"
               aria-label="About TASS Score"
-              data-tip="<b>TASS Score</b> (Taxonomic Assignment Scoring System)<br>A 0–100 confidence metric for each organism detection. Higher scores indicate stronger evidence of a true detection based on read depth, coverage breadth, and classifier agreement.<br><br>Organisms with a TASS score below this threshold are hidden across all views. The recommended cutoff is computed per sample type from historical data and shown in the KPI panel above."
+              data-tip="<b>TASS Score</b> (Threat Agnostic Sentinel Surveillance)<br>A 0–100 confidence metric for each organism detection. Higher scores indicate stronger evidence of a true detection based on read depth, coverage breadth, and classifier agreement.<br><br>Organisms with a TASS score below this threshold are hidden across all views. The recommended cutoff is computed per sample type from historical data and shown in the KPI panel above."
             >
               &#x24D8;
             </button>
@@ -18656,7 +18754,7 @@ function filteredData(opts) {
           ? specimenOf(rawSample)
           : rawSample;
       const inSample = rx.test(rawSample) || (viewSample !== rawSample && rx.test(viewSample));
-      const inOrg = rx.test(r["Detected Organism"] || "");
+      const inOrg = ["Detected Organism", "Scientific Name", "Common Name"].some((c) => r[c] && rx.test(r[c]));
       if (scope === "sample") {
         if (!inSample) return false;
       } else if (scope === "organism") {
@@ -21865,7 +21963,7 @@ function ttRefStrainHTML(r) {
   );
 }
 
-let _ttFamChildren = new Set(); // rows to indent in the table being drawn
+let _ttFamChildren = new Map(); // row to indent -> {head, kids} in the table being drawn
 let _ttFamHeads = new Map(); // species row -> {key, kids, open} in the table being drawn
 let ttFamCollapsed = false; // "Collapse strains" (65_collapse_strains.js)
 const ttFamFlipped = new Set(); // species opened / closed by hand, against the switch
@@ -21874,7 +21972,7 @@ const ttFamFlipped = new Set(); // species opened / closed by hand, against the 
     species taxid first, its strains below. A family sits where its best-sorted
     member was. Families need the same sample and a visible species-taxid row. */
 function ttFamilyOrder(rows) {
-  _ttFamChildren = new Set();
+  _ttFamChildren = new Map();
   _ttFamHeads = new Map();
   const lvl = (r) => r["Level"] || "Strain";
   const fam = (r) => (r["Subkey"] && r["Taxonomic ID #"] ? r["Specimen ID"] + "\u0001" + r["Subkey"] : null);
@@ -21891,7 +21989,7 @@ function ttFamilyOrder(rows) {
     if (!k || lvl(r) !== "Strain" || !heads.has(k) || heads.get(k) === r) return;
     if (!kids.has(k)) kids.set(k, []);
     kids.get(k).push(r);
-    _ttFamChildren.add(r);
+    _ttFamChildren.set(r, { head: heads.get(k), kids: kids.get(k) });
   });
   if (!kids.size) return rows;
   const out = [];
@@ -21933,6 +22031,160 @@ function ttFamilyIndentHTML(r) {
     ? `<span class="fam-indent" style="display:inline-block;margin-left:14px;margin-right:4px;color:#90a4ae" ` +
         `title="Strain of the species above (taxid ${String(r["Subkey"]).replace(/[^\w.-]/g, "")})">↳</span>`
     : "";
+}
+
+/* ── A strain that scores higher than the row with only the species name ────
+   That row is one more reference genome (filed under the species taxid), not the
+   species total, so nothing keeps it above the other strains; the total is
+   "Species TASS". Both TASS cells of such a pair say so: "species 81.5" on the
+   species-name row, "▲ +12.3" on the strain. Uses the table being drawn. */
+const TT_TASS_TIP =
+  "<b>TASS Score</b> (Threat Agnostic Sentinel Surveillance)<br>" +
+  "0–100 confidence that the organism in this row is really in the sample. Higher = stronger evidence.<br><br>" +
+  "<b style='color:#90caf9'>Can a strain score higher than its species?</b><br>" +
+  "Not higher than the species total, but it can beat the row that shows only the species name:<br>" +
+  "<span style='color:#ccc'>• Each strain-level row is scored on its own, from the reads that match that one reference genome.<br>" +
+  "• <i>Species A</i> (Strain X) is also one genome. It has no strain taxid, so NCBI files it under the species taxid. " +
+  "If the reads match Strain Y better, Strain Y scores higher.<br>" +
+  "• The species total pools the reads of all its strains. By default it is never below its best strain.</span><br><br>" +
+  "<span class='fam-tass fam-tass-sp'>species 81</span> the species total, shown when a strain below beats this row<br>" +
+  "<span class='fam-tass fam-tass-up'>▲ +12</span> this strain beats the species-name row by 12 points<br>" +
+  "<span style='color:#ccc'>Hover either mark for the scores side by side.</span>";
+
+function ttAttrEsc(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function ttFamilyTassHTML(r) {
+  const f = _ttFamChildren.get(r) || (_ttFamHeads.has(r) && { head: r, kids: _ttFamHeads.get(r).kids });
+  // A true species summary row is a total: it needs no explanation.
+  if (!f || (f.head["Level"] || "Strain") !== "Strain") return "";
+  const tass = (x) => Math.round((parseFloat(x["TASS Score"]) || 0) * 10) / 10;
+  const own = tass(f.head);
+  const isHead = r === f.head;
+  if (!(isHead ? f.kids.some((c) => tass(c) > own) : tass(r) > own)) return "";
+  const total = parseFloat(r["Species TASS"]);
+  const line = (name, v, reads, color, bold) =>
+    `<tr${bold ? " style='font-weight:700'" : ""}><td style="padding:1px 10px 1px 0">${name}</td>` +
+    `<td style="padding:1px 6px 1px 0;text-align:right">${v.toFixed(1)}</td>` +
+    `<td><span style="display:inline-block;width:64px;height:6px;background:#455a64;border-radius:3px;overflow:hidden">` +
+    `<span style="display:block;height:100%;width:${Math.min(
+      100,
+      Math.max(0, v),
+    )}%;background:${color}"></span></span></td>` +
+    `<td style="padding:1px 0 1px 8px;text-align:right;color:#b0bec5">${reads}</td></tr>`;
+  const reads = (x) => {
+    const n = parseInt(x["# Reads Aligned"]) || 0;
+    return `${n.toLocaleString()} read${n === 1 ? "" : "s"}`;
+  };
+  const strains = [f.head, ...f.kids].sort((a, b) => tass(b) - tass(a));
+  const shown = strains.filter((x, i) => i < 8 || x === r || x === f.head);
+  const tip =
+    `<b style="color:#90caf9">Strains of this species in ${ttAttrEsc(r["Specimen ID"])}</b>` +
+    `<table class="fam-tass-tbl">` +
+    shown
+      .map((x) =>
+        line(
+          `<i>${ttAttrEsc(x["Detected Organism"])}</i>${
+            x["Reference Strain"] ? ` (${ttAttrEsc(x["Reference Strain"])})` : ""
+          }`,
+          tass(x),
+          reads(x),
+          x === f.head ? "#90a4ae" : "#4fc3f7",
+          x === r,
+        ),
+      )
+      .join("") +
+    (isNaN(total) ? "" : line("Species total (all strains)", total, "", "#ce93d8")) +
+    `</table>` +
+    (strains.length > shown.length
+      ? `<div style="color:#b0bec5">+${strains.length - shown.length} more strains</div>`
+      : "") +
+    `<div style="max-width:320px;color:#ccc;font-size:0.9em"><i>${ttAttrEsc(f.head["Detected Organism"])}</i>` +
+    `${
+      f.head["Reference Strain"] ? ` (${ttAttrEsc(f.head["Reference Strain"])})` : ""
+    } is one reference genome filed under ` +
+    `the species taxid, not the sum of the strains. Each row is scored on the reads that match its own genome, so a strain ` +
+    `that matches better scores higher. For the species as a whole, use the species total.</div>`;
+  if (isHead && isNaN(total)) return "";
+  return (
+    `<span class="fam-tass ${isHead ? "fam-tass-sp" : "fam-tass-up"}" title="" data-fam-tip="${ttAttrEsc(tip)}">` +
+    `${isHead ? `species ${total.toFixed(1)}` : `▲ +${(tass(r) - own).toFixed(1)}`}</span>`
+  );
+}
+// The mark's own card, not the cell's title (title="" above) or the row's tip.
+["mouseover", "mousemove", "mouseout"].forEach((type) =>
+  document.addEventListener(type, (e) => {
+    const el = e.target.closest && e.target.closest("[data-fam-tip]");
+    if (!el) return;
+    if (type === "mouseover") showTip(el.dataset.famTip, e);
+    else if (type === "mousemove") moveTip(e);
+    else hideTip();
+  }),
+);
+
+/* ── Scientific / common names (menu: 67_organism_names.js) ─────────────────
+   "Detected Organism" is the name the run lists (pathogen sheet first) and stays
+   the key everywhere. The two NCBI forms come from bin/organism_names.py. */
+let ttNameMode = "listed"; // listed | scientific | common: the form shown first
+let ttNameBoth = true; // show the other form below it
+
+/** {main, alt, mainKind, altKind}; alt is "" when there is no second form. */
+function ttOrgNames(r) {
+  const same = (a, b) => {
+    const n = (s) =>
+      String(s)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "");
+    return n(a) === n(b);
+  };
+  const names = {
+    listed: String(r["Detected Organism"] || ""),
+    scientific: String(r["Scientific Name"] || ""),
+    common: String(r["Common Name"] || ""),
+  };
+  if (same(names.common, names.listed)) names.common = names.listed; // keep the listed capitals
+  const mainKind = names[ttNameMode] ? ttNameMode : "listed";
+  const main = names[mainKind];
+  const order = mainKind === "scientific" ? ["common", "listed"] : ["scientific", "common", "listed"];
+  const altKind = order.find((k) => names[k] && !same(names[k], main)) || "";
+  return {
+    main,
+    alt: altKind ? names[altKind] : "",
+    mainKind: names.common && same(main, names.common) ? "common" : mainKind,
+    altKind,
+    listed: names.listed,
+  };
+}
+function ttOrgMainHTML(r) {
+  const n = ttOrgNames(r);
+  return (
+    `<span${n.main !== n.listed ? ` title="Listed as: ${ttAttrEsc(n.listed)}"` : ""}` +
+    `${n.mainKind === "common" ? ' style="font-style:normal"' : ""}>${ttAttrEsc(n.main)}</span>`
+  );
+}
+function ttOrgAltHTML(r) {
+  if (!ttNameBoth) return "";
+  const n = ttOrgNames(r);
+  if (!n.alt) return "";
+  const what = {
+    scientific: "Scientific name (NCBI Taxonomy)",
+    common: "Common name (NCBI Taxonomy)",
+    listed: "Name in the pathogen sheet",
+  }[n.altKind];
+  return (
+    `<span class="org-alt${n.altKind === "scientific" ? " org-alt-sci" : ""}${
+      _ttFamChildren.has(r) ? " org-alt-kid" : ""
+    }" ` + `title="${what}">${ttAttrEsc(n.alt)}</span>`
+  );
+}
+/** Value to sort a column by: the organism column sorts by the name on screen. */
+function ttSortVal(r, col) {
+  return col === "Detected Organism" ? ttOrgNames(r).main : r[col];
 }
     </script>
     <script>
@@ -26121,6 +26373,11 @@ function renderTableHeaders() {
       th.addEventListener("mousemove", moveTip);
       th.addEventListener("mouseout", hideTip);
     }
+    if (c === "TASS Score") {
+      th.addEventListener("mouseover", (ev) => showTip(TT_TASS_TIP, ev));
+      th.addEventListener("mousemove", moveTip);
+      th.addEventListener("mouseout", hideTip);
+    }
     if (c === sortCol) th.classList.add(sortAsc ? "sort-asc" : "sort-desc");
     th.addEventListener("click", () => {
       if (sortCol === c) sortAsc = !sortAsc;
@@ -27723,7 +27980,7 @@ function _renderOneRow(row) {
         badge.style.cssText = "color:#c62828;margin-right:2px";
         contentSpan.appendChild(badge);
       }
-      contentSpan.appendChild(document.createTextNode(val));
+      contentSpan.insertAdjacentHTML("beforeend", ttOrgMainHTML(row));
       contentSpan.insertAdjacentHTML("beforeend", ttRefStrainHTML(row));
       if (mt === "dna" || mt === "rna" || mt === "both") {
         const mtBadge = document.createElement("span");
@@ -27771,6 +28028,7 @@ function _renderOneRow(row) {
       td.appendChild(contentSpan);
       // Star sits inline, right after the organism text.
       td.appendChild(starEl);
+      td.insertAdjacentHTML("beforeend", ttOrgAltHTML(row));
       // Right-anchored group: level badge (flush right when not hovered), then
       // the pin-hint thumbtack which only appears on hover/pin and pushes the
       // badge left. Absolute so overflow:hidden on the cell doesn't clip it.
@@ -27961,6 +28219,7 @@ function _renderOneRow(row) {
         }
       }
     }
+    if (c === "TASS Score") td.insertAdjacentHTML("beforeend", ttFamilyTassHTML(row));
     // Species TASS / Genus TASS: same gradient styling as TASS Score,
     // 2-dp, so parent confidence is legible alongside the strain score.
     if (c === "Species TASS" || c === "Genus TASS") {
@@ -28027,13 +28286,13 @@ function populateTable() {
         nb = parseFloat(b[sc]);
       if (!isNaN(na) && !isNaN(nb)) return sortCol ? (sortAsc ? na - nb : nb - na) : nb - na;
       return sortAsc
-        ? String(a[sc] || "").localeCompare(String(b[sc] || ""))
-        : String(b[sc] || "").localeCompare(String(a[sc] || ""));
+        ? String(ttSortVal(a, sc) || "").localeCompare(String(ttSortVal(b, sc) || ""))
+        : String(ttSortVal(b, sc) || "").localeCompare(String(ttSortVal(a, sc) || ""));
     });
   } else if (sortCol) {
     fd = [...fd].sort((a, b) => {
-      const va = a[sortCol],
-        vb = b[sortCol];
+      const va = ttSortVal(a, sortCol),
+        vb = ttSortVal(b, sortCol);
       const na = parseFloat(va),
         nb = parseFloat(vb);
       if (!isNaN(na) && !isNaN(nb)) return sortAsc ? na - nb : nb - na;
@@ -30821,7 +31080,7 @@ function drawSummary() {
   if (tassCard) {
     let tassTip =
       `<b style="color:#90caf9">TASS Cutoff</b><br>` +
-      `<span style="color:#ccc;font-size:0.88em">Taxonomic Assignment Scoring System threshold.<br>` +
+      `<span style="color:#ccc;font-size:0.88em">Threat Agnostic Sentinel Surveillance (TASS) score cutoff.<br>` +
       `Detections below this score are hidden across all tabs.</span><br><br>`;
     if (_typeVals && _typeVals.length > 0) {
       tassTip +=
@@ -30881,14 +31140,16 @@ const _SUM_COLS = [
     key: "Detected Organism",
     label: "Organism",
     align: "left",
-    tip: "<b>Organism</b><br>Detected organism name for this row at the current view level (Strain/Species/Genus).<br><br><span style='color:#ccc'>Includes badges for risk/level/rescue context. Click row to pin for comparison.</span>",
+    tip: "<b>Organism</b><br>Detected organism name for this row at the current view level (Strain/Species/Genus).<br><br><span style='color:#ccc'>Includes badges for risk/level/rescue context. Click row to pin for comparison.<br>Grey line: the organism's other name (scientific or common, from NCBI Taxonomy) when it has one. Choose which comes first under <b>Names</b> above the table.</span>",
   },
   {
     key: "TASS Score",
     label: "TASS",
     align: "right",
     num: true,
-    tip: "<b>TASS Score</b><br>Taxonomic Assignment Scoring System confidence score for the row (higher is stronger evidence).<br><br><span style='color:#ccc'>This is the primary score used by the cutoff filter. Rows below cutoff are hidden unless rescued by rollup logic or VF/AMR exceptions. For region-masked samples this is the masked score; hover a value to see the TASS before masking.</span>",
+    tip:
+      TT_TASS_TIP +
+      "<br><br><span style='color:#ccc'>This is the primary score used by the cutoff filter. Rows below cutoff are hidden unless rescued by rollup logic or VF/AMR exceptions. For region-masked samples this is the masked score; hover a value to see the TASS before masking.</span>",
   },
   {
     key: "_spark",
@@ -31149,6 +31410,7 @@ function _summaryRescueTipHTML(row) {
 }
 
 function _renderSummaryTable(fd) {
+  if (typeof ttOrganismNames !== "undefined") ttOrganismNames.sync(); // uploads can bring names
   const wrap = document.getElementById("summary-top-wrap");
   // Append faded below-cutoff rows that carry VF/AMR hits (toggle-gated).
   const _belowExtra = _belowCutoffExtraRows();
@@ -31234,7 +31496,7 @@ function _renderSummaryTable(fd) {
       const d = num(a[col]) - num(b[col]);
       return _sumSortAsc ? d : -d;
     }
-    const d = String(a[col] || "").localeCompare(String(b[col] || ""));
+    const d = String(ttSortVal(a, col) || "").localeCompare(String(ttSortVal(b, col) || ""));
     return _sumSortAsc ? d : -d;
   };
   const _sumGrpIdx = _sampleOrGroupIndexMap();
@@ -31359,7 +31621,7 @@ function _renderSummaryTable(fd) {
       `<td style="position:relative;padding-right:70px;padding-left:4px;white-space:nowrap;overflow:hidden;">` +
       `<span style="display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;max-width:100%">${ttFamilyIndentHTML(
         r,
-      )}${_orgBadges(r)}<i>${r["Detected Organism"] || ""}</i>${ttRefStrainHTML(r)}${_ncbiLink(r)}${_oflagBadge}${
+      )}${_orgBadges(r)}<i>${ttOrgMainHTML(r)}</i>${ttRefStrainHTML(r)}${_ncbiLink(r)}${_oflagBadge}${
         typeof ttHopBadgesHTML === "function" ? ttHopBadgesHTML(r) : ""
       }${typeof ttCtBadgeHTML === "function" ? ttCtBadgeHTML(r) : ""}${
         typeof ttPosCtlBadgeHTML === "function" ? ttPosCtlBadgeHTML(r) : ""
@@ -31371,7 +31633,7 @@ function _renderSummaryTable(fd) {
         typeof insilicoBadgeHTML === "function" ? insilicoBadgeHTML(r) : ""
       }</span>` +
       // Star sits inline, right after the organism text.
-      `${_watchStarHTML(r, true, null, true)}` +
+      `${_watchStarHTML(r, true, null, true)}${ttOrgAltHTML(r)}` +
       // Right-anchored group: level badge (flush right), then the pin hint
       // which only appears on hover/pin and shifts the badge left.
       `<span style="position:absolute;right:6px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;white-space:nowrap;">${
@@ -31406,7 +31668,7 @@ function _renderSummaryTable(fd) {
           `<td style="text-align:right;white-space:nowrap"${_mt ? ` title="${_esc(_mt)}"` : ""}>` +
           `${num(r["TASS Score"]).toFixed(1)}${
             typeof ttMaskCmpInlineHTML === "function" ? ttMaskCmpInlineHTML(r) : ""
-          }${typeof ttAdaptInlineHTML === "function" ? ttAdaptInlineHTML(r) : ""}</td>`
+          }${typeof ttAdaptInlineHTML === "function" ? ttAdaptInlineHTML(r) : ""}${ttFamilyTassHTML(r)}</td>`
         );
       })() +
       (_visSumCols.some((c) => c.key === "_spark")
@@ -40295,6 +40557,8 @@ function _initMaskPopover(pill) {
       ...(org.reference_strain && !(org.members && org.members.length)
         ? { "Reference Strain": String(org.reference_strain) }
         : {}),
+      ...(org.scientific_name ? { "Scientific Name": String(org.scientific_name) } : {}),
+      ...(org.common_name ? { "Common Name": String(org.common_name) } : {}),
       ...(org.index_hop_source && typeof _ttHopSourceCols === "function" ? _ttHopSourceCols(org.index_hop_source) : {}),
     };
   }
@@ -42229,6 +42493,9 @@ function __ttRunInit() {
       if (typeof ttCollapseStrains !== "undefined") app.collapseStrains = ttCollapseStrains.get();
     } catch (e) {}
     try {
+      if (typeof ttOrganismNames !== "undefined") app.organismNames = ttOrganismNames.get();
+    } catch (e) {}
+    try {
       app.sortCol = sortCol;
       app.sortAsc = sortAsc;
     } catch (e) {}
@@ -42323,6 +42590,9 @@ function __ttRunInit() {
       // false = no redraw here: the restore draws everything once at the end.
       if (typeof ttCollapseStrains !== "undefined" && typeof app.collapseStrains === "boolean")
         ttCollapseStrains.set(app.collapseStrains, false);
+    } catch (e) {}
+    try {
+      if (typeof ttOrganismNames !== "undefined") ttOrganismNames.set(app.organismNames, false);
     } catch (e) {}
     // Restore before the first redraw so the map draws with group colours on
     // the very first paint rather than flashing per-sample colours first.
@@ -80280,6 +80550,50 @@ function ttImportConfirmState(name, boot) {
   });
   // Zones and rows stop the event before it gets here: still take the hint down.
   document.addEventListener("drop", hide, true);
+})();
+    </script>
+    <script>
+/* ═══════════════════════════════════════════════════════════════════════════
+       -  §  ORGANISM NAMES  (Summary → Detections and Table tabs)
+       -     "Names" menu: which form comes first (as listed / scientific /
+       -     common) and whether the other one is shown in grey below it.
+       -     ttOrgNames in 04_helpers.js picks the names. Display only: every
+       -     join, chart, filter setting and export keeps "Detected Organism".
+       -     Hidden when no row has a second form (no names.dmp in the run).
+═══════════════════════════════════════════════════════════════════════════ */
+const ttOrganismNames = (function () {
+  const KEY = "taxtriage:organismNames";
+  const get = () => ({ mode: ttNameMode, both: ttNameBoth });
+  function sync() {
+    const any = DATA.some((r) => r["Scientific Name"] || r["Common Name"]);
+    document.querySelectorAll(".tt-names").forEach((el) => (el.hidden = !any));
+    document.querySelectorAll("[data-name-mode]").forEach((el) => (el.value = ttNameMode));
+    document.querySelectorAll("[data-name-both]").forEach((el) => (el.checked = ttNameBoth));
+  }
+  function assign(v) {
+    if (v && ["listed", "scientific", "common"].includes(v.mode)) ttNameMode = v.mode;
+    if (v && typeof v.both === "boolean") ttNameBoth = v.both;
+  }
+  function set(v, draw) {
+    assign(v);
+    try {
+      localStorage.setItem(KEY, JSON.stringify(get()));
+    } catch (e) {}
+    sync();
+    if (draw === false) return;
+    if (typeof _renderSummaryTable === "function") _renderSummaryTable(filteredData());
+    if (typeof populateTable === "function") populateTable();
+  }
+  try {
+    assign(JSON.parse(localStorage.getItem(KEY)));
+  } catch (e) {}
+  sync();
+  document.addEventListener("change", (e) => {
+    if (!e.target.matches) return;
+    if (e.target.matches("[data-name-mode]")) set({ mode: e.target.value });
+    if (e.target.matches("[data-name-both]")) set({ both: e.target.checked });
+  });
+  return { get, set, sync };
 })();
     </script>
     <!-- Novelty floating cell tooltip — referenced by _novCellTip() -->
