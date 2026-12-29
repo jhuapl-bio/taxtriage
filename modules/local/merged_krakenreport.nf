@@ -1,5 +1,5 @@
 process MERGEDKRAKENREPORT {
-    label 'process_medium'
+    label 'process_single'
     tag 'MergeKrakenReportsAllSamples'
 
     conda (params.enable_conda ? "conda-forge::python=3.8.3" : null)

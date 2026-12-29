@@ -16,7 +16,7 @@
 // #
 process CREATE_COMPARISON_REPORT {
     tag "comparison_full_report"
-    label 'process_medium'
+    label 'process_single'
     publishDir "${params.outdir}/report", mode: 'copy'
 
     conda (params.enable_conda ? "bioconda::pysam" : null)

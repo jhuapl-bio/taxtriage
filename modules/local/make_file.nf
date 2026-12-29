@@ -15,7 +15,7 @@
 // # OR OTHER DEALINGS IN THE SOFTWARE.
 // #
 process MAKE_FILE {
-    label 'process_medium'
+    label 'process_single'
     tag "MakeFile"
 
     conda (params.enable_conda ? "conda-forge::python=3.8.3" : null)

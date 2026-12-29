@@ -16,7 +16,7 @@
 // #
 process ORGANISM_MERGE_REPORT {
     tag "$meta.id"
-    label 'process_medium'
+    label 'process_single'
     publishDir "${params.outdir}/report", mode: 'copy'
 
     conda (params.enable_conda ? "bioconda::pysam" : null)
