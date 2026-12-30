@@ -1298,7 +1298,7 @@ function _renderSummaryTable(fd) {
         Genus: ["#e8f5e9", "#2e7d32"],
       };
       const _ls = _lvlStyles[_vl] || ["#f5f5f5", "#555"];
-      _legendSimple.innerHTML = `<span style="display:inline-block;font-size:9px;font-weight:700;padding:0 4px;border-radius:3px;vertical-align:middle;line-height:1.5;background:${_ls[0]};color:${_ls[1]};border:1px solid ${_ls[1]}44">${_vl}</span> = taxonomic level of each row ·`;
+      _legendSimple.innerHTML = `<span style="display:inline-block;font-size:9px;font-weight:700;padding:0 4px;border-radius:3px;vertical-align:middle;line-height:1.5;background:${_ls[0]};color:${_ls[1]};border:1px solid ${_ls[1]}44">${_vl}</span> = taxonomic level of the row`;
     }
   }
   if (!fd.length) {
@@ -1463,7 +1463,7 @@ function _renderSummaryTable(fd) {
       `<td style="position:relative;padding-right:70px;padding-left:4px;white-space:nowrap;overflow:hidden;">` +
       `<span style="display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;max-width:100%">${ttFamilyIndentHTML(
         r,
-      )}${_orgBadges(r)}<i>${ttOrgMainHTML(r)}</i>${ttRefStrainHTML(r)}${ttOrgImageHTML(r)}${_ncbiLink(
+      )}${_orgBadges(r)}<i>${ttOrgMainHTML(r)}</i>${ttRefStrainHTML(r)}${ttTaxidHTML(r)}${ttOrgImageHTML(r)}${_ncbiLink(
         r,
       )}${_oflagBadge}${typeof ttHopBadgesHTML === "function" ? ttHopBadgesHTML(r) : ""}${
         typeof ttCtBadgeHTML === "function" ? ttCtBadgeHTML(r) : ""

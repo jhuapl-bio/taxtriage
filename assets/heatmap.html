@@ -387,133 +387,124 @@
                 </div>
               </div>
               <div id="sum-det-legend" class="sum-det-legend" hidden>
-                Organisms across the run (respects sidebar filters). Click a column header to sort · click a row to pin
-                for comparison.
-                <span style="color: #cc0000">●</span> = high-consequence pathogen ·
-                <span style="color: #1565c0; font-weight: 600">Ⓓ</span>/<span style="color: #6a1b9a; font-weight: 600"
-                  >Ⓡ</span
-                >
-                = DNA / RNA ·
-                <span id="sum-ct-legend" hidden
-                  ><span class="ct-mark" aria-hidden="true"><i class="fas fa-right-left"></i> crossover?</span> /
-                  <span class="ct-mark ct-bg" aria-hidden="true"><i class="fas fa-flask"></i> background?</span> =
-                  possible crossover from another sample / background also in the negative control ·
-                  <i class="fas fa-arrow-right-from-bracket ct-src-mark" aria-hidden="true"></i> = possible source ·
-                  hover for details ·
-                </span>
-                <span id="sum-hop-legend" hidden
-                  ><i class="fas fa-shuffle hop-sus-mark" aria-hidden="true"></i> = possible index hop (reads may have
-                  come from another sample in the lane) · <i class="fas fa-share hop-src-mark" aria-hidden="true"></i> =
-                  possible source of hopped reads · hover the icons for details ·
-                </span>
-                <span id="sum-pc-legend" hidden data-pc-tip="legend" style="cursor: help"
-                  ><span class="pc-mark pc-pass">PC✓</span> / <span class="pc-mark pc-below">PC✓</span> /
-                  <span class="pc-mark pc-absent">PC–</span> = also in the positive control (passing / not passing
-                  there) / not in it · hover for details ·
-                </span>
-                <span id="sum-level-legend-rollup">
-                  <span
-                    style="
-                      display: inline-block;
-                      font-size: 9px;
-                      font-weight: 700;
-                      padding: 0 4px;
-                      border-radius: 3px;
-                      vertical-align: middle;
-                      line-height: 1.5;
-                      background: #e3f2fd;
-                      color: #1565c0;
-                      border: 1px solid #1565c044;
-                    "
-                    >Strain</span
-                  >
-                  <span
-                    style="
-                      display: inline-block;
-                      font-size: 9px;
-                      font-weight: 700;
-                      padding: 0 4px;
-                      border-radius: 3px;
-                      vertical-align: middle;
-                      line-height: 1.5;
-                      background: #f3e5f5;
-                      color: #6a1b9a;
-                      border: 1px solid #6a1b9a44;
-                    "
-                    >Species</span
-                  >
-                  <span
-                    style="
-                      display: inline-block;
-                      font-size: 9px;
-                      font-weight: 700;
-                      padding: 0 4px;
-                      border-radius: 3px;
-                      vertical-align: middle;
-                      line-height: 1.5;
-                      background: #e8f5e9;
-                      color: #2e7d32;
-                      border: 1px solid #2e7d3244;
-                    "
-                    >Genus</span
-                  >
-                  = taxonomic level of each row ·
-                </span>
-                <span id="sum-level-legend-simple" style="display: none"></span>
-                hover the <i class="fas fa-chart-column" style="color: #4dabf7"></i> spark for a coverage-depth
-                preview<span id="sum-rollup-hint" style="display: none">
-                  ·
-                  <span
-                    class="rescue-tag"
-                    style="
-                      display: inline-block;
-                      font-size: 9px;
-                      font-weight: 700;
-                      padding: 0 4px;
-                      border-radius: 3px;
-                      vertical-align: middle;
-                      line-height: 1.5;
-                      background: #ffe0b2;
-                      color: #c2410c;
-                    "
-                    >↑ species</span
-                  >
-                  /
-                  <span
-                    class="rescue-tag"
-                    style="
-                      display: inline-block;
-                      font-size: 9px;
-                      font-weight: 700;
-                      padding: 0 4px;
-                      border-radius: 3px;
-                      vertical-align: middle;
-                      line-height: 1.5;
-                      background: #ffe0b2;
-                      color: #c2410c;
-                    "
-                    >↑ genus</span
-                  >
-                  = strain below TASS cutoff, kept by parent roll-up</span
-                >.
-                <span id="sum-below-cutoff-legend" style="display: none">
-                  <span class="below-cutoff-badge">↓ below cutoff</span>
-                  = below TASS cutoff but shown because VF/AMR genes were detected for its genus in-sample ·
-                </span>
-                <span class="tag-key-extra">
-                  <span class="tt-oflag-badge">QC</span> = organism QC flag ·
-                  <span class="subthr-aligned-badge">sub-threshold</span> /
-                  <span class="novelty-noalign-badge">novelty</span> = below the cutoff with aligned reads / novelty hit
-                  without alignment ·
-                </span>
-                <span id="sum-novelty-only-legend" style="display: none">
-                  <span style="border-left: 3px solid #3949ab; padding-left: 4px">blue row</span>
-                  = no passing detections, but novelty genus evidence exists for the sample
-                </span>
-                <span id="sum-level-legend-simple">
-                  <i class="fas fa-star" style="color: #f59f00"></i>
-                  Click to target an organism for follow-up across tabs.
-                </span>
+                <!-- One titled section per topic, one entry per line. A section whose entries are all hidden hides itself
+     (.det-leg-sec in main.css). 50_hmp_outliers.js adds the HMP section. -->
+                <div class="det-leg-sec">
+                  <b>Using the table</b>
+                  <ul>
+                    <li>Lists the organisms found across the run; it follows the sidebar filters.</li>
+                    <li>Click a column header to sort.</li>
+                    <li>Click a row to pin it for comparison.</li>
+                    <li>
+                      Hover the <i class="fas fa-chart-column" style="color: #4dabf7"></i> spark for a coverage-depth
+                      preview.
+                    </li>
+                    <li>
+                      Click the <i class="fas fa-star" style="color: #f59f00"></i> star to target an organism for
+                      follow-up across tabs.
+                    </li>
+                  </ul>
+                </div>
+                <div class="det-leg-sec">
+                  <b>Organism</b>
+                  <ul>
+                    <li><span style="color: #cc0000">●</span> = high-consequence pathogen</li>
+                    <li>
+                      <span style="color: #1565c0; font-weight: 600">Ⓓ</span> /
+                      <span style="color: #6a1b9a; font-weight: 600">Ⓡ</span> = DNA / RNA
+                    </li>
+                    <li><span class="org-taxid" style="margin-left: 0">562</span> = NCBI taxid of the row</li>
+                    <li id="sum-level-legend-rollup">
+                      <span
+                        class="det-leg-badge"
+                        style="background: #e3f2fd; color: #1565c0; border: 1px solid #1565c044"
+                        >Strain</span
+                      >
+                      <span
+                        class="det-leg-badge"
+                        style="background: #f3e5f5; color: #6a1b9a; border: 1px solid #6a1b9a44"
+                        >Species</span
+                      >
+                      <span
+                        class="det-leg-badge"
+                        style="background: #e8f5e9; color: #2e7d32; border: 1px solid #2e7d3244"
+                        >Genus</span
+                      >
+                      = taxonomic level of the row
+                    </li>
+                    <li id="sum-level-legend-simple" style="display: none"></li>
+                    <li class="tag-key-extra"><span class="tt-oflag-badge">QC</span> = organism QC flag</li>
+                  </ul>
+                </div>
+                <div class="det-leg-sec">
+                  <b>Shown although below the cutoff</b>
+                  <ul>
+                    <li id="sum-rollup-hint" style="display: none">
+                      <span class="rescue-tag det-leg-badge" style="background: #ffe0b2; color: #c2410c"
+                        >↑ species</span
+                      >
+                      /
+                      <span class="rescue-tag det-leg-badge" style="background: #ffe0b2; color: #c2410c">↑ genus</span>
+                      = strain below the TASS cutoff, kept by its parent's roll-up
+                    </li>
+                    <li id="sum-below-cutoff-legend" style="display: none">
+                      <span class="below-cutoff-badge">↓ below cutoff</span> = VF/AMR genes were detected for its genus
+                      in the sample
+                    </li>
+                    <li class="tag-key-extra">
+                      <span class="subthr-aligned-badge">sub-threshold</span> = has aligned reads
+                    </li>
+                    <li class="tag-key-extra">
+                      <span class="novelty-noalign-badge">novelty</span> = novelty hit without alignment
+                    </li>
+                    <li id="sum-novelty-only-legend" style="display: none">
+                      <span style="border-left: 3px solid #3949ab; padding-left: 4px">blue row</span> = no passing
+                      detections, but novelty genus evidence exists for the sample
+                    </li>
+                  </ul>
+                </div>
+                <div class="det-leg-sec">
+                  <b>Compared with controls and other samples</b>
+                  <ul>
+                    <li id="sum-pc-legend" hidden data-pc-tip="legend" style="cursor: help">
+                      Positive control (hover for details)
+                      <ul>
+                        <li><span class="pc-mark pc-pass">PC✓</span> = in the control and passing there</li>
+                        <li><span class="pc-mark pc-below">PC✓</span> = in the control, not passing there</li>
+                        <li><span class="pc-mark pc-absent">PC–</span> = not in the control</li>
+                      </ul>
+                    </li>
+                    <li id="sum-ct-legend" hidden>
+                      Crossover check (hover a mark for details)
+                      <ul>
+                        <li>
+                          <span class="ct-mark"><i class="fas fa-right-left"></i> crossover?</span> = possible crossover
+                          from another sample
+                        </li>
+                        <li>
+                          <span class="ct-mark ct-bg"><i class="fas fa-flask"></i> background?</span> = background, also
+                          in the negative control
+                        </li>
+                        <li>
+                          <i class="fas fa-arrow-right-from-bracket ct-src-mark" aria-hidden="true"></i> = possible
+                          source
+                        </li>
+                      </ul>
+                    </li>
+                    <li id="sum-hop-legend" hidden>
+                      Index hopping (hover an icon for details)
+                      <ul>
+                        <li>
+                          <i class="fas fa-shuffle hop-sus-mark" aria-hidden="true"></i> = possible index hop: reads may
+                          have come from another sample in the lane
+                        </li>
+                        <li>
+                          <i class="fas fa-share hop-src-mark" aria-hidden="true"></i> = possible source of hopped reads
+                        </li>
+                      </ul>
+                    </li>
+                  </ul>
+                </div>
               </div>
               <div class="summary-tbl-toolbar">
                 <span

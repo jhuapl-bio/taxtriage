@@ -421,22 +421,25 @@ function ttHmpMountControls() {
       _hmpRefresh();
     });
   });
-  // Legend entry next to the summary table's other badge explanations.
-  const leg = document.getElementById("sum-level-legend-rollup");
+  // Its own section in the Detections legend.
+  const leg = document.getElementById("sum-det-legend");
   if (leg && !document.getElementById("sum-hmp-legend")) {
     const N = TT_HMP && TT_HMP.sites ? Object.entries(TT_HMP.sites) : [];
     const ref = N.length
-      ? ` Reference: ${N.map(([s, n]) => `${Number(n).toLocaleString()} healthy ${_hmpEsc(s)}`).join(
+      ? `<li>Reference: ${N.map(([s, n]) => `${Number(n).toLocaleString()} healthy ${_hmpEsc(s)}`).join(
           ", ",
-        )} samples (HMP).`
+        )} samples (HMP)</li>`
       : "";
-    leg.parentElement.insertAdjacentHTML(
+    leg.insertAdjacentHTML(
       "beforeend",
-      ` <span id="sum-hmp-legend"><span class="hmp-mark">◆<small> n (p%)</small>◆</span> = abundance within the ` +
-        `healthy (HMP) range for the body site (z &lt; threshold): faded, n healthy reference samples carried it ` +
-        `(p% of all samples for the site). The <b>Healthy (HMP)</b> column plots the healthy range ` +
-        `(5–95% / IQR / median) against this sample's abundance (dot); <b style="color:#c92a2a">sterile site</b> = blood/CSF-type sample, ` +
-        `where no organism is expected in health.${ref}</span>`,
+      `<div class="det-leg-sec" id="sum-hmp-legend"><b>Healthy range (HMP)</b><ul>` +
+        `<li><span class="hmp-mark">◆<small> n (p%)</small>◆</span> = abundance within the healthy range for the body ` +
+        `site (z &lt; threshold); the row is faded<ul>` +
+        `<li>n = healthy reference samples that carried it</li>` +
+        `<li>p% = their share of all samples for the site</li></ul></li>` +
+        `<li><b>Healthy (HMP)</b> column = the healthy range (5–95% / IQR / median) against this sample's abundance (dot)</li>` +
+        `<li><b style="color:#c92a2a">sterile site</b> = blood/CSF-type sample, where no organism is expected in health</li>` +
+        `${ref}</ul></div>`,
     );
   }
 }

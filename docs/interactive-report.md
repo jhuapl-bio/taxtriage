@@ -320,6 +320,7 @@ restores it. **Admin → Report config** exports the current order as `tabs.orde
 
 - **Group by Sample** is on by default; rows sort by sample, then by TASS descending within each group.
 - Each sample's title row shows its **total reads**, the share that is **classified** and **unclassified**, and its **share of all reads in the report**. _Classified_ means aligned to an organism's reference, as in the _% Classified_ card. The numbers describe the whole sample, so filters and cutoffs do not change them (the card follows the filters). "All reads" is the _Total Reads_ card: every sample, including hidden ones and controls. A sample without an input read count shows none of this. Hover for the counts.
+- The small grey number after an organism name in Summary → Detections is the row's own **NCBI taxid** (strain, species or genus).
 - Each organism links out to the **NCBI Taxonomy browser** (icon on the organism name in the Summary tab; the Taxonomic ID is linkified in the Table tab).
 - **Sample Type** is its own column (no longer folded into the keyword chips).
 - The **sparkline** in each row draws the genome per-position coverage profile; clicking it jumps to the Histogram tab pre-filtered to that organism + sample, and hovering previews coverage across positions.

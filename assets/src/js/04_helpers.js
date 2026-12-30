@@ -288,6 +288,15 @@ function ttOrgAltHTML(r) {
   const tip = also ? `title="" data-fam-tip="${ttAttrEsc(ttOrgNamesTip(r))}"` : `title="${TT_NAME_KINDS[n.altKind]}"`;
   return `<span class="org-alt${_ttFamChildren.has(r) ? " org-alt-kid" : ""}" ${tip}>${alt}${also}</span>`;
 }
+/** The row's own taxid (strain, species or genus) in small grey text. */
+function ttTaxidHTML(r) {
+  const id = String(r["Taxonomic ID #"] || "").trim();
+  return id
+    ? ` <span class="org-taxid" title="NCBI taxid of this ${ttAttrEsc(
+        (r["Level"] || "Strain").toLowerCase(),
+      )}-level row">${ttAttrEsc(id)}</span>`
+    : "";
+}
 /** Value to sort a column by: the organism column sorts by the name on screen. */
 function ttSortVal(r, col) {
   return col === "Detected Organism" ? ttOrgNames(r).main : r[col];

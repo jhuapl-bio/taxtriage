@@ -1128,9 +1128,12 @@ function _tableToRows(table) {
       cells
         .filter((c) => getComputedStyle(c).display !== "none")
         .map((c) => {
-          // A sample's group row exports as its name, without the read counts beside it.
-          const stats = c.querySelector(".grp-stats");
-          return (stats ? c.innerText.replace(stats.innerText, "") : c.innerText).replace(/\s+/g, " ").trim();
+          // Names export on their own: no read counts (sample rows) or taxid (organism rows) beside them.
+          const extra = [...c.querySelectorAll(".grp-stats, .org-taxid")];
+          extra.forEach((e) => (e.style.display = "none"));
+          const text = c.innerText.replace(/\s+/g, " ").trim();
+          extra.forEach((e) => (e.style.display = ""));
+          return text;
         }),
     );
   });

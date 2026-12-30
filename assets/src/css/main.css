@@ -8447,8 +8447,51 @@ body.report-pdf-printing #tt-admin-overlay {
 .sum-det-legend {
   margin: 0 0 0.45em;
   font-size: 0.75rem;
-  line-height: 1.45;
+  line-height: 1.5;
   color: #6c757d;
+}
+/* Sections flow into as many columns as fit; one entry per line. */
+.sum-det-legend:not([hidden]) {
+  columns: 340px;
+  column-gap: 2em;
+  padding: 0.5em 0.8em;
+  border: 1px solid #e2ebf5;
+  border-radius: 6px;
+  background: #fbfdff;
+}
+.det-leg-sec {
+  break-inside: avoid;
+  padding-bottom: 0.55em;
+}
+.det-leg-sec > b {
+  color: #37474f;
+}
+.det-leg-sec ul {
+  margin: 0;
+  padding-left: 0.9em;
+  list-style: none;
+}
+/* Wrapped lines hang under their entry; badges and icons must not inherit that. */
+.det-leg-sec li * {
+  text-indent: 0;
+}
+.det-leg-sec li {
+  padding-left: 0.9em;
+  text-indent: -0.9em;
+}
+.det-leg-badge {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+/* No entry to show -> no title (tag entries are hidden with Tags: Text). */
+.det-leg-sec:not(:has(> ul > li:not([hidden], [style*="display: none"]))),
+body:not(.tt-tags-shape) .det-leg-sec:not(:has(> ul > li:not([hidden], [style*="display: none"], .tag-key-extra))) {
+  display: none;
 }
 #sum-det-legend-btn {
   margin-left: 0.4em;
@@ -8552,6 +8595,13 @@ body.report-pdf-printing #tt-admin-overlay {
 }
 .org-alt-kid {
   padding-left: 30px;
+}
+/* taxid after the organism name (Detections) */
+.org-taxid {
+  margin-left: 0.2em;
+  color: #6b7785;
+  font-size: 0.8em;
+  font-weight: 400;
 }
 .org-more {
   color: #1565c0;
