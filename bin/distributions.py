@@ -1,7 +1,5 @@
 import pandas as pd
 import numpy as np
-import seaborn as sns
-import matplotlib.pyplot as plt
 from io import BytesIO
 import math
 def body_site_map(x):
@@ -44,7 +42,6 @@ def import_distributions(
     # Load the full dataset for comparison
     #if distribution_data is a .gz file, decompress otherwise read as is
     stats_dict_new = {}
-    saved_amts = []
     if distribution_data.endswith('.gz'):
         stats_dict = pd.read_csv(distribution_data, sep='\t', compression='gzip').to_dict(orient='records')
     else:
@@ -57,23 +54,10 @@ def import_distributions(
             if value['body_site'] not in site_counts:
                 site_counts[value['body_site']] = value['site_count']
 
-            if value['rank'] == "species" or value['rank'] == "subspecies":
-                vals ={
-                    'site_counts': value['site_count'],
-                    'body_site':value['body_site'],
-                    'number_samples': (len(value['abundances'].split(","))),
-                    'name': value['name'],
-                    "rank": value['rank'],
-                    "proportion total": (len(value['abundances'].split(","))) / value['site_count']
-                }
-                saved_amts.append(vals)
-
             if 'body_site' in value and value['body_site'] in body_sites:
                 stats_dict_new[(value[column_id], value['body_site'])] = value
     else:
         stats_dict_new = {(x[column_id], body_site_map(x['body_site'])): x for x in stats_dict}
-    # Sort the saved_amts list of dicts on the "number_samples" key
-    saved_amts = sorted(saved_amts, key=lambda x: x['proportion total'], reverse=False)
 
 
     for key in stats_dict_new:
@@ -84,6 +68,9 @@ def import_distributions(
     return stats_dict_new, site_counts
 
 def make_vplot(taxid, stats, column, result_df, percentile_column =None):
+    import seaborn as sns
+    import matplotlib.pyplot as plt
+
     # Calculate the standard deviation and mean
     std_dev = stats['std']
     mean = stats['mean']
