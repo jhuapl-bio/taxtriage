@@ -1,5 +1,5 @@
 process MAP_TAXID_ASSEMBLY {
-    label 'process_medium'
+    label 'process_single'
     tag "$meta.id"
 
     // The NCBI backup lookup hits E-utilities, which rate limits per IP

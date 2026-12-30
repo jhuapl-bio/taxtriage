@@ -1,5 +1,6 @@
 process GENERATE_SAMPLESHEET {
     tag "generate_temp_samplesheet"
+    label 'process_single'
     conda (params.enable_conda ? "conda-forge::python=3.8.3" : null)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
         'docker://quay.io/jhuaplbio/taxtriage_confidence:2.3' :

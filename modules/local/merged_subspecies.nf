@@ -1,5 +1,5 @@
 process MERGEDSUBSPECIES {
-    label 'process_medium'
+    label 'process_single'
     tag "MergeTopSpeciesAllSamples"
 
     conda (params.enable_conda ? "conda-forge::python=3.8.3" : null)

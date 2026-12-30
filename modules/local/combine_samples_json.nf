@@ -33,7 +33,7 @@
  */
 process COMBINE_SAMPLES_JSON {
     tag "all_samples_combined"
-    label 'process_low'
+    label 'process_single'
     publishDir "${params.outdir}/report", mode: 'copy'
 
     conda (params.enable_conda ? "conda-forge::python" : null)
