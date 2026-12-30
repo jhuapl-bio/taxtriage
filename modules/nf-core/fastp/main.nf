@@ -28,6 +28,8 @@ process FASTP {
     script:
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
+    def comp_arg = (!params.save_output_fastqs && !(args =~ /(^|\s)(-z|--compression)(\s|=|$)/)) ? '-z 1' : ''
+    def gzip_level = params.save_output_fastqs ? '' : '-1'
     def adapter_list = adapter_fasta ? "--adapter_fasta ${adapter_fasta}" : ""
     def fail_fastq = save_trimmed_fail && meta.single_end ? "--failed_out ${prefix}.fail.fastq.gz" : save_trimmed_fail && !meta.single_end ? "--failed_out ${prefix}.paired.fail.fastq.gz --unpaired1 ${prefix}_R1.fail.fastq.gz --unpaired2 ${prefix}_R2.fail.fastq.gz" : ''
     def out_fq1 = discard_trimmed_pass ?: ( meta.single_end ? "--out1 ${prefix}.fastp.fastq.gz" : "--out1 ${prefix}_R1.fastp.fastq.gz" )
@@ -46,9 +48,10 @@ process FASTP {
             --html ${prefix}.fastp.html \\
             $adapter_list \\
             $fail_fastq \\
+            $comp_arg \\
             $args \\
             2>| >(tee ${prefix}.fastp.log >&2) \\
-        | gzip -c > ${prefix}.fastp.fastq.gz
+        | gzip ${gzip_level} -c >| ${prefix}.fastp.fastq.gz
         """
     } else if (meta.single_end) {
         """
@@ -62,6 +65,7 @@ process FASTP {
             --html ${prefix}.fastp.html \\
             $adapter_list \\
             $fail_fastq \\
+            $comp_arg \\
             $args \\
             2>| >(tee ${prefix}.fastp.log >&2)
         """
@@ -82,6 +86,7 @@ process FASTP {
             $merge_fastq \\
             --thread $task.cpus \\
             --detect_adapter_for_pe \\
+            $comp_arg \\
             $args \\
             2>| >(tee ${prefix}.fastp.log >&2)
         """
