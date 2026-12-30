@@ -352,15 +352,14 @@ function _drawExploreChord(fd) {
   });
 
   const wrapW = wrap.clientWidth || 360;
-  const SIZE = Math.max(280, Math.min(520, Math.floor(wrapW * 0.92)));
-  const padX = 80;
-  const padY = 30;
-  const SVGW = Math.max(wrapW, SIZE + padX * 2);
-  const SVGH = SIZE + padY * 2;
+  const padX = 80; // arc labels left and right
+  const padY = 26; // and above / below
+  const R = Math.max(95, Math.min(180, wrapW / 2 - padX));
+  const SVGW = Math.max(wrapW, (R + padX) * 2);
+  const SVGH = (R + padY) * 2;
   const cx = SVGW / 2;
   const cy = SVGH / 2;
-  const R = SIZE * 0.34;
-  const innerR = SIZE * 0.28;
+  const innerR = R * 0.82;
   const pal20 = [
     "#4e79a7",
     "#f28e2b",
@@ -536,7 +535,7 @@ function _drawExploreChord(fd) {
   // Legend
   if (legWrap) {
     const legBox = document.createElement("div");
-    legBox.style.cssText = "display:flex;gap:1em;align-items:flex-start";
+    legBox.style.cssText = "display:flex;flex-direction:column;gap:.7em";
 
     const mkCol = (title) => {
       const col = document.createElement("div");
@@ -550,8 +549,6 @@ function _drawExploreChord(fd) {
 
     const sampleCol = mkCol("Samples");
     const groupCol = mkCol(groupBy === "genus" ? "Genera" : "Categories");
-    groupCol.style.borderLeft = "1px solid #e5e7eb";
-    groupCol.style.paddingLeft = "0.8em";
 
     function addLegItem(col, name, idx) {
       const div = document.createElement("div");
@@ -590,11 +587,12 @@ function _drawExploreRadar(fd) {
   const axes = ["TASS Score", "Breadth %", "Mean Depth", "Minhash Score", "# Reads Aligned"];
   const labels = ["TASS Score", "Coverage", "Mean Depth", "Minhash", "Reads"];
   const wrapW = wrap.clientWidth || 280;
-  const SIZE = Math.max(240, Math.min(420, Math.floor(wrapW * 0.9)));
-  const SVGW = Math.max(wrapW, SIZE);
+  const R = Math.max(90, Math.min(165, wrapW / 2 - 50));
+  const SVGW = Math.max(wrapW, (R + 50) * 2);
   const cx = SVGW / 2,
-    cy = SIZE / 2,
-    R = SIZE * 0.36;
+    cy = R + 26; // room for the top label
+  // The pentagon ends above the full circle: 0.81 R below the centre.
+  const SVGH = Math.ceil(cy + R * 0.81 + 24);
 
   // Get top organisms by TASS Score
   const orgs = [...new Set(fd.map((r) => r["Detected Organism"] || ""))].filter(Boolean);
@@ -634,7 +632,7 @@ function _drawExploreRadar(fd) {
     .select(wrap)
     .append("svg")
     .attr("width", SVGW)
-    .attr("height", SIZE)
+    .attr("height", SVGH)
     .style("display", "block")
     .style("margin", "0 auto");
   const n = axes.length;
@@ -764,7 +762,9 @@ function _drawExploreLollipop(fd) {
     .sort((a, b) => b.val - a.val)
     .slice(0, 25);
 
-  const mL = Math.max(120, orgs.reduce((m, o) => Math.max(m, o.length), 0) * 5.5 + 10);
+  // Long names are shortened (full name on hover) so they do not squeeze the plot.
+  const shortOrg = (o) => (o.length > 42 ? o.slice(0, 41) + "…" : o);
+  const mL = Math.max(120, d3.max(orgVals, (d) => shortOrg(d.org).length) * 5.3 + 10);
   const mT = 10,
     mR = 40,
     mB = 30,
@@ -783,7 +783,12 @@ function _drawExploreLollipop(fd) {
   const svg = d3.select(wrap).append("svg").attr("width", W).attr("height", H);
   const g = svg.append("g").attr("transform", `translate(${mL},${mT})`);
 
-  g.append("g").call(d3.axisLeft(yS).tickSize(0)).select(".domain").remove();
+  const yAxisG = g.append("g").call(d3.axisLeft(yS).tickSize(0).tickFormat(shortOrg));
+  yAxisG.select(".domain").remove();
+  yAxisG
+    .selectAll("text")
+    .append("title")
+    .text((o) => o);
   g.selectAll("text").style("font-size", "10px");
   g.append("g")
     .attr("transform", `translate(0,${H - mT - mB})`)
@@ -1012,14 +1017,16 @@ function _drawExploreCorrelogram(fd) {
 
   // Layout: square grid; size each cell so the whole thing fits the wrap.
   const wrapW = wrap.clientWidth || 700;
-  const labelW = 130; // left + top label gutter
-  const cellMax = 56;
-  const cell = Math.max(28, Math.min(cellMax, Math.floor((wrapW - labelW - 40) / M)));
-  const W = labelW + cell * M + 60; // +60 for the colour-key strip
-  const H = labelW + cell * M + 30;
+  const labelPx = Math.max(...metrics.map((m) => m.length)) * 6.2; // longest label
+  const labelW = Math.ceil(labelPx) + 12; // left gutter
+  const labelH = Math.ceil(labelPx * Math.sin((40 * Math.PI) / 180)) + 16; // top gutter (labels at 40°)
+  const cellMax = 70;
+  const cell = Math.max(28, Math.min(cellMax, Math.floor((wrapW - labelW - 64) / M)));
+  const W = labelW + cell * M + 64; // +64 for the colour-key strip
+  const H = labelH + cell * M + 8;
 
   const svg = d3.select(wrap).append("svg").attr("width", W).attr("height", H);
-  const gMat = svg.append("g").attr("transform", `translate(${labelW},${labelW})`);
+  const gMat = svg.append("g").attr("transform", `translate(${labelW},${labelH})`);
 
   // Diverging colour scale: r=-1 red → r=0 white → r=+1 blue.
   const color = d3.scaleLinear().domain([-1, 0, 1]).range(["#c0392b", "#ffffff", "#1f4e79"]).clamp(true);
@@ -1121,7 +1128,7 @@ function _drawExploreCorrelogram(fd) {
   // Row + column labels.
   svg
     .append("g")
-    .attr("transform", `translate(${labelW - 6},${labelW})`)
+    .attr("transform", `translate(${labelW - 6},${labelH})`)
     .selectAll("text")
     .data(metrics)
     .join("text")
@@ -1133,7 +1140,7 @@ function _drawExploreCorrelogram(fd) {
     .text((m) => m);
   svg
     .append("g")
-    .attr("transform", `translate(${labelW},${labelW - 6})`)
+    .attr("transform", `translate(${labelW},${labelH - 6})`)
     .selectAll("text")
     .data(metrics)
     .join("text")
@@ -1146,7 +1153,7 @@ function _drawExploreCorrelogram(fd) {
 
   // Color-key strip on the right (vertical, -1 → +1).
   const keyX = labelW + cell * M + 18;
-  const keyY = labelW;
+  const keyY = labelH;
   const keyH = cell * M;
   const keyW = 12;
   const grad = defs

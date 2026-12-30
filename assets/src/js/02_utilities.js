@@ -1125,7 +1125,13 @@ function _tableToRows(table) {
     const cells = Array.from(tr.children).filter((c) => c.matches("th,td"));
     if (!cells.length) return;
     rows.push(
-      cells.filter((c) => getComputedStyle(c).display !== "none").map((c) => c.innerText.replace(/\s+/g, " ").trim()),
+      cells
+        .filter((c) => getComputedStyle(c).display !== "none")
+        .map((c) => {
+          // A sample's group row exports as its name, without the read counts beside it.
+          const stats = c.querySelector(".grp-stats");
+          return (stats ? c.innerText.replace(stats.innerText, "") : c.innerText).replace(/\s+/g, " ").trim();
+        }),
     );
   });
   return rows;

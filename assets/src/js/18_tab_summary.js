@@ -1201,6 +1201,49 @@ function _summaryRescueTipHTML(row) {
   return html;
 }
 
+/** Share of `part` in `whole` as text; a small share is never rounded to 0 % or 100 %. */
+function _fmtShare(part, whole) {
+  const p = (part / whole) * 100;
+  if (p > 0 && p < 0.1) return "<0.1%";
+  if (p < 100 && p > 99.9) return ">99.9%";
+  return p === 0 || p === 100 ? `${p}%` : `${p.toFixed(1)}%`;
+}
+/** Read counts beside the sample name in a group row. Whole-sample numbers, so
+    they do not change with the filters. "Classified" = aligned to an organism, as
+    in the % Classified card; the last share uses the Total Reads card's number.
+    Empty when the sample has no input read count (e.g. a plain table upload). */
+function _sampleReadStatsHTML(sample, fd) {
+  const m = _summaryMetaFor(sample, fd);
+  const total = parseFloat(m.total_reads) || 0;
+  if (!total) return "";
+  const all = Object.values(SAMPLE_META || {}).reduce((s, x) => s + (parseFloat((x || {}).total_reads) || 0), 0);
+  const cls = parseFloat(m.total_organism_reads != null ? m.total_organism_reads : m.aligned_reads);
+  const known = !isNaN(cls);
+  const classified = Math.min(cls, total);
+  const line = (label, n, of) =>
+    `<tr><td style="padding:1px 12px 1px 0">${label}</td><td style="text-align:right">${_fmtInt(n)}</td>` +
+    `<td style="padding-left:10px;text-align:right;color:#90caf9">${of ? _fmtShare(n, of) : ""}</td></tr>`;
+  const tip =
+    `<b style="color:#90caf9">Reads in ${ttAttrEsc(sample)}</b><table class="fam-tass-tbl">` +
+    line("Total input reads", total) +
+    (known ? line("Classified", classified, total) + line("Unclassified", total - classified, total) : "") +
+    line("All reads in this report", all) +
+    `</table><div style="max-width:320px;color:#ccc;font-size:0.9em">Classified = aligned to an organism's reference. ` +
+    `Unclassified = every other input read, for example host or unknown. Whole sample: filters ` +
+    `and cutoffs do not change these numbers. "All reads" counts every sample in the report, hidden ones and ` +
+    `controls too.</div>`;
+  return (
+    `<span class="grp-stats" data-fam-tip="${ttAttrEsc(tip)}"><b>${_fmtInt(total)}</b> reads` +
+    (known
+      ? ` · <b>${_fmtShare(classified, total)}</b> classified · <b>${_fmtShare(
+          total - classified,
+          total,
+        )}</b> unclassified`
+      : "") +
+    ` · <b>${_fmtShare(total, all)}</b> of all reads in report</span>`
+  );
+}
+
 function _renderSummaryTable(fd) {
   if (typeof ttOrganismNames !== "undefined") ttOrganismNames.sync(); // uploads can bring names
   const wrap = document.getElementById("summary-top-wrap");
@@ -1346,7 +1389,12 @@ function _renderSummaryTable(fd) {
       const _flagSt = typeof ttFlagStateFor === "function" ? ttFlagStateFor(r) : null;
       const _flagCls =
         _flagSt && _flagSt.flagged ? " flagged-sample" + (_flagSt.hide ? " flag-hidden-sample" : "") : "";
-      html += `<tr class="grp-row${_flagCls}"><td colspan="${_visSumCols.length}"> <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${_grpSwatchColor};vertical-align:middle;margin:0 5px 1px 0;border:1px solid rgba(0,0,0,0.18);flex-shrink:0"></span>${lastSample}${_mergedBadge}${_flagBadge}</td></tr>`;
+      html += `<tr class="grp-row${_flagCls}"><td colspan="${
+        _visSumCols.length
+      }"> <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${_grpSwatchColor};vertical-align:middle;margin:0 5px 1px 0;border:1px solid rgba(0,0,0,0.18);flex-shrink:0"></span>${lastSample}${_mergedBadge}${_flagBadge}${_sampleReadStatsHTML(
+        lastSample,
+        fd,
+      )}</td></tr>`;
     }
     // VF/AMR-only indicator row (sample has no passing detections).
     if (r.__vfamrOnly) {
@@ -3654,7 +3702,10 @@ function _drawSummaryGenera(fd, samples) {
     mR = legendW + legendPad + 50; // +50 leaves ~42 px for value labels before the legend
   const H = Math.max(ordered.length * rowH + mT + mB, legendCtrlH + sampleList.length * legendRowH + mT + 10);
   const iW = Math.max(120, W - mL - mR);
-  const maxVisTotal = d3.max(ordered, (d) => visGenera[d[0]] || 0) || 1;
+  // Bar length = the visible samples stacked. Same as the total, except for TASS,
+  // where the total is the highest sample.
+  const _barLen = (info) => d3.sum(visibleSamples, (sn) => info.perSample[sn] || 0);
+  const maxVisTotal = d3.max(ordered, (d) => _barLen(d[1])) || 1;
   const x = d3.scaleLinear().domain([0, maxVisTotal]).range([0, iW]);
 
   const svg = d3.select(wrap).append("svg").attr("width", W).attr("height", H).attr("viewBox", `0 0 ${W} ${H}`);
@@ -3736,6 +3787,7 @@ function _drawSummaryGenera(fd, samples) {
             .text(_txt);
         }
       }
+      xacc += val;
     });
 
     // Per-genus total at the bar end — one per row, so these never overlap
@@ -3744,7 +3796,7 @@ function _drawSummaryGenera(fd, samples) {
     if (showValues) {
       const _visTotG = visGenera[genus] || 0;
       if (_visTotG > 0) {
-        const _tx = Math.min(x(_visTotG) + 6, iW + 44);
+        const _tx = Math.min(x(xacc) + 6, iW + 44);
         g.append("text")
           .attr("x", _tx)
           .attr("y", y + rowH / 2)

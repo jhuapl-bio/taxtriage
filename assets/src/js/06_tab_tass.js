@@ -41,16 +41,24 @@ function drawTassChart() {
     grouped[g][sp] = Math.max(grouped[g][sp] || 0, v);
   });
 
-  const marginL = 130,
-    marginT = 16,
+  const marginT = 16,
     marginR = 20;
   // Dynamic bottom margin: enough room for rotated (-35°) x-axis labels
   const _maxKeyLen = groupKeys.reduce((m, k) => Math.max(m, k.length), 0);
-  const marginB = Math.max(80, Math.min(260, Math.ceil(_maxKeyLen * 6.2 * Math.sin((35 * Math.PI) / 180)) + 30));
+  const _labelPx = (n) => n * 4.8; // width of an n-character tick label
+  const marginB = Math.max(40, Math.min(260, Math.ceil(_labelPx(_maxKeyLen) * Math.sin((35 * Math.PI) / 180)) + 20));
   const W = Math.max(600, wrap.clientWidth || 900);
-  const H = 420 + Math.max(0, marginB - 100); // grow SVG height with labels
+  // Left margin: the y axis, or the first label where it reaches further left.
+  const _slot = (W - 80) / groupKeys.length / 2;
+  const marginL = Math.max(
+    62,
+    ...groupKeys.map((k, i) =>
+      Math.min(200, Math.ceil(_labelPx(k.length) * Math.cos((35 * Math.PI) / 180) - _slot * (2 * i + 1)) + 8),
+    ),
+  );
+  const innerH = 310;
+  const H = innerH + marginT + marginB; // grows with the labels
   const innerW = W - marginL - marginR;
-  const innerH = H - marginT - marginB;
 
   const svg = d3.select(wrap).append("svg").attr("width", W).attr("height", H);
 
@@ -253,7 +261,7 @@ function drawTassChart() {
   // Y label
   svg
     .append("text")
-    .attr("transform", `translate(12,${H / 2}) rotate(-90)`)
+    .attr("transform", `translate(12,${marginT + innerH / 2}) rotate(-90)`)
     .attr("text-anchor", "middle")
     .attr("font-size", 12)
     .text("Max TASS Score");

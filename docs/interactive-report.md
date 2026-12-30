@@ -173,7 +173,7 @@ also mpox, …
 
 NCBI can list many **equivalent names** for one taxid. The row shows the first one after _also_, and an ellipsis (…) when there are more. Hover the grey line to see all names.
 
-- **Names** (above both tables) picks the form shown first: _As listed_ (default, the name used by the rest of the report), _Scientific first_, _Common first_ or _Equivalent first_ (the first equivalent name; hover it for the rest). Untick **Other names below** to hide the grey line.
+- **Names** (above both tables) picks the form shown first: _As listed_ (default, the name used by the rest of the report), _Scientific first_, _Common first_ or _Equivalent first_ (the first equivalent name; hover it for the rest). Untick **Other names** to hide the grey line.
 - An organism with only one form keeps it, whichever option is chosen. Names that differ only in capitals or punctuation count as one.
 - The common name is NCBI's GenBank common name if there is one, then the sheet's virus name if NCBI lists it for that taxid, then NCBI's other common names. Lab labels such as "CDC Enteric Group 75" are skipped. A strain does not take its species' common name.
 - If the sheet's name is neither NCBI's scientific nor its common name (often an older name), it stays first under _As listed_ with the scientific name below. A pair that does not belong together points to a wrong taxid in the sheet.
@@ -319,6 +319,7 @@ restores it. **Admin → Report config** exports the current order as `tabs.orde
 ### Summary tab details
 
 - **Group by Sample** is on by default; rows sort by sample, then by TASS descending within each group.
+- Each sample's title row shows its **total reads**, the share that is **classified** and **unclassified**, and its **share of all reads in the report**. _Classified_ means aligned to an organism's reference, as in the _% Classified_ card. The numbers describe the whole sample, so filters and cutoffs do not change them (the card follows the filters). "All reads" is the _Total Reads_ card: every sample, including hidden ones and controls. A sample without an input read count shows none of this. Hover for the counts.
 - Each organism links out to the **NCBI Taxonomy browser** (icon on the organism name in the Summary tab; the Taxonomic ID is linkified in the Table tab).
 - **Sample Type** is its own column (no longer folded into the keyword chips).
 - The **sparkline** in each row draws the genome per-position coverage profile; clicking it jumps to the Histogram tab pre-filtered to that organism + sample, and hovering previews coverage across positions.
@@ -331,7 +332,7 @@ The same outlier information the ODR PDF shows: each detection is compared with 
 - **z = (sample % reads − healthy mean %) / healthy sd %**. At or above the threshold (`--report_hmp_zscore`, default `2.0`, same as the PDF) the detection is **Elevated**; below it, it is **Within healthy range**: the row is faded and carries the PDF's grey `◆ n (p%) ◆` marker: _n_ healthy reference samples carried the organism, _p_% of all reference samples for the site. An organism never seen in healthy subjects at the site is **Absent in healthy** (`new`).
 - The Summary tab's **Healthy (HMP)** column plots the healthy range on a log scale (5–95 % whiskers, interquartile box, median tick) with this sample's abundance as a dot, plus the z-score; it sorts by z. Hover it (or the `◆` marker, or the Table tab's _HMP Status_ / _HMP Z-Score_ cells) for the full healthy distribution histogram, percentile and prevalence.
 - When a strain's own taxid has no healthy reference, it is compared at species level, using the species' abundance in that sample (the tooltip says so).
-- **Fade healthy-range (HMP)** and the **z <** box in the Summary and Table toolbars turn the fading off or change the threshold live.
+- **Fade healthy (HMP)** and the **z <** box in the Summary and Table toolbars turn the fading off or change the threshold live.
 - The Table tab and data exports carry the figures as columns: _HMP Status_, _HMP Z-Score_, _HMP Healthy Percentile_, _HMP Healthy Mean %_, _HMP Prevalence %_, _HMP Healthy Samples_, _HMP Reference Samples_, _HMP Body Site_.
 
 This is computed when the report is built and never changes TASS scores. Rebuilding a report by hand: `make_report.py ... --distributions assets/taxid_abundance_stats.hmp.tsv.gz`.

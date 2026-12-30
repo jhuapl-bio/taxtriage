@@ -4467,7 +4467,7 @@ def create_pdf_template(output_path, samples_dict, args):
         if _workflow_rev and str(_workflow_rev).upper() != "NA"
         else "Not specified / local build"
     )
-    
+
     cover_title_style = ParagraphStyle(
     'CoverTitle',
     parent=styles['Heading1'],
@@ -4519,7 +4519,7 @@ def create_pdf_template(output_path, samples_dict, args):
     # Force the legend / explanations onto the next page
     story.append(NextPageTemplate("Legend"))
     story.append(PageBreak())
-        
+
 
         # ── Footer: Color Key ─────────────────────────────────────────────────────
     story.append(Spacer(1, 0.05*inch))
@@ -4661,7 +4661,7 @@ def create_pdf_template(output_path, samples_dict, args):
             _hidden_note_style))
     story.append(Spacer(1, 0.15*inch))
 
-   
+
 # ── Footer: Column Explanations ───────────────────────────────────────────
     story.append(AnchorFlowable('column_explanations'))
     story.append(OutlineDest('outline_column_explanations', 'Column Explanations', level=0, closed=True, collector=outline_collector))
@@ -4801,7 +4801,7 @@ def create_pdf_template(output_path, samples_dict, args):
         ('TOPPADDING', (0, 0), (-1, -1), 6),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
     ]))
-    
+
     story.append(summary_tbl)
     story.append(NextPageTemplate("Body"))
     story.append(PageBreak())
@@ -4954,7 +4954,7 @@ def create_pdf_template(output_path, samples_dict, args):
         _sample_card.setStyle(TableStyle(_sample_card_style))
         story.append(KeepTogether([_sample_card,
                                    Spacer(1, 0.03*inch)]))
-       
+
         # ── Check if any qualifying strains have below-threshold zscore ───
         # If so, add a note explaining the diamond symbol and faded rows.
         _zt_note = args.zscore_threshold
@@ -5393,9 +5393,9 @@ def create_pdf_template(output_path, samples_dict, args):
             f"Detected strains below {_conf_desc}.", metadata_style))
         story.append(Spacer(1, 0.05*inch))
         story.append(create_low_confidence_table(
-            low_confidence_strains, 
-            small_style, 
-            show_k2_column, 
+            low_confidence_strains,
+            small_style,
+            show_k2_column,
             available_width,
             ))
         story.append(Spacer(1, 0.1*inch))

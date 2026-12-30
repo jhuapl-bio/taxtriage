@@ -692,6 +692,43 @@ label.upload-btn {
   margin-bottom: 1em;
   overflow: hidden;
 }
+/* Metrics tab: small plots two to a row, one on narrow screens. */
+.metrics-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr));
+  gap: 1em;
+  margin-bottom: 1em;
+}
+.metrics-pair > .chart-wrap {
+  min-width: 0;
+  margin-bottom: 0;
+}
+/* Plot with its legend / options beside it. */
+.metrics-viz {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 0.8em;
+}
+.metrics-viz-side {
+  max-height: 400px;
+  overflow: auto;
+  color: #333;
+  font-size: 0.78em;
+}
+.metrics-viz-side > label {
+  display: block;
+  margin: 0.8em 0 0.3em;
+  color: #555;
+}
+.metrics-viz-side > select {
+  width: 100%;
+  padding: 0.2em;
+}
+@media (max-width: 700px) {
+  .metrics-viz {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .chart-title {
   font-size: 0.95em;
   font-weight: 600;
@@ -1006,6 +1043,7 @@ label.upload-btn {
   body.report-pdf-printing #tooltip,
   body.report-pdf-printing .tab-controls,
   body.report-pdf-printing .summary-tbl-toolbar,
+  body.report-pdf-printing .sum-det-paging,
   body.report-pdf-printing #tbl-toolbar,
   body.report-pdf-printing #tbl-legend-bar,
   body.report-pdf-printing #tbl-pin-bar,
@@ -1245,6 +1283,13 @@ label.upload-btn {
   }
   body.report-pdf-printing svg {
     max-width: 100%;
+  }
+  body.report-pdf-printing .metrics-pair {
+    display: block;
+  }
+  body.report-pdf-printing .metrics-viz-side {
+    max-height: none;
+    overflow: visible;
   }
   body.report-pdf-printing .chart-wrap,
   body.report-pdf-printing .sun-panel {
@@ -1900,6 +1945,18 @@ tr:hover .watch-star:not(.on) {
   color: #1565c0;
   border-top: 2px solid #d6e0f0;
 }
+/* read counts beside the sample name */
+.grp-stats {
+  margin-left: 0.9em;
+  color: #5a6b7b;
+  font-size: 0.88em;
+  font-weight: 400;
+  cursor: help;
+}
+.grp-stats b {
+  color: #37474f;
+  font-weight: 600;
+}
 /* per-row keyword chips */
 .kw-chip {
   display: inline-block;
@@ -2018,11 +2075,33 @@ tr:hover .watch-star:not(.on) {
 .summary-tbl-toolbar {
   display: flex;
   align-items: center;
-  gap: 0.6em;
+  gap: 0.35em 1em;
   flex-wrap: wrap;
   font-size: 0.8em;
   color: #444;
-  margin-bottom: 0.4em;
+  margin-bottom: 0.5em;
+}
+/* Detections: title, legend button and row count left, paging right. */
+.sum-det-head {
+  display: flex;
+  align-items: center;
+  gap: 0.2em 0.9em;
+  flex-wrap: wrap;
+  margin-bottom: 0.35em;
+}
+.sum-det-head .chart-title {
+  margin-bottom: 0;
+}
+#summary-row-count,
+.sum-det-paging {
+  color: #6c757d;
+  font-size: 0.8em;
+}
+.sum-det-paging {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  margin-left: auto;
 }
 
 /* ── summary inner tabs (Detections / Cross-Sample) ── */
@@ -2030,7 +2109,7 @@ tr:hover .watch-star:not(.on) {
   display: flex;
   gap: 0;
   border-bottom: 2px solid #e0e0e0;
-  margin-bottom: 1em;
+  margin-bottom: 0.6em;
 }
 .sum-inner-tab {
   padding: 0.45em 1.3em;
@@ -3104,6 +3183,13 @@ tr.cmp-grp-start td {
 .meta-subpane.active {
   display: block;
 }
+/* The bar above already leaves its own space. */
+#pane-map .meta-subpane {
+  padding-top: 0;
+}
+#pane-trends .meta-subpane {
+  padding-top: 0.8em;
+}
 .meta-subtab-warn {
   background: #fff8e1;
   border: 1px solid #ffe082;
@@ -3426,26 +3512,6 @@ tr:hover:not(#tooltip tr) {
   min-width: 100px;
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-.sun-legend {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  margin-top: 0.4rem;
-  font-size: 0.78rem;
-  padding: 0 0.1rem;
-}
-.sun-legend-row {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: #6c757d;
-}
-.sun-legend-sw {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  flex-shrink: 0;
 }
 .sun-panel-svg-wrap {
   overflow: visible;
@@ -6978,6 +7044,13 @@ body.report-pdf-printing #mapdraw-chart {
   gap: 5px 12px;
   padding: 6px 8px;
 }
+/* One page of entries: only as tall as they need (same maximum). */
+@media screen {
+  body:not(.report-pdf-printing) #longi-legend:not(:has(.longi-legend-pager)) .longi-legend-body {
+    height: auto;
+    max-height: 76px;
+  }
+}
 .longi-legend-item {
   display: inline-flex;
   align-items: center;
@@ -8372,8 +8445,9 @@ body.report-pdf-printing #tt-admin-overlay {
 
 /* ── Summary → Detections: collapsible legend ── */
 .sum-det-legend {
-  margin: -0.2em 0 0.6em;
+  margin: 0 0 0.45em;
   font-size: 0.75rem;
+  line-height: 1.45;
   color: #6c757d;
 }
 #sum-det-legend-btn {

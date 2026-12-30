@@ -4,7 +4,7 @@
        -     ONE panel per visible sample inside an IIFE that registers panels
        -     in a private `_panels` map keyed by id. Zoom path + search are
        -     synced across all panels via shared globals.
-       -     Per-panel state: hroot, focusedNode, colorScale, legendEl, etc.
+       -     Per-panel state: hroot, focusedNode, colorScale, listEl, etc.
 ═══════════════════════════════════════════════════════════════════════════ */
 (function () {
   // ── Per-panel state registry ──────────────────────────────────────────
@@ -173,7 +173,7 @@
     return hier.children.length ? hier : null;
   }
 
-  // ── Scrollable children list ──────────────────────────────────────────
+  // ── Scrollable children list, also the colour legend ───────────────────
   function _updateList(st, node) {
     const el = st.listEl;
     if (!el) return;
@@ -220,28 +220,6 @@
     });
   }
 
-  // ── Legend — zoom-aware (shows children of focused, or Superkingdoms at root) ──
-  function _updateLegend(st) {
-    const el = st.legendEl;
-    if (!el || !st.hroot) return;
-    el.innerHTML = "";
-    const focused = st.focusedNode;
-    const items = focused && focused !== st.hroot && focused.children ? focused.children : st.hroot.children || [];
-    items.forEach((n) => {
-      const row = document.createElement("div");
-      row.className = "sun-legend-row";
-      row.style.cursor = "pointer";
-      const sw = document.createElement("span");
-      sw.className = "sun-legend-sw";
-      sw.style.background = _getNodeColor(st, n);
-      const lbl = document.createElement("span");
-      lbl.textContent = n.data.name;
-      row.append(sw, lbl);
-      row.onclick = () => _zoomTo(st, n);
-      el.appendChild(row);
-    });
-  }
-
   // ── Zoom to a node ────────────────────────────────────────────────────
   function _zoomTo(st, node, skipBroadcast) {
     if (!st.paths || !st.xSc || !st.ySc || !st.arc) return;
@@ -266,7 +244,6 @@
               .join(" › ");
     }
     _updateList(st, node === hroot ? hroot : node);
-    _updateLegend(st);
     // Hide arc labels immediately — reappear correctly when transition ends
     if (st.g) st.g.selectAll("text.arc-lbl").style("opacity", 0);
     // Apply new colors immediately before transition
@@ -316,7 +293,6 @@
       st.svgWrapEl.innerHTML = '<p style="color:#999;padding:1em;font-size:.82em">No data for this selection.</p>';
       if (st.listEl) st.listEl.innerHTML = "";
       if (st.badgeEl) st.badgeEl.textContent = "0";
-      if (st.legendEl) st.legendEl.innerHTML = "";
       return;
     }
     // Normalized partition [0,1] × [0,1]
@@ -352,8 +328,8 @@
       .padAngle(0.003)
       .padRadius(maxR / 2)
       .cornerRadius(3);
-    // SVG height = half-dome radius + label padding below baseline
-    const SVGh = maxR + 40;
+    // SVG height = half-dome radius + the lower half of the centre circle
+    const SVGh = maxR + 8 + innerR + 3;
     const svgSel = d3
       .select(st.svgWrapEl)
       .append("svg")
@@ -467,7 +443,6 @@
     if (st.titleEl) st.titleEl.textContent = sampleFilter || "All Samples";
     if (st.bcEl) st.bcEl.textContent = "root";
     _updateList(st, st.hroot);
-    _updateLegend(st);
   }
 
   // ── Create a new panel card ───────────────────────────────────────────
@@ -489,7 +464,6 @@
       <div class="sun-charthead sun-title-el">All Samples</div>
       <div class="sun-breadcrumb sun-bc-el">root</div>
       <div class="sun-panel-svg-wrap"></div>
-      <div class="sun-legend sun-legend-el"></div>
       <div class="sun-panel-list sun-list-el"></div>`;
     container.appendChild(card);
     const st = {
@@ -503,7 +477,6 @@
       removeBtn: card.querySelector(".sun-remove-btn-el"),
       titleEl: card.querySelector(".sun-title-el"),
       bcEl: card.querySelector(".sun-bc-el"),
-      legendEl: card.querySelector(".sun-legend-el"),
       listEl: card.querySelector(".sun-list-el"),
       hroot: null,
       focusedNode: null,

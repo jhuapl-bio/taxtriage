@@ -60,7 +60,7 @@ process ALIGNMENT_TRENDS {
         .join(' ')
     def low_abs  = params.trend_low_abs  != null ? " --low_abs ${params.trend_low_abs} "   : ' '
     def high_abs = params.trend_high_abs != null ? " --high_abs ${params.trend_high_abs} " : ' '
-    def plots    = params.trend_plots           ? " --plots ${params.trend_plots} "        : ' ' 
+    def plots    = params.trend_plots           ? " --plots ${params.trend_plots} "        : ' '
     def matrix   = params.trend_matrix ? ' --matrix ' : ' '
     """
     alignment_trends.py \\
