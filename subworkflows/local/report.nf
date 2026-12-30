@@ -307,23 +307,41 @@ workflow REPORT {
             // its corresponding insilico JSON(s).
             // A parent may have multiple insilico children (ISS + NanoSim), so
             // we collect a LIST of JSONs per parent_id rather than a single one.
-            insilico_json_map = ALIGNMENT_PER_SAMPLE_INSILICO.out.txt
-                .map { meta, json -> [meta.parent_id, json] }
-                .toList()
-                .map { entries ->
-                    def grouped = [:].withDefault { [] }
-                    entries.each { grouped[it[0]] << it[1] }
-                    grouped
-                }
-                .ifEmpty { Channel.value([:]) }
+            // When no simulation/background/spikein mode is active, emit an immediate
+            // empty map so non-control samples do not wait on a global .toList() barrier.
+            def sim_active = params.generate_iss || params.generate_nanosim || params.background_reads || params.background_from_sheet || params.spikein_sheet
+            insilico_json_map = sim_active
+                ? ALIGNMENT_PER_SAMPLE_INSILICO.out.txt
+                    .map { meta, json -> [meta.parent_id, json] }
+                    .toList()
+                    .map { entries ->
+                        def grouped = [:].withDefault { [] }
+                        entries.each { grouped[it[0]] << it[1] }
+                        grouped
+                    }
+                    .ifEmpty { Channel.value([:]) }
+                : Channel.value([:])
 
             // ── Step 3: Run non-control samples with control + insilico JSONs ───
             noncontrol_prepped = split_alns.noncontrol
                 .combine(pathogens_list)
                 .combine(ch_sampletype_thresholds)
 
-            noncontrol_with_ctrls = noncontrol_prepped
+            // Samples without a linked negative/positive control never look up
+            // control_json_map; let them bypass the control .toList() barrier
+            // so fast samples enter ALIGNMENT_PER_SAMPLE as soon as they finish.
+            noncontrol_prepped
+                .branch {
+                    needs_ctrl: (it[0].negative || it[0].positive) ? true : false
+                    no_ctrl: true
+                }
+                .set { noncontrol_by_ctrl }
+
+            noncontrol_with_ctrls = noncontrol_by_ctrl.needs_ctrl
                 .combine(control_json_map)
+                .mix(
+                    noncontrol_by_ctrl.no_ctrl.map { items -> items + [[], []] }
+                )
                 .combine(insilico_json_map)
 
             // The combined channel has shape:
@@ -371,28 +389,26 @@ workflow REPORT {
             // + this sample's mask files as element 16
             noncontrol_tuple = with_mask(noncontrol_tuple, ch_mask_by_id).map { t, m -> t + [m] }
 
-            // Split the resolved channel into the process inputs
-            noncontrol_aln_input = noncontrol_tuple.map { it[0..12] }
-            noncontrol_neg_json = noncontrol_tuple.map { it[13] ?: file("$projectDir/assets/NO_FILE_neg_ctrl") }
-            noncontrol_pos_json = noncontrol_tuple.map { it[14] ?: file("$projectDir/assets/NO_FILE_pos_ctrl") }
-            noncontrol_insilico_json = noncontrol_tuple.map {
-                def jsons = it[15]
-                if (jsons instanceof List && jsons.size() > 0) {
-                    return jsons
-                }
-                return file("$projectDir/assets/NO_FILE_insilico_ctrl")
+            // Split the resolved channel synchronously via multiMap so 1-to-1 tuple
+            // order is strictly preserved across all five process inputs after .mix().
+            noncontrol_inputs = noncontrol_tuple.multiMap { row ->
+                def jsons = row[15]
+                aln     : row[0..12]
+                neg     : row[13] ?: file("$projectDir/assets/NO_FILE_neg_ctrl")
+                pos     : row[14] ?: file("$projectDir/assets/NO_FILE_pos_ctrl")
+                insilico: (jsons instanceof List && jsons.size() > 0) ? jsons : file("$projectDir/assets/NO_FILE_insilico_ctrl")
+                mask    : row[16]
             }
-            noncontrol_mask = noncontrol_tuple.map { it[16] }
             ALIGNMENT_PER_SAMPLE(
-                noncontrol_aln_input,
+                noncontrol_inputs.aln,
                 assemblyfile,
                 params.minmapq,
                 ch_taxdump_dir,
-                noncontrol_neg_json,
-                noncontrol_pos_json,
-                noncontrol_insilico_json,
+                noncontrol_inputs.neg,
+                noncontrol_inputs.pos,
+                noncontrol_inputs.insilico,
                 ch_meta_csv,
-                noncontrol_mask,
+                noncontrol_inputs.mask,
             )
 
             // ── Masking report (+ unmasked baseline) ───────────────────────────
