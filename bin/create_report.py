@@ -48,6 +48,8 @@ from reportlab.lib import colors
 from reportlab.lib.units import inch
 from datetime import datetime
 from map_taxid import load_taxdump, load_names, load_merged
+from organism_names import walk
+from taxon_info import annotate_taxon_info
 from body_site_normalization import normalize_body_site
 from microbial_category import UNCATEGORIZED, normalize_category, canonicalize_categories
 # Which organisms the ODR (PDF) lists — shared with make_report.py so the HTML
@@ -669,6 +671,16 @@ def _commensal_site_tag(strain, sample_type):
         return ''
     label = ', '.join(sorted(set(flat)))
     return f' <font size="6" color="#e67e22">[{label} flora]</font>'
+
+
+def _host_tag(record):
+    """NCBI's potential hosts of a PDF row's organism (bin/taxon_info.py), e.g.
+    ' [host: human, vertebrates]'; '' when host.dmp lists none."""
+    hosts = record.get('hosts') if isinstance(record, dict) else None
+    if not hosts:
+        return ''
+    txt = ', '.join(str(h) for h in hosts).replace('&', '&amp;').replace('<', '&lt;')
+    return f' <font size="6" color="#00695C">[host: {txt}]</font>'
 
 
 def _index_hop_tag(record):
@@ -1683,7 +1695,7 @@ def create_combined_sample_table(all_strains, species_group_map, small_style,
             row_marker = ' <font color="#666666" size="7"><i>species</i></font>'
         else:
             row_marker = ' <font color="#666666" size="7"><i>species from qualifying strains</i></font>'
-        flora_tag = _commensal_site_tag(species_record, species_record.get('normalized_sample_site', '')) + _index_hop_tag(species_record)
+        flora_tag = _commensal_site_tag(species_record, species_record.get('normalized_sample_site', '')) + _host_tag(species_record) + _index_hop_tag(species_record)
         _mt_tag = _mol_type_tag(species_record.get('mol_type'))
         _hc_prefix = '<b>★</b> ' if indicator_text else ''
         _details_html = (
@@ -1781,7 +1793,7 @@ def create_combined_sample_table(all_strains, species_group_map, small_style,
             row_data_style = data_style_small if row_below_zscore else child_strain_data_style
         row_ani_style = ani_style_small if row_below_zscore else ani_style
         strain_key = strain.get('key', '')
-        flora_tag = _commensal_site_tag(strain, strain.get('normalized_sample_site', '')) + _index_hop_tag(strain)
+        flora_tag = _commensal_site_tag(strain, strain.get('normalized_sample_site', '')) + _host_tag(strain) + _index_hop_tag(strain)
         _mt_tag = _mol_type_tag(strain.get('mol_type'))
         _hc_prefix = '<b>★</b> ' if indicator_text else ''
         if promoted:
@@ -1947,7 +1959,7 @@ def create_combined_sample_table(all_strains, species_group_map, small_style,
         else:
             _zscore_sym = ''
 
-        _flora_tag = _commensal_site_tag(best, best.get('normalized_sample_site', '')) + _index_hop_tag(best)
+        _flora_tag = _commensal_site_tag(best, best.get('normalized_sample_site', '')) + _host_tag(best) + _index_hop_tag(best)
         _hc_prefix = '<b>★</b> ' if indicator_text else ''
         _details_html = (
             f'{followup_symbol}{_hc_prefix}{_mt_tag} '
@@ -2365,7 +2377,7 @@ def create_combined_sample_table(all_strains, species_group_map, small_style,
                 _zscore_sym = f' <font color="#999999">&#9671;</font>{_sample_label}'
             else:
                 _zscore_sym = ''
-            _flora_tag = _commensal_site_tag(strain, strain.get('normalized_sample_site', '')) + _index_hop_tag(strain)
+            _flora_tag = _commensal_site_tag(strain, strain.get('normalized_sample_site', '')) + _host_tag(strain) + _index_hop_tag(strain)
             _hc_prefix = '<b>★</b> ' if indicator_text else ''
             _details_html = (
                 f'{_hc_prefix}{_mt_tag} '
@@ -4455,7 +4467,7 @@ def create_pdf_template(output_path, samples_dict, args):
         if _workflow_rev and str(_workflow_rev).upper() != "NA"
         else "Not specified / local build"
     )
-    
+
     cover_title_style = ParagraphStyle(
     'CoverTitle',
     parent=styles['Heading1'],
@@ -4507,7 +4519,7 @@ def create_pdf_template(output_path, samples_dict, args):
     # Force the legend / explanations onto the next page
     story.append(NextPageTemplate("Legend"))
     story.append(PageBreak())
-        
+
 
         # ── Footer: Color Key ─────────────────────────────────────────────────────
     story.append(Spacer(1, 0.05*inch))
@@ -4581,6 +4593,16 @@ def create_pdf_template(output_path, samples_dict, args):
     ],
     ]
 
+    # Potential hosts (bin/taxon_info.py): explained only when some organism has them.
+    if any(n.get('hosts') for groups in samples_dict.values() for n in walk(groups)):
+        annotation_rows.append([
+            Paragraph(''),
+            Paragraph('<font color="#00695C"><b>[host: ...]</b></font>', legend_text_style),
+            Paragraph('Potential hosts of the organism as listed by NCBI Taxonomy. General knowledge about the '
+                      'organism, not a finding in this specimen. Most entries are viruses: an organism without '
+                      'this note is not listed there, which does not mean it has no host.', legend_text_style),
+        ])
+
     # Index hopping notes (bin/index_hopping.py): explained only when present.
     _hop_flagged, _hop_source = _index_hop_presence(samples_dict)
     if _hop_flagged:
@@ -4639,7 +4661,7 @@ def create_pdf_template(output_path, samples_dict, args):
             _hidden_note_style))
     story.append(Spacer(1, 0.15*inch))
 
-   
+
 # ── Footer: Column Explanations ───────────────────────────────────────────
     story.append(AnchorFlowable('column_explanations'))
     story.append(OutlineDest('outline_column_explanations', 'Column Explanations', level=0, closed=True, collector=outline_collector))
@@ -4779,7 +4801,7 @@ def create_pdf_template(output_path, samples_dict, args):
         ('TOPPADDING', (0, 0), (-1, -1), 6),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
     ]))
-    
+
     story.append(summary_tbl)
     story.append(NextPageTemplate("Body"))
     story.append(PageBreak())
@@ -4932,7 +4954,7 @@ def create_pdf_template(output_path, samples_dict, args):
         _sample_card.setStyle(TableStyle(_sample_card_style))
         story.append(KeepTogether([_sample_card,
                                    Spacer(1, 0.03*inch)]))
-       
+
         # ── Check if any qualifying strains have below-threshold zscore ───
         # If so, add a note explaining the diamond symbol and faded rows.
         _zt_note = args.zscore_threshold
@@ -5371,9 +5393,9 @@ def create_pdf_template(output_path, samples_dict, args):
             f"Detected strains below {_conf_desc}.", metadata_style))
         story.append(Spacer(1, 0.05*inch))
         story.append(create_low_confidence_table(
-            low_confidence_strains, 
-            small_style, 
-            show_k2_column, 
+            low_confidence_strains,
+            small_style,
+            show_k2_column,
             available_width,
             ))
         story.append(Spacer(1, 0.1*inch))
@@ -5840,7 +5862,7 @@ def parse_args():
     )
     parser.add_argument(
         "--taxdump", metavar="TAXDUMP", required=False, default=None,
-        help="Merge the entries on a specific rank args.rank, importing files from nodes.dmp, names.dmp and potentially merged.dmp",
+        help="Merge the entries on a specific rank args.rank, importing files from nodes.dmp, names.dmp and potentially merged.dmp. host.dmp, when there, adds the potential hosts to JSONs that lack them",
     )
     parser.add_argument(
         "--rank", metavar="RANK", required=False, default="genus",
@@ -5956,6 +5978,8 @@ def main():
             print(f"Loaded merged.dmp: {len(merged_tax_data)} entries")
 
     sample_data, input_metadata = load_json_samples(args.input)
+    if args.taxdump:  # JSONs made before match_paths.py stored the hosts
+        annotate_taxon_info(sample_data, args.taxdump)
     print(f"Loaded {len(sample_data)} species groups from JSON file(s)")
 
     # ── Inject protein annotations from standalone TSV if provided ────────

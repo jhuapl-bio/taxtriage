@@ -159,22 +159,41 @@ When this happens, both TASS cells in the Summary and Table tabs carry a mark:
 
 Hover a mark to see the strains, their reads and the species total side by side. The TASS column header explains the same thing.
 
-### Scientific and common names
+### Scientific, common and equivalent names
 
-The pathogen sheet lists some organisms by common name and others by scientific name. When the run has an NCBI taxdump (`--taxdump` or `--download_taxdump`), each detection also carries both forms from `names.dmp`. The Summary and Table tabs show the second one in grey below the first:
+The pathogen sheet lists some organisms by common name and others by scientific name. When the run has an NCBI taxdump (`--taxdump` or `--download_taxdump`), each detection also carries the other forms from `names.dmp`. The Summary and Table tabs show them in grey below the first:
 
 ```text
 Rat lungworm
 Angiostrongylus cantonensis
+
+Monkeypox virus
+also mpox, …
 ```
 
-- **Names** (above both tables) picks the form shown first: _As listed_ (default, the name used by the rest of the report), _Scientific first_ or _Common first_. Untick **Other name below** to hide the grey line.
+NCBI can list many **equivalent names** for one taxid. The row shows the first one after _also_, and an ellipsis (…) when there are more. Hover the grey line to see all names.
+
+- **Names** (above both tables) picks the form shown first: _As listed_ (default, the name used by the rest of the report), _Scientific first_, _Common first_ or _Equivalent first_ (the first equivalent name; hover it for the rest). Untick **Other names** to hide the grey line.
 - An organism with only one form keeps it, whichever option is chosen. Names that differ only in capitals or punctuation count as one.
 - The common name is NCBI's GenBank common name if there is one, then the sheet's virus name if NCBI lists it for that taxid, then NCBI's other common names. Lab labels such as "CDC Enteric Group 75" are skipped. A strain does not take its species' common name.
 - If the sheet's name is neither NCBI's scientific nor its common name (often an older name), it stays first under _As listed_ with the scientific name below. A pair that does not belong together points to a wrong taxid in the sheet.
-- The search box finds an organism by any of its names. Charts, filters, exports' _Detected Organism_ column and the PDF keep the listed name; the Table tab and data exports add the _Scientific Name_ and _Common Name_ columns.
+- The search box finds an organism by any of its names. Charts, filters, exports' _Detected Organism_ column and the PDF keep the listed name; the Table tab and data exports add the _Scientific Name_, _Common Name_ and _Equivalent Names_ columns.
 
 The choice is remembered in that browser and saved with the exported session state. For JSONs made before this feature, rebuild the report with `make_report.py --taxdump <dir>`.
+
+### Potential hosts and pictures
+
+These come from `host.dmp` and `images.dmp` in NCBI's `new_taxdump` archive, which `--download_taxdump` fetches. The older `taxdump` archive has no `host.dmp`: with a `--taxdump` directory made from it, the host column and filter do not appear.
+
+- **Host** column (Summary) and _Potential Hosts_ (Table tab, exports): the hosts NCBI Taxonomy lists for the taxid, e.g. `human` `vertebrates`. A genus row shows the hosts of the organisms found under it. This is general knowledge about the organism, not a finding in the sample.
+- **Host** filter (right panel, below Kingdom): tick one or more hosts to keep only organisms listed with one of them, on every tab. NCBI lists `human` and `vertebrates` separately.
+- **Not listed**: NCBI gives hosts mostly for viruses. Most bacteria, fungi and parasites have none, including common human pathogens such as _P. aeruginosa_, and so does SARS-CoV-2. A dash means "not listed", not "no host". While the filter hides such organisms, a note under it says how many, with a link to show them too.
+- For many bacteria NCBI lists `bacteria` as a host (e.g. _S. pyogenes_, _E. coli_). The report shows the entries as NCBI has them.
+- **Picture icon** (<i class="fas fa-image"></i>) after an organism name: hover for NCBI's reference picture with its author, source and license, click to open it. A strain without a picture shows the one of its species, and the card says so. Pictures are fetched from ncbi.nlm.nih.gov only when you hover or click, so they need internet access, also in an offline report.
+
+The per-sample PDF shows the hosts as a small note next to the taxid, e.g. `[host: human, vertebrates]`, explained in its Color Key.
+
+For JSONs made before this feature, use `--taxdump <new_taxdump dir>` with `make_report.py` or `create_report.py`.
 
 ### Roll-up rescue markers
 
@@ -300,6 +319,7 @@ restores it. **Admin → Report config** exports the current order as `tabs.orde
 ### Summary tab details
 
 - **Group by Sample** is on by default; rows sort by sample, then by TASS descending within each group.
+- Each sample's title row shows its **total reads**, the share that is **classified** and **unclassified**, and its **share of all reads in the report**. _Classified_ means aligned to an organism's reference, as in the _% Classified_ card. The numbers describe the whole sample, so filters and cutoffs do not change them (the card follows the filters). "All reads" is the _Total Reads_ card: every sample, including hidden ones and controls. A sample without an input read count shows none of this. Hover for the counts.
 - Each organism links out to the **NCBI Taxonomy browser** (icon on the organism name in the Summary tab; the Taxonomic ID is linkified in the Table tab).
 - **Sample Type** is its own column (no longer folded into the keyword chips).
 - The **sparkline** in each row draws the genome per-position coverage profile; clicking it jumps to the Histogram tab pre-filtered to that organism + sample, and hovering previews coverage across positions.
@@ -312,7 +332,7 @@ The same outlier information the ODR PDF shows: each detection is compared with 
 - **z = (sample % reads − healthy mean %) / healthy sd %**. At or above the threshold (`--report_hmp_zscore`, default `2.0`, same as the PDF) the detection is **Elevated**; below it, it is **Within healthy range**: the row is faded and carries the PDF's grey `◆ n (p%) ◆` marker: _n_ healthy reference samples carried the organism, _p_% of all reference samples for the site. An organism never seen in healthy subjects at the site is **Absent in healthy** (`new`).
 - The Summary tab's **Healthy (HMP)** column plots the healthy range on a log scale (5–95 % whiskers, interquartile box, median tick) with this sample's abundance as a dot, plus the z-score; it sorts by z. Hover it (or the `◆` marker, or the Table tab's _HMP Status_ / _HMP Z-Score_ cells) for the full healthy distribution histogram, percentile and prevalence.
 - When a strain's own taxid has no healthy reference, it is compared at species level, using the species' abundance in that sample (the tooltip says so).
-- **Fade healthy-range (HMP)** and the **z <** box in the Summary and Table toolbars turn the fading off or change the threshold live.
+- **Fade healthy (HMP)** and the **z <** box in the Summary and Table toolbars turn the fading off or change the threshold live.
 - The Table tab and data exports carry the figures as columns: _HMP Status_, _HMP Z-Score_, _HMP Healthy Percentile_, _HMP Healthy Mean %_, _HMP Prevalence %_, _HMP Healthy Samples_, _HMP Reference Samples_, _HMP Body Site_.
 
 This is computed when the report is built and never changes TASS scores. Rebuilding a report by hand: `make_report.py ... --distributions assets/taxid_abundance_stats.hmp.tsv.gz`.

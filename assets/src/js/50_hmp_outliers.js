@@ -381,9 +381,9 @@ function _hmpControlHTML(idp) {
   return (
     `<label class="hmp-ctl" style="display:flex;align-items:center;gap:0.3em;white-space:nowrap" ` +
     `title="Fade organisms whose abundance is within the range seen in healthy subjects (HMP) at this body site — the PDF report's ◆ rows.">` +
-    `<input type="checkbox" id="${idp}-hmp-fade" ${TT_HMP_FADE ? "checked" : ""}/> Fade healthy-range (HMP)` +
+    `<input type="checkbox" id="${idp}-hmp-fade" ${TT_HMP_FADE ? "checked" : ""}/> Fade healthy (HMP)` +
     `<span style="color:#868e96">z&lt;</span><input type="number" id="${idp}-hmp-z" value="${TT_HMP_Z}" step="0.5" ` +
-    `style="width:3.6em;padding:0 0.2em;border:1px solid #ccc;border-radius:4px"/></label>`
+    `style="width:3em;padding:0 0.2em;border:1px solid #ccc;border-radius:4px"/></label>`
   );
 }
 function _hmpSyncControls() {

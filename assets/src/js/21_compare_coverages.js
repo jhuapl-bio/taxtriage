@@ -4216,6 +4216,7 @@ function redraw() {
   if (typeof ttAdaptRefreshPanel === "function") ttAdaptRefreshPanel();
   // PDF (ODR) view note + Microbial Category label (62_odr_view.js).
   if (typeof ttOdrRefreshUi === "function") ttOdrRefreshUi();
+  if (typeof ttHostRefreshUi === "function") ttHostRefreshUi();
   // Cheap shared updates that must reflect filter state immediately.
   // _refreshMapMarkerColors re-evaluates the filter-match set, so the map dims
   // / undims without a full marker rebuild (zoom and selection survive).

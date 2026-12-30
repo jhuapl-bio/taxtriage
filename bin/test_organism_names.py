@@ -3,7 +3,7 @@
 import os
 import tempfile
 
-from organism_names import annotate_names, norm_name, pick_names
+from organism_names import annotate_names, norm_name, pick_equivalents, pick_names
 
 ROWS = [
     ("6313", "Angiostrongylus cantonensis", "scientific name"),
@@ -31,6 +31,13 @@ def test_pick():
     assert pick_names({}) == ("", "")
 
 
+def test_equivalents():
+    # every one, once, without repeats of the scientific name; lab labels last
+    assert pick_equivalents({"scientific name": ["Rotavirus A"], "equivalent name": [
+        "Rotavirus group A", "rotavirus a", "RV-A", "rv a", "HRV-A"]}) == ["RV-A", "HRV-A", "Rotavirus group A"]
+    assert pick_equivalents({"scientific name": ["x"]}) == []
+
+
 def test_annotate():
     sheet = {"6313": "Rat lungworm", "3052499": "Sin Nombre virus", "729": "Haemophilus parainfluenzae"}
     tree = [{"key": "286", "members": [{"key": "287", "members": [{"key": "287"}, {"key": "1279007"}]}]},
@@ -50,6 +57,7 @@ def test_annotate():
     sp = tree[0]["members"][0]
     assert sp["scientific_name"] == sp["members"][0]["scientific_name"] == "Pseudomonas aeruginosa"
     assert "scientific_name" not in sp["members"][1] and "common_name" not in sp["members"][0]
+    assert tree[3]["equivalent_names"] == ["Haemophilus parainfluenzae"] and "equivalent_names" not in tree[4]
     # no taxdump: nothing changes
     for missing in (None, "", "/nonexistent"):
         t = [{"key": "562"}]
@@ -58,5 +66,6 @@ def test_annotate():
 
 if __name__ == "__main__":
     test_pick()
+    test_equivalents()
     test_annotate()
     print("organism_names: all tests passed")

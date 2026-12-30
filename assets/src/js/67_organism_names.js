@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
        -  §  ORGANISM NAMES  (Summary → Detections and Table tabs)
        -     "Names" menu: which form comes first (as listed / scientific /
-       -     common) and whether the other one is shown in grey below it.
+       -     common / equivalent) and whether the others are shown in grey below.
        -     ttOrgNames in 04_helpers.js picks the names. Display only: every
        -     join, chart, filter setting and export keeps "Detected Organism".
        -     Hidden when no row has a second form (no names.dmp in the run).
@@ -10,13 +10,13 @@ const ttOrganismNames = (function () {
   const KEY = "taxtriage:organismNames";
   const get = () => ({ mode: ttNameMode, both: ttNameBoth });
   function sync() {
-    const any = DATA.some((r) => r["Scientific Name"] || r["Common Name"]);
+    const any = DATA.some((r) => r["Scientific Name"] || r["Common Name"] || r["Equivalent Names"]);
     document.querySelectorAll(".tt-names").forEach((el) => (el.hidden = !any));
     document.querySelectorAll("[data-name-mode]").forEach((el) => (el.value = ttNameMode));
     document.querySelectorAll("[data-name-both]").forEach((el) => (el.checked = ttNameBoth));
   }
   function assign(v) {
-    if (v && ["listed", "scientific", "common"].includes(v.mode)) ttNameMode = v.mode;
+    if (v && ["listed", "scientific", "common", "equivalent"].includes(v.mode)) ttNameMode = v.mode;
     if (v && typeof v.both === "boolean") ttNameBoth = v.both;
   }
   function set(v, draw) {

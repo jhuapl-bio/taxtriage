@@ -1585,7 +1585,7 @@ function _renderOneRow(row) {
         contentSpan.appendChild(badge);
       }
       contentSpan.insertAdjacentHTML("beforeend", ttOrgMainHTML(row));
-      contentSpan.insertAdjacentHTML("beforeend", ttRefStrainHTML(row));
+      contentSpan.insertAdjacentHTML("beforeend", ttRefStrainHTML(row) + ttOrgImageHTML(row));
       if (mt === "dna" || mt === "rna" || mt === "both") {
         const mtBadge = document.createElement("span");
         mtBadge.textContent = mt === "dna" ? "D" : mt === "rna" ? "R" : "D+R";

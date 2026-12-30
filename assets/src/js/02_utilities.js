@@ -89,6 +89,10 @@ let _searchInvalid = false;
 function ttMcSelected() {
   return Array.from(document.querySelectorAll("#filter-mc .mc-cb:checked")).map((cb) => cb.value);
 }
+/** Potential hosts ticked in the sidebar (04_helpers.js). Empty = no host filter. */
+function _hostSelected() {
+  return typeof ttHostSel !== "undefined" ? ttHostSel : new Set();
+}
 /** PDF (ODR) view on? (62_odr_view.js) */
 function _odrViewOn() {
   return typeof ttOdrActive === "function" && ttOdrActive();
@@ -99,7 +103,9 @@ function filteredData(opts) {
   // base filters, including organisms below the current cutoff. This variant is
   // never cached — it's an occasional side query (e.g. the cross-sample
   // pass/below/total breakdown).
+  // opts.hosts: use this host choice instead of the sidebar's (never cached).
   const _ignoreThr = !!(opts && opts.ignoreThreshold);
+  const hostSel = (opts && opts.hosts) || _hostSelected();
   const txt = document.getElementById("filter-text").value.trim();
   const ic = document.getElementById("filter-ic").checked;
   const scope = (document.getElementById("filter-scope") || {}).value || "both";
@@ -131,6 +137,7 @@ function filteredData(opts) {
     mtRNA ? 1 : 0,
     mtBoth ? 1 : 0,
     kingdomSel.join(","),
+    Array.from(hostSel).sort().join(","),
     _hashHidden(),
     _hashRescale(),
     DATA.length,
@@ -145,7 +152,7 @@ function filteredData(opts) {
     _odr ? "odr" : "",
   ].join("\u0001");
   const _slot = _ignoreThr ? _FD_CACHE_ALL : _FD_CACHE;
-  if (_slot.key === cacheKey && _slot.value) return _slot.value;
+  if (!(opts && opts.hosts) && _slot.key === cacheKey && _slot.value) return _slot.value;
 
   // Compile the search pattern defensively. While the user is still
   // typing, an incomplete pattern (e.g. "(" or "[a-") would otherwise
@@ -184,7 +191,9 @@ function filteredData(opts) {
           ? specimenOf(rawSample)
           : rawSample;
       const inSample = rx.test(rawSample) || (viewSample !== rawSample && rx.test(viewSample));
-      const inOrg = ["Detected Organism", "Scientific Name", "Common Name"].some((c) => r[c] && rx.test(r[c]));
+      const inOrg = ["Detected Organism", "Scientific Name", "Common Name", "Equivalent Names"].some(
+        (c) => r[c] && rx.test(r[c]),
+      );
       if (scope === "sample") {
         if (!inSample) return false;
       } else if (scope === "organism") {
@@ -199,6 +208,7 @@ function filteredData(opts) {
       const bucket = _rowKingdomBucket(r);
       if (!bucket || !kingdomFilter.has(bucket)) return false;
     }
+    if (hostSel.size && !ttHostMatch(r, hostSel)) return false;
     const mt = (r["Mol Type"] || "").toLowerCase();
     if (mt === "dna" && !mtDNA) return false;
     if (mt === "rna" && !mtRNA) return false;
@@ -292,6 +302,7 @@ function filteredData(opts) {
   ) {
     out = _collapseSpecimens(out);
   }
+  if (opts && opts.hosts) return out;
   if (_ignoreThr) _FD_CACHE_ALL = { key: cacheKey, value: out };
   else _FD_CACHE = { key: cacheKey, value: out };
   return out;
@@ -356,6 +367,7 @@ function _ttAnyFilterActive() {
   if (_odrViewOn()) return true;
   if (ttMcSelected().length) return true;
   if (document.querySelectorAll(".fk-cb:checked").length) return true;
+  if (_hostSelected().size) return true;
   const mt = ["filter-mt-dna", "filter-mt-rna", "filter-mt-both"];
   if (mt.some((id) => document.getElementById(id) && !on(id))) return true;
   if (typeof watchFilterMode !== "undefined" && watchFilterMode !== "all") return true;
@@ -1113,7 +1125,13 @@ function _tableToRows(table) {
     const cells = Array.from(tr.children).filter((c) => c.matches("th,td"));
     if (!cells.length) return;
     rows.push(
-      cells.filter((c) => getComputedStyle(c).display !== "none").map((c) => c.innerText.replace(/\s+/g, " ").trim()),
+      cells
+        .filter((c) => getComputedStyle(c).display !== "none")
+        .map((c) => {
+          // A sample's group row exports as its name, without the read counts beside it.
+          const stats = c.querySelector(".grp-stats");
+          return (stats ? c.innerText.replace(stats.innerText, "") : c.innerText).replace(/\s+/g, " ").trim();
+        }),
     );
   });
   return rows;

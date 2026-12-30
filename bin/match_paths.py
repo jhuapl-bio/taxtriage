@@ -65,6 +65,7 @@ from optimize_weights import annotate_aggregate_dict, compute_assignment_confide
 from map_taxid import load_taxdump, load_names, get_root
 from reference_strain import annotate_reference_strains
 from organism_names import annotate_names
+from taxon_info import annotate_taxon_info
 from utils import taxid_to_rank, calculate_var, load_matchfile
 
 
@@ -227,7 +228,7 @@ def parse_args(argv=None):
         "--taxdump",
         metavar="TAXDUMP",
         default=None, required=False,
-        help="Taxdump directory containing nodes.dmp and names.dmp files",
+        help="Taxdump directory containing nodes.dmp and names.dmp files (and host.dmp / images.dmp when it is NCBI's new_taxdump)",
     )
     parser.add_argument(
         "--compare_references", default=False,  help="Compress species to species level",  action='store_true'
@@ -4037,9 +4038,12 @@ def main():
     for v in final_json:
         v['sampletype'] = sampletype
         v['total_reads'] = total_reads
-    # Scientific + common name of every taxid (display only, see organism_names.py).
+    # Names, potential hosts and pictures of every taxid (display only, see
+    # organism_names.py and taxon_info.py).
     _n_named = annotate_names(final_json, args.taxdump, _pathogen_name_by_taxid)
-    print(f"[names] scientific / common names from names.dmp for {_n_named} node(s)")
+    print(f"[names] scientific / common / equivalent names from names.dmp for {_n_named} node(s)")
+    _n_host, _n_img = annotate_taxon_info(final_json, args.taxdump)
+    print(f"[taxon_info] {_n_host} node(s) with hosts (host.dmp), {_n_img} with pictures (images.dmp)")
     # print final weights used:
     print("Final weights used for scoring: ")
     for k, v in weights.items():

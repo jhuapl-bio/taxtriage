@@ -47,9 +47,9 @@ function drawCoverage() {
   const marginL = 65,
     marginT = 30,
     marginR = 40,
-    marginB = 60;
+    marginB = 42;
   const W = Math.max(600, wrap.clientWidth || 900);
-  const H = 420;
+  const H = 402;
   const iW = W - marginL - marginR;
   const iH = H - marginT - marginB;
 
@@ -206,7 +206,7 @@ function drawCoverage() {
   // Axes labels
   svg
     .append("text")
-    .attr("transform", `translate(${marginL + iW / 2},${H - 14})`)
+    .attr("transform", `translate(${marginL + iW / 2},${H - 8})`)
     .attr("text-anchor", "middle")
     .attr("font-size", 12)
     .text(xField);

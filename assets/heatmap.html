@@ -338,25 +338,53 @@
 
           <div class="sum-inner-pane active" id="sum-inner-detections">
             <div class="chart-wrap" id="summary-det-wrap">
-              <div class="chart-title">
-                <i class="fas fa-triangle-exclamation"></i> Detections
-                <button
-                  class="info-tip-btn"
-                  style="font-size: 0.78em; margin-left: 4px; vertical-align: middle"
-                  data-tip="&lt;b&gt;How TASS Scores Are Calculated&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:0.85em;color:#ccc'&gt;TaxTriage scores every detection at three taxonomic levels — Strain, Species, and Genus — using the same components but with different read sets and coverage inputs.&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;b style='color:#90caf9'&gt;Scoring Components (weighted sum → 0–100)&lt;/b&gt;&lt;br&gt;&lt;table style='border-collapse:collapse;font-size:0.85em;margin:4px 0'&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;Breadth %&lt;/td&gt;&lt;td style='color:#ccc'&gt;Fraction of the reference genome covered by reads (sigmoid-scaled). Higher coverage → stronger signal.&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;Gini / Evenness&lt;/td&gt;&lt;td style='color:#ccc'&gt;How evenly reads are distributed across the genome. Spiky or highly concentrated coverage lowers this component.&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;MinHash&lt;/td&gt;&lt;td style='color:#ccc'&gt;Signature similarity between reads and the reference after conflict-region analysis. Shared genomic regions with related organisms reduce this score.&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;HMP (optional)&lt;/td&gt;&lt;td style='color:#ccc'&gt;Expected abundance for this organism at the reported body site. Absent organisms score 0; typical residents score higher.&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;br&gt;&lt;b style='color:#90caf9'&gt;Three-Level Hierarchy&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:0.85em'&gt;&lt;span style='background:#e3f2fd;color:#1565c0;padding:0 4px;border-radius:3px;font-weight:700'&gt;Strain&lt;/span&gt; — individual reference accession; reads that map ambiguously across highly-similar references (conflict regions) are &lt;b&gt;removed&lt;/b&gt; before scoring. This penalises the strain's breadth, Gini, and read count.&lt;br&gt;&lt;span style='background:#f3e5f5;color:#6a1b9a;padding:0 4px;border-radius:3px;font-weight:700'&gt;Species&lt;/span&gt; — aggregates all strains sharing the same species. Uses a &lt;i&gt;union covered-bp&lt;/i&gt; approach: reads ambiguous &lt;i&gt;between strains of the same species&lt;/i&gt; are re-included because they confirm the species even without pinpointing the strain.&lt;br&gt;&lt;span style='background:#e8f5e9;color:#2e7d32;padding:0 4px;border-radius:3px;font-weight:700'&gt;Genus&lt;/span&gt; — aggregates all species in the genus using the same union logic at the genus level.&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;b style='color:#ffd580'&gt;Why Strain 72 / Species 75.8?&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:0.85em;color:#ccc'&gt;Example: &lt;b&gt;Ⓓ Oribacterium sinus&lt;/b&gt; Strain 72 → Species 75.8. At strain level, reads overlapping conserved genomic regions shared with sibling strains are removed, lowering breadth and Gini. At species level those same reads re-count (they confirm the species), so species coverage and TASS are higher. This is expected behaviour — a strain can score below its parent species whenever intra-species read sharing is detected.&lt;/span&gt;"
-                >
-                  ⓘ
-                </button>
-                <!-- Text collapsed by default; opened while the report PDF prints (_exportReportPdf). -->
-                <button
-                  type="button"
-                  id="sum-det-legend-btn"
-                  aria-expanded="false"
-                  aria-controls="sum-det-legend"
-                  title="What the symbols, badges and colours in this table mean, and how to use it"
-                >
-                  Legend &amp; tips
-                </button>
+              <div class="sum-det-head">
+                <div class="chart-title">
+                  <i class="fas fa-triangle-exclamation"></i> Detections
+                  <button
+                    class="info-tip-btn"
+                    style="font-size: 0.78em; margin-left: 4px; vertical-align: middle"
+                    data-tip="&lt;b&gt;How TASS Scores Are Calculated&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:0.85em;color:#ccc'&gt;TaxTriage scores every detection at three taxonomic levels — Strain, Species, and Genus — using the same components but with different read sets and coverage inputs.&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;b style='color:#90caf9'&gt;Scoring Components (weighted sum → 0–100)&lt;/b&gt;&lt;br&gt;&lt;table style='border-collapse:collapse;font-size:0.85em;margin:4px 0'&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;Breadth %&lt;/td&gt;&lt;td style='color:#ccc'&gt;Fraction of the reference genome covered by reads (sigmoid-scaled). Higher coverage → stronger signal.&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;Gini / Evenness&lt;/td&gt;&lt;td style='color:#ccc'&gt;How evenly reads are distributed across the genome. Spiky or highly concentrated coverage lowers this component.&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;MinHash&lt;/td&gt;&lt;td style='color:#ccc'&gt;Signature similarity between reads and the reference after conflict-region analysis. Shared genomic regions with related organisms reduce this score.&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;HMP (optional)&lt;/td&gt;&lt;td style='color:#ccc'&gt;Expected abundance for this organism at the reported body site. Absent organisms score 0; typical residents score higher.&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;br&gt;&lt;b style='color:#90caf9'&gt;Three-Level Hierarchy&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:0.85em'&gt;&lt;span style='background:#e3f2fd;color:#1565c0;padding:0 4px;border-radius:3px;font-weight:700'&gt;Strain&lt;/span&gt; — individual reference accession; reads that map ambiguously across highly-similar references (conflict regions) are &lt;b&gt;removed&lt;/b&gt; before scoring. This penalises the strain's breadth, Gini, and read count.&lt;br&gt;&lt;span style='background:#f3e5f5;color:#6a1b9a;padding:0 4px;border-radius:3px;font-weight:700'&gt;Species&lt;/span&gt; — aggregates all strains sharing the same species. Uses a &lt;i&gt;union covered-bp&lt;/i&gt; approach: reads ambiguous &lt;i&gt;between strains of the same species&lt;/i&gt; are re-included because they confirm the species even without pinpointing the strain.&lt;br&gt;&lt;span style='background:#e8f5e9;color:#2e7d32;padding:0 4px;border-radius:3px;font-weight:700'&gt;Genus&lt;/span&gt; — aggregates all species in the genus using the same union logic at the genus level.&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;b style='color:#ffd580'&gt;Why Strain 72 / Species 75.8?&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:0.85em;color:#ccc'&gt;Example: &lt;b&gt;Ⓓ Oribacterium sinus&lt;/b&gt; Strain 72 → Species 75.8. At strain level, reads overlapping conserved genomic regions shared with sibling strains are removed, lowering breadth and Gini. At species level those same reads re-count (they confirm the species), so species coverage and TASS are higher. This is expected behaviour — a strain can score below its parent species whenever intra-species read sharing is detected.&lt;/span&gt;"
+                  >
+                    ⓘ
+                  </button>
+                  <!-- Text collapsed by default; opened while the report PDF prints (_exportReportPdf). -->
+                  <button
+                    type="button"
+                    id="sum-det-legend-btn"
+                    aria-expanded="false"
+                    aria-controls="sum-det-legend"
+                    title="What the symbols, badges and colours in this table mean, and how to use it"
+                  >
+                    Legend &amp; tips
+                  </button>
+                </div>
+                <span id="summary-row-count"></span>
+                <div class="sum-det-paging">
+                  <label style="display: flex; align-items: center; gap: 0.3em; white-space: nowrap">
+                    Rows per page
+                    <select
+                      id="summary-page-size"
+                      style="padding: 0.1em 0.3em; border: 1px solid #ccc; border-radius: 4px"
+                    >
+                      <option value="10">10</option>
+                      <option value="25" selected>25</option>
+                      <option value="50">50</option>
+                      <option value="100">100</option>
+                      <option value="0">All</option>
+                    </select>
+                  </label>
+                  <div id="summary-pager" style="display: flex; align-items: center; gap: 0.3em">
+                    <button id="summary-first" class="pg-btn" title="First page">«</button>
+                    <button id="summary-prev" class="pg-btn" title="Previous page">‹</button>
+                    <span
+                      id="summary-page-label"
+                      style="min-width: 6em; text-align: center; white-space: nowrap"
+                    ></span>
+                    <button id="summary-next" class="pg-btn" title="Next page">›</button>
+                    <button id="summary-last" class="pg-btn" title="Last page">»</button>
+                  </div>
+                </div>
               </div>
               <div id="sum-det-legend" class="sum-det-legend" hidden>
                 Organisms across the run (respects sidebar filters). Click a column header to sort · click a row to pin
@@ -488,7 +516,6 @@
                 </span>
               </div>
               <div class="summary-tbl-toolbar">
-                <span id="summary-row-count" style="flex: 1; min-width: 110px"></span>
                 <span
                   class="tt-tag-style"
                   role="group"
@@ -512,7 +539,7 @@
                 <span
                   class="tt-names"
                   hidden
-                  title="Scientific and common names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
+                  title="Scientific, common and equivalent names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
                 >
                   <label
                     >Names
@@ -520,9 +547,10 @@
                       <option value="listed">As listed</option>
                       <option value="scientific">Scientific first</option>
                       <option value="common">Common first</option>
+                      <option value="equivalent">Equivalent first</option>
                     </select></label
                   >
-                  <label><input type="checkbox" data-name-both checked /> Other name below</label>
+                  <label><input type="checkbox" data-name-both checked /> Other names</label>
                 </span>
                 <label style="display: flex; align-items: center; gap: 0.3em">
                   <input type="checkbox" id="summary-group-sample" checked /> Group by Sample
@@ -534,7 +562,7 @@
                   style="display: none; align-items: center; gap: 0.3em; white-space: nowrap"
                   title="Only show rows with an annotation hit of this kind in their own sample. Counts follow the VF/AMR tab's category, %id and Homo sapiens filters."
                 >
-                  Annotation hits:
+                  Annotation
                   <select
                     id="summary-annot-filter"
                     style="padding: 0.1em 0.3em; border: 1px solid #ccc; border-radius: 4px"
@@ -548,26 +576,6 @@
                     <option value="drug_target">Drug target</option>
                   </select>
                 </label>
-                <label style="display: flex; align-items: center; gap: 0.3em; white-space: nowrap">
-                  Rows per page:
-                  <select
-                    id="summary-page-size"
-                    style="padding: 0.1em 0.3em; border: 1px solid #ccc; border-radius: 4px"
-                  >
-                    <option value="10">10</option>
-                    <option value="25" selected>25</option>
-                    <option value="50">50</option>
-                    <option value="100">100</option>
-                    <option value="0">All</option>
-                  </select>
-                </label>
-                <div id="summary-pager" style="display: flex; align-items: center; gap: 0.3em">
-                  <button id="summary-first" class="pg-btn" title="First page">«</button>
-                  <button id="summary-prev" class="pg-btn" title="Previous page">‹</button>
-                  <span id="summary-page-label" style="min-width: 6em; text-align: center; white-space: nowrap"></span>
-                  <button id="summary-next" class="pg-btn" title="Next page">›</button>
-                  <button id="summary-last" class="pg-btn" title="Last page">»</button>
-                </div>
               </div>
               <!-- summary pin actions bar -->
               <div
@@ -1699,122 +1707,122 @@
           </div>
           -->
 
-          <!-- Plot B: Radar -->
-          <div class="chart-wrap">
-            <div class="chart-title">
-              Multi-metric Radar
-              <span style="font-size: 0.75em; color: #888; font-weight: 400"> — normalized 0–1 per metric</span>
+          <!-- Two cards per row where they fit (.metrics-pair) -->
+          <div class="metrics-pair">
+            <!-- Plot B: Radar -->
+            <div class="chart-wrap">
+              <div class="chart-title">
+                Multi-metric Radar
+                <span style="font-size: 0.75em; color: #888; font-weight: 400"> — normalized 0–1 per metric</span>
+              </div>
+              <div class="metrics-viz">
+                <div id="explore-radar-wrap"></div>
+                <div class="metrics-viz-side">
+                  <div id="explore-radar-legend"></div>
+                  <label for="explore-radar-orgs">Show organisms</label>
+                  <select id="explore-radar-orgs" multiple size="8"></select>
+                </div>
+              </div>
             </div>
-            <div style="display: flex; align-items: flex-start; gap: 1em; flex-wrap: wrap; justify-content: center">
-              <div id="explore-radar-wrap" style="flex: 0 0 auto; display: flex; justify-content: center"></div>
-              <div id="explore-radar-legend" style="font-size: 0.78em; line-height: 1.8; padding-top: 0.5em"></div>
-            </div>
-            <div style="margin-top: 0.4em; font-size: 0.8em; color: #555">
-              <label>Show organisms:&nbsp;</label>
-              <select
-                id="explore-radar-orgs"
-                multiple
-                size="5"
-                style="min-width: 220px; font-size: 0.82em; padding: 0.2em"
-              ></select>
+
+            <!-- Plot D: Chord Diagram -->
+            <div class="chart-wrap">
+              <div class="chart-title">
+                Sample × Category Chord
+                <span style="font-size: 0.75em; color: #888; font-weight: 400"> — chord width = # reads aligned</span>
+              </div>
+              <div class="tab-controls" style="flex-wrap: wrap; gap: 0.5em 0.8em">
+                <label>Group by</label>
+                <select id="explore-chord-group" style="padding: 0.2em 0.4em; font-size: 0.82em">
+                  <option value="category">Microbial Category</option>
+                  <option value="genus">Genus</option>
+                </select>
+                <label>Value</label>
+                <select id="explore-chord-value" style="padding: 0.2em 0.4em; font-size: 0.82em">
+                  <option value="reads"># Reads Aligned</option>
+                  <option value="tass">TASS Score</option>
+                </select>
+              </div>
+              <div class="metrics-viz">
+                <div id="explore-chord-wrap"></div>
+                <div id="explore-chord-legend" class="metrics-viz-side"></div>
+              </div>
             </div>
           </div>
 
-          <!-- Plot D: Chord Diagram -->
-          <div class="chart-wrap">
-            <div class="chart-title">
-              Sample × Category Chord
-              <span style="font-size: 0.75em; color: #888; font-weight: 400"> — chord width = # reads aligned</span>
+          <div class="metrics-pair">
+            <!-- Plot C: Lollipop -->
+            <div class="chart-wrap">
+              <div class="chart-title">
+                Organism Rankings
+                <span style="font-size: 0.75em; color: #888; font-weight: 400"> — sorted by selected metric</span>
+              </div>
+              <div class="tab-controls" style="flex-wrap: wrap; gap: 0.5em 0.8em">
+                <label>Metric</label>
+                <select id="explore-lolli-metric" style="padding: 0.2em 0.4em; font-size: 0.82em">
+                  <option value="TASS Score">TASS Score</option>
+                  <option value="# Reads Aligned"># Reads Aligned</option>
+                  <option value="Coverage">Coverage (Breadth %)</option>
+                  <option value="Mean Depth">Mean Depth</option>
+                  <option value="Minhash Score">Minhash Score</option>
+                </select>
+                <label
+                  ><input type="checkbox" id="explore-lolli-multi" checked style="margin-right: 0.3em" />Multi-sample
+                  overlay</label
+                >
+                <label id="explore-lolli-sample-label" class="hidden">Sample</label>
+                <select
+                  id="explore-lolli-sample"
+                  class="hidden"
+                  style="padding: 0.2em 0.4em; font-size: 0.82em; min-width: 160px"
+                ></select>
+              </div>
+              <div id="explore-lolli-wrap" style="overflow-x: auto; width: 100%"></div>
             </div>
-            <div class="tab-controls" style="flex-wrap: wrap; gap: 0.5em 0.8em">
-              <label>Group by</label>
-              <select id="explore-chord-group" style="padding: 0.2em 0.4em; font-size: 0.82em">
-                <option value="category">Microbial Category</option>
-                <option value="genus">Genus</option>
-              </select>
-              <label>Value</label>
-              <select id="explore-chord-value" style="padding: 0.2em 0.4em; font-size: 0.82em">
-                <option value="reads"># Reads Aligned</option>
-                <option value="tass">TASS Score</option>
-              </select>
-            </div>
-            <div style="display: flex; align-items: flex-start; gap: 1em; flex-wrap: wrap; justify-content: center">
-              <div id="explore-chord-wrap" style="flex: 0 0 auto; display: flex; justify-content: center"></div>
-              <div id="explore-chord-legend" style="font-size: 0.78em; line-height: 1.9; padding-top: 0.5em"></div>
-            </div>
-          </div>
 
-          <!-- Plot C: Lollipop -->
-          <div class="chart-wrap">
-            <div class="chart-title">
-              Organism Rankings
-              <span style="font-size: 0.75em; color: #888; font-weight: 400"> — sorted by selected metric</span>
-            </div>
-            <div class="tab-controls" style="flex-wrap: wrap; gap: 0.5em 0.8em">
-              <label>Metric</label>
-              <select id="explore-lolli-metric" style="padding: 0.2em 0.4em; font-size: 0.82em">
-                <option value="TASS Score">TASS Score</option>
-                <option value="# Reads Aligned"># Reads Aligned</option>
-                <option value="Coverage">Coverage (Breadth %)</option>
-                <option value="Mean Depth">Mean Depth</option>
-                <option value="Minhash Score">Minhash Score</option>
-              </select>
-              <label
-                ><input type="checkbox" id="explore-lolli-multi" checked style="margin-right: 0.3em" />Multi-sample
-                overlay</label
-              >
-              <label id="explore-lolli-sample-label" class="hidden">Sample</label>
-              <select
-                id="explore-lolli-sample"
-                class="hidden"
-                style="padding: 0.2em 0.4em; font-size: 0.82em; min-width: 160px"
-              ></select>
-            </div>
-            <div id="explore-lolli-wrap" style="overflow-x: auto; width: 100%"></div>
-          </div>
-
-          <!-- Plot E: Correlogram -->
-          <div class="chart-wrap">
-            <div class="chart-title">
-              Metric Correlogram
-              <span style="font-size: 0.75em; color: #888; font-weight: 400">
-                — pairwise Pearson correlation across the filtered rows</span
-              >
-            </div>
-            <div class="tab-controls" style="flex-wrap: wrap; gap: 0.5em 0.8em">
-              <label>Metrics</label>
-              <select
-                id="explore-corr-metrics"
-                multiple
-                size="6"
-                style="min-width: 220px; font-size: 0.82em; padding: 0.2em"
-                aria-label="Metrics included in the correlogram"
-              >
-                <option value="TASS Score" selected>TASS Score</option>
-                <option value="# Reads Aligned" selected># Reads Aligned</option>
-                <option value="Breadth %" selected>Coverage (Breadth %)</option>
-                <option value="Mean Depth" selected>Mean Depth</option>
-                <option value="% Reads" selected>% Reads</option>
-                <option value="K2 Reads">K2 Reads</option>
-                <option value="Minhash Score">Minhash Score</option>
-                <option value="Gini Coefficient">Gini Coefficient</option>
-              </select>
-              <label
-                ><input type="checkbox" id="explore-corr-show-vals" checked style="margin-right: 0.3em" />Show
-                values</label
-              >
-              <label
-                ><input type="checkbox" id="explore-corr-log" style="margin-right: 0.3em" />log10 transform skewed
-                metrics</label
-              >
-            </div>
-            <div
-              id="explore-corr-wrap"
-              style="overflow: auto; width: 100%; display: flex; justify-content: center"
-            ></div>
-            <div id="explore-corr-empty" style="display: none; padding: 0.6em 0.4em; font-size: 0.82em; color: #777">
-              Not enough numeric data in the filtered rows to compute correlations. Try widening the filters or
-              selecting more metrics.
+            <!-- Plot E: Correlogram -->
+            <div class="chart-wrap">
+              <div class="chart-title">
+                Metric Correlogram
+                <span style="font-size: 0.75em; color: #888; font-weight: 400">
+                  — pairwise Pearson correlation across the filtered rows</span
+                >
+              </div>
+              <div class="tab-controls" style="flex-wrap: wrap; gap: 0.5em 0.8em">
+                <label>Metrics</label>
+                <select
+                  id="explore-corr-metrics"
+                  multiple
+                  size="6"
+                  style="min-width: 220px; font-size: 0.82em; padding: 0.2em"
+                  aria-label="Metrics included in the correlogram"
+                >
+                  <option value="TASS Score" selected>TASS Score</option>
+                  <option value="# Reads Aligned" selected># Reads Aligned</option>
+                  <option value="Breadth %" selected>Coverage (Breadth %)</option>
+                  <option value="Mean Depth" selected>Mean Depth</option>
+                  <option value="% Reads" selected>% Reads</option>
+                  <option value="K2 Reads">K2 Reads</option>
+                  <option value="Minhash Score">Minhash Score</option>
+                  <option value="Gini Coefficient">Gini Coefficient</option>
+                </select>
+                <label
+                  ><input type="checkbox" id="explore-corr-show-vals" checked style="margin-right: 0.3em" />Show
+                  values</label
+                >
+                <label
+                  ><input type="checkbox" id="explore-corr-log" style="margin-right: 0.3em" />log10 transform skewed
+                  metrics</label
+                >
+              </div>
+              <div
+                id="explore-corr-wrap"
+                style="overflow: auto; width: 100%; display: flex; justify-content: center"
+              ></div>
+              <div id="explore-corr-empty" style="display: none; padding: 0.6em 0.4em; font-size: 0.82em; color: #777">
+                Not enough numeric data in the filtered rows to compute correlations. Try widening the filters or
+                selecting more metrics.
+              </div>
             </div>
           </div>
         </div>
@@ -1842,7 +1850,7 @@
               border-radius: 6px 6px 0 0;
             "
           >
-            <span id="tbl-row-count" style="flex: 1; min-width: 120px"></span>
+            <span id="tbl-row-count" style="margin-right: 0.6em"></span>
             <span
               class="tt-tag-style"
               role="group"
@@ -1866,7 +1874,7 @@
             <span
               class="tt-names"
               hidden
-              title="Scientific and common names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
+              title="Scientific, common and equivalent names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
             >
               <label
                 >Names
@@ -1874,9 +1882,10 @@
                   <option value="listed">As listed</option>
                   <option value="scientific">Scientific first</option>
                   <option value="common">Common first</option>
+                  <option value="equivalent">Equivalent first</option>
                 </select></label
               >
-              <label><input type="checkbox" data-name-both checked /> Other name below</label>
+              <label><input type="checkbox" data-name-both checked /> Other names</label>
             </span>
             <button
               id="tbl-add-note-col"
@@ -4000,6 +4009,45 @@
               </div>
             </div>
           </div>
+
+          <!-- Potential host multiselect (68_potential_hosts.js fills it from the data) -->
+          <div class="sb-field" id="filter-host-field" hidden>
+            <span class="sb-field-lbl" title="Potential host (NCBI Taxonomy)"
+              >Host
+              <button
+                class="info-tip-btn"
+                aria-label="About the host filter"
+                data-tip="<b>Host</b><br>Keeps only organisms that NCBI Taxonomy lists with one of the ticked potential hosts. Leave all unticked to show everything.<br><br>This is general knowledge about the organism, not a finding in the sample.<br><br><b>Not listed</b>: NCBI names hosts for viruses mostly, and leaves out most bacteria, fungi and parasites, including common human pathogens. Tick it together with a host to keep those in view.<br><br><b>human</b> and <b>vertebrates</b> are separate entries: an organism listed only for human does not come up under vertebrates."
+              >
+                &#x24D8;
+              </button></span
+            >
+            <div id="filter-host-wrap">
+              <button
+                type="button"
+                id="filter-host-btn"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-controls="filter-host-panel"
+              >
+                <span class="fk-label">All hosts</span>
+                <span class="fk-badge">0</span>
+                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style="flex-shrink: 0; opacity: 0.5">
+                  <path d="M2 3.5l3 3 3-3" stroke="#555" stroke-width="1.5" stroke-linecap="round" />
+                </svg>
+              </button>
+              <div id="filter-host-panel" role="listbox" aria-multiselectable="true" aria-label="Potential host">
+                <div id="filter-host-list"></div>
+                <div class="fk-clear-row">
+                  <button type="button" id="fh-clear-btn" class="fk-clear-btn">Clear all</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="filter-host-note" hidden>
+            <b>0</b> detections hidden: NCBI lists no host for them.
+            <button type="button" id="filter-host-add-none" class="fk-clear-btn">Show them too</button>
+          </div>
         </section>
         <!-- Region masking before / after (53_mask_compare.js); shown only when
              the run carries match_paths --mask_compare results -->
@@ -4907,6 +4955,7 @@
     <script src="src/js/65_collapse_strains.js"></script>
     <script src="src/js/66_import_review.js"></script>
     <script src="src/js/67_organism_names.js"></script>
+    <script src="src/js/68_potential_hosts.js"></script>
     <!-- Novelty floating cell tooltip — referenced by _novCellTip() -->
     <div id="nov-cell-tip"></div>
   </body>

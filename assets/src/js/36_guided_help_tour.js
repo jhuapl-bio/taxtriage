@@ -848,7 +848,7 @@
         icon: "fa-magnifying-glass-chart",
         title: "Multi-metric radar",
         desc: "Each organism's metrics normalised 0–1 and drawn as one polygon, so you can compare profiles at a glance.",
-        tips: ["Pick which organisms to show from the list below the chart."],
+        tips: ["Pick which organisms to show from the list beside the chart."],
       },
       {
         sel: "#explore-chord-wrap",
@@ -991,10 +991,10 @@
       ],
     },
     {
-      sel: ["#filter-odr-row", "#filter-mc-wrap", "#filter-kingdom-wrap"],
+      sel: ["#filter-odr-row", "#filter-mc-wrap", "#filter-kingdom-wrap", "#filter-host-wrap"],
       icon: "fa-filter",
       title: "More filters",
-      desc: "Narrow by microbial category, kingdom or high threat priority (high-consequence) organisms only. 'PDF (ODR) view' shows only what the per-sample PDF lists.",
+      desc: "Narrow by microbial category, kingdom, potential host (NCBI Taxonomy) or high threat priority (high-consequence) organisms only. 'PDF (ODR) view' shows only what the per-sample PDF lists.",
       tips: [],
     },
     {

@@ -45,7 +45,8 @@ from odr_selection import (
     ODR_SHOW_FLAGS, odr_categories, odr_listed_rows, odr_use_subkey, get_sample_min_conf,
     _scale_tass_in_tree,
 )
-from organism_names import lookup_names
+from organism_names import annotate_names
+from taxon_info import annotate_taxon_info
 from hmp_outliers import HMP_COLUMNS, HMP_HIDDEN_COLUMNS, annotate_rows, annotate_rows_from_json
 
 # Raw per-organism HMP fields match_paths.py writes into the paths JSON (only
@@ -244,8 +245,9 @@ def parse_args(argv=None):
     )
     parser.add_argument(
         "--taxdump", default=None, metavar="DIR",
-        help="Optional: NCBI taxdump directory (names.dmp). Adds the Scientific Name / Common Name of "
-             "each taxid when the input JSONs were made before match_paths.py stored them.",
+        help="Optional: NCBI new_taxdump directory (names.dmp, host.dmp, images.dmp). Adds the names, "
+             "potential hosts and pictures of each taxid when the input JSONs were made before "
+             "match_paths.py stored them.",
     )
     parser.add_argument(
         "--metadata", nargs="*", default=[], metavar="FILE",
@@ -1173,8 +1175,21 @@ def _resolve_microbial_cats(cat_args):
     return result or None  # if everything was invalid, fall back to no filter
 
 
-# Column -> field of the paths JSON (match_paths.py, organism_names.py).
-_NAME_COLS = {"Scientific Name": "scientific_name", "Common Name": "common_name"}
+# Text columns made from NCBI taxdump fields of the paths JSON (organism_names.py, taxon_info.py).
+_TAXDUMP_COLS = ("Scientific Name", "Common Name", "Equivalent Names", "Potential Hosts")
+
+
+def _taxdump_cols(node):
+    """Columns for the taxdump fields a node carries. assets/src/js/27_file_upload.js
+    (_taxdumpCols) mirrors this for uploads."""
+    cols = {
+        "Scientific Name":  str(node.get("scientific_name") or ""),
+        "Common Name":      str(node.get("common_name") or ""),
+        "Equivalent Names": "; ".join(node.get("equivalent_names") or []),
+        "Potential Hosts":  ", ".join(node.get("hosts") or []),
+        "NCBI Image":       (node.get("images") or [])[:3],  # hidden column
+    }
+    return {c: v for c, v in cols.items() if v}
 
 
 def _flatten_organism(org, sample_name, sample_type, total_reads,
@@ -1308,10 +1323,8 @@ def _flatten_organism(org, sample_name, sample_type, total_reads,
     # column: "Detected Organism" is a join key across the report.
     _ref_cols = ({"Reference Strain": str(org["reference_strain"])}
                  if level == "Strain" and org.get("reference_strain") else {})
-    # Both forms of the name (bin/organism_names.py), for the same reason.
-    for _col, _k in _NAME_COLS.items():
-        if org.get(_k):
-            _ref_cols[_col] = str(org[_k])
+    # NCBI's names, hosts and pictures: separate columns for the same reason.
+    _ref_cols.update(_taxdump_cols(org))
 
     if int(org.get("hmp_site_count", 0) or 0) > 0:
         _HMP_JSON_SRC[(str(sample_name), str(org.get("key", "")), str(level),
@@ -3199,18 +3212,21 @@ def main():
         print(f"[make_report] index hopping: {_n_hop}/{len(sample_meta)} sample(s) matched; "
               f"{_n_sus} strain-level detection(s) flagged as possible index hops")
 
-    # ── names: fill what the JSON does not carry from --taxdump ──────────────
+    # ── names, hosts, pictures: fill what the JSON does not carry from --taxdump ─
     if args.taxdump:
         _sheet = {t: p["n"] for t, p in load_pathogens(args.pathogens)["by_taxid"].items()}
-        _names = lookup_names(args.taxdump, {str(r.get("Taxonomic ID #", "")) for r in rows}, _sheet)
+        _taxa = {str(r.get("Taxonomic ID #", "")): {"key": r.get("Taxonomic ID #"),
+                                                    "subkey": r.get("Subkey") if r.get("Level") == "Strain" else None}
+                 for r in rows}
+        _n_named = annotate_names(_taxa.values(), args.taxdump, _sheet)
+        _n_host, _n_img = annotate_taxon_info(_taxa.values(), args.taxdump)
         for r in rows:
-            for _col, _v in zip(_NAME_COLS, _names.get(str(r.get("Taxonomic ID #", "")), ())):
-                if _v:
-                    r.setdefault(_col, _v)
-        print(f"[make_report] names.dmp: scientific / common names for {len(_names)} taxid(s)")
+            for _col, _v in _taxdump_cols(_taxa[str(r.get("Taxonomic ID #", ""))]).items():
+                r.setdefault(_col, _v)
+        print(f"[make_report] taxdump: names for {_n_named} taxid(s), hosts for {_n_host}, pictures for {_n_img}")
 
     # ── text columns present on some rows -> present (blank) on all ──────────
-    _text_cols = [c for c in ("Reference Strain", *_NAME_COLS) if any(c in r for r in rows)]
+    _text_cols = [c for c in ("Reference Strain", *_TAXDUMP_COLS) if any(c in r for r in rows)]
     for r in rows:
         for c in _text_cols:
             r.setdefault(c, None)
@@ -3220,7 +3236,7 @@ def main():
     # Feature Compare view + capability detection) but are NOT human-displayable
     # table columns — 'High ANI Matches' is a nested list — so keep them out of
     # the column picker / detections table.
-    _NON_DISPLAY_COLS = {"High ANI Matches", "ANI Annotated", "TASS Inputs", "In ODR", "ODR Row"} | set(HMP_HIDDEN_COLUMNS)
+    _NON_DISPLAY_COLS = {"High ANI Matches", "ANI Annotated", "TASS Inputs", "NCBI Image", "In ODR", "ODR Row"} | set(HMP_HIDDEN_COLUMNS)
     all_cols = [c for c in (rows[0].keys() if rows else []) if c not in _NON_DISPLAY_COLS]
     numeric_cols = []
     if rows:
