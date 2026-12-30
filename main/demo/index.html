@@ -1090,6 +1090,43 @@ label.upload-btn {
   margin-bottom: 1em;
   overflow: hidden;
 }
+/* Metrics tab: small plots two to a row, one on narrow screens. */
+.metrics-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr));
+  gap: 1em;
+  margin-bottom: 1em;
+}
+.metrics-pair > .chart-wrap {
+  min-width: 0;
+  margin-bottom: 0;
+}
+/* Plot with its legend / options beside it. */
+.metrics-viz {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 0.8em;
+}
+.metrics-viz-side {
+  max-height: 400px;
+  overflow: auto;
+  color: #333;
+  font-size: 0.78em;
+}
+.metrics-viz-side > label {
+  display: block;
+  margin: 0.8em 0 0.3em;
+  color: #555;
+}
+.metrics-viz-side > select {
+  width: 100%;
+  padding: 0.2em;
+}
+@media (max-width: 700px) {
+  .metrics-viz {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .chart-title {
   font-size: 0.95em;
   font-weight: 600;
@@ -1404,6 +1441,7 @@ label.upload-btn {
   body.report-pdf-printing #tooltip,
   body.report-pdf-printing .tab-controls,
   body.report-pdf-printing .summary-tbl-toolbar,
+  body.report-pdf-printing .sum-det-paging,
   body.report-pdf-printing #tbl-toolbar,
   body.report-pdf-printing #tbl-legend-bar,
   body.report-pdf-printing #tbl-pin-bar,
@@ -1643,6 +1681,13 @@ label.upload-btn {
   }
   body.report-pdf-printing svg {
     max-width: 100%;
+  }
+  body.report-pdf-printing .metrics-pair {
+    display: block;
+  }
+  body.report-pdf-printing .metrics-viz-side {
+    max-height: none;
+    overflow: visible;
   }
   body.report-pdf-printing .chart-wrap,
   body.report-pdf-printing .sun-panel {
@@ -2298,6 +2343,18 @@ tr:hover .watch-star:not(.on) {
   color: #1565c0;
   border-top: 2px solid #d6e0f0;
 }
+/* read counts beside the sample name */
+.grp-stats {
+  margin-left: 0.9em;
+  color: #5a6b7b;
+  font-size: 0.88em;
+  font-weight: 400;
+  cursor: help;
+}
+.grp-stats b {
+  color: #37474f;
+  font-weight: 600;
+}
 /* per-row keyword chips */
 .kw-chip {
   display: inline-block;
@@ -2416,11 +2473,33 @@ tr:hover .watch-star:not(.on) {
 .summary-tbl-toolbar {
   display: flex;
   align-items: center;
-  gap: 0.6em;
+  gap: 0.35em 1em;
   flex-wrap: wrap;
   font-size: 0.8em;
   color: #444;
-  margin-bottom: 0.4em;
+  margin-bottom: 0.5em;
+}
+/* Detections: title, legend button and row count left, paging right. */
+.sum-det-head {
+  display: flex;
+  align-items: center;
+  gap: 0.2em 0.9em;
+  flex-wrap: wrap;
+  margin-bottom: 0.35em;
+}
+.sum-det-head .chart-title {
+  margin-bottom: 0;
+}
+#summary-row-count,
+.sum-det-paging {
+  color: #6c757d;
+  font-size: 0.8em;
+}
+.sum-det-paging {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  margin-left: auto;
 }
 
 /* ── summary inner tabs (Detections / Cross-Sample) ── */
@@ -2428,7 +2507,7 @@ tr:hover .watch-star:not(.on) {
   display: flex;
   gap: 0;
   border-bottom: 2px solid #e0e0e0;
-  margin-bottom: 1em;
+  margin-bottom: 0.6em;
 }
 .sum-inner-tab {
   padding: 0.45em 1.3em;
@@ -3502,6 +3581,13 @@ tr.cmp-grp-start td {
 .meta-subpane.active {
   display: block;
 }
+/* The bar above already leaves its own space. */
+#pane-map .meta-subpane {
+  padding-top: 0;
+}
+#pane-trends .meta-subpane {
+  padding-top: 0.8em;
+}
 .meta-subtab-warn {
   background: #fff8e1;
   border: 1px solid #ffe082;
@@ -3824,26 +3910,6 @@ tr:hover:not(#tooltip tr) {
   min-width: 100px;
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-.sun-legend {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  margin-top: 0.4rem;
-  font-size: 0.78rem;
-  padding: 0 0.1rem;
-}
-.sun-legend-row {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: #6c757d;
-}
-.sun-legend-sw {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  flex-shrink: 0;
 }
 .sun-panel-svg-wrap {
   overflow: visible;
@@ -4929,12 +4995,14 @@ body.has-search #filter-clear {
 
 /* ── Kingdom/Domain dropdown multiselect ─────────────────────────── */
 #filter-kingdom-wrap,
-#filter-mc-wrap {
+#filter-mc-wrap,
+#filter-host-wrap {
   position: relative;
   margin-top: 0.5em;
 }
 #filter-kingdom-btn,
-#filter-mc-btn {
+#filter-mc-btn,
+#filter-host-btn {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -4953,19 +5021,22 @@ body.has-search #filter-clear {
     background 0.15s;
 }
 #filter-kingdom-btn:hover,
-#filter-mc-btn:hover:not(:disabled) {
+#filter-mc-btn:hover:not(:disabled),
+#filter-host-btn:hover {
   border-color: #90caf9;
   background: #edf4fd;
 }
 #filter-kingdom-btn .fk-label,
-#filter-mc-btn .fk-label {
+#filter-mc-btn .fk-label,
+#filter-host-btn .fk-label {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 #filter-kingdom-btn .fk-badge,
-#filter-mc-btn .fk-badge {
+#filter-mc-btn .fk-badge,
+#filter-host-btn .fk-badge {
   display: none;
   background: #1565c0;
   color: #fff;
@@ -4977,11 +5048,13 @@ body.has-search #filter-clear {
   flex-shrink: 0;
 }
 #filter-kingdom-btn.has-sel .fk-badge,
-#filter-mc-btn.has-sel .fk-badge {
+#filter-mc-btn.has-sel .fk-badge,
+#filter-host-btn.has-sel .fk-badge {
   display: inline-block;
 }
 #filter-kingdom-panel,
-#filter-mc {
+#filter-mc,
+#filter-host-panel {
   display: none;
   position: absolute;
   top: calc(100% + 3px);
@@ -4996,7 +5069,8 @@ body.has-search #filter-clear {
   min-width: 160px;
 }
 #filter-kingdom-panel.open,
-#filter-mc.open {
+#filter-mc.open,
+#filter-host-panel.open {
   display: block;
 }
 .fk-option {
@@ -7368,6 +7442,13 @@ body.report-pdf-printing #mapdraw-chart {
   gap: 5px 12px;
   padding: 6px 8px;
 }
+/* One page of entries: only as tall as they need (same maximum). */
+@media screen {
+  body:not(.report-pdf-printing) #longi-legend:not(:has(.longi-legend-pager)) .longi-legend-body {
+    height: auto;
+    max-height: 76px;
+  }
+}
 .longi-legend-item {
   display: inline-flex;
   align-items: center;
@@ -8762,9 +8843,53 @@ body.report-pdf-printing #tt-admin-overlay {
 
 /* ── Summary → Detections: collapsible legend ── */
 .sum-det-legend {
-  margin: -0.2em 0 0.6em;
+  margin: 0 0 0.45em;
   font-size: 0.75rem;
+  line-height: 1.5;
   color: #6c757d;
+}
+/* Sections flow into as many columns as fit; one entry per line. */
+.sum-det-legend:not([hidden]) {
+  columns: 340px;
+  column-gap: 2em;
+  padding: 0.5em 0.8em;
+  border: 1px solid #e2ebf5;
+  border-radius: 6px;
+  background: #fbfdff;
+}
+.det-leg-sec {
+  break-inside: avoid;
+  padding-bottom: 0.55em;
+}
+.det-leg-sec > b {
+  color: #37474f;
+}
+.det-leg-sec ul {
+  margin: 0;
+  padding-left: 0.9em;
+  list-style: none;
+}
+/* Wrapped lines hang under their entry; badges and icons must not inherit that. */
+.det-leg-sec li * {
+  text-indent: 0;
+}
+.det-leg-sec li {
+  padding-left: 0.9em;
+  text-indent: -0.9em;
+}
+.det-leg-badge {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+/* No entry to show -> no title (tag entries are hidden with Tags: Text). */
+.det-leg-sec:not(:has(> ul > li:not([hidden], [style*="display: none"]))),
+body:not(.tt-tags-shape) .det-leg-sec:not(:has(> ul > li:not([hidden], [style*="display: none"], .tag-key-extra))) {
+  display: none;
 }
 #sum-det-legend-btn {
   margin-left: 0.4em;
@@ -8868,6 +8993,78 @@ body.report-pdf-printing #tt-admin-overlay {
 }
 .org-alt-kid {
   padding-left: 30px;
+}
+/* taxid after the organism name (Detections) */
+.org-taxid {
+  margin-left: 0.2em;
+  color: #6b7785;
+  font-size: 0.8em;
+  font-weight: 400;
+}
+.org-more {
+  color: #1565c0;
+  font-weight: 700;
+}
+.org-eq-list {
+  margin: 2px 0 4px;
+  padding-left: 16px;
+}
+/* ── NCBI pictures and potential hosts (04_helpers.js, 68_potential_hosts.js) ── */
+.org-img {
+  margin-left: 4px;
+  color: #78909c;
+  font-size: 0.85em;
+}
+.org-img:hover {
+  color: #1565c0;
+}
+.org-img-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 300px;
+  height: 210px;
+  margin: 4px 0;
+  background: #1c262b;
+  text-align: center;
+}
+.org-img-box img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.host-chip {
+  display: inline-block;
+  margin-right: 3px;
+  padding: 0 6px;
+  border: 1px solid #cfd8dc;
+  border-radius: 9px;
+  background: #f5f7f8;
+  color: #455a64;
+  font-size: 0.85em;
+  line-height: 1.6;
+}
+.host-human {
+  border-color: #80cbc4;
+  background: #e0f2f1;
+  color: #00695c;
+  font-weight: 600;
+}
+#filter-host-field[hidden] {
+  display: none;
+}
+#filter-host-note {
+  margin: 0.25em 0 0.4em;
+  color: #6b7785;
+  font-size: 0.76em;
+}
+#filter-host-note .fk-clear-btn {
+  color: #1565c0;
+  font-size: 1em;
+  text-decoration: underline;
+}
+.fh-n {
+  margin-left: auto;
+  color: #90a4ae;
 }
 .tt-names:not([hidden]),
 .tt-names label {
@@ -10650,7 +10847,8 @@ body.tt-tags-shape .novelty-noalign-badge::before {
 }
 /* The menus are wider than their half-width fields: open them leftwards. */
 #sidebar .sb-field #filter-mc,
-#sidebar .sb-field #filter-kingdom-panel {
+#sidebar .sb-field #filter-kingdom-panel,
+#sidebar .sb-field #filter-host-panel {
   left: auto;
 }
 #sidebar .sb-check {
@@ -12971,157 +13169,175 @@ body.wx-docked #content {
 
           <div class="sum-inner-pane active" id="sum-inner-detections">
             <div class="chart-wrap" id="summary-det-wrap">
-              <div class="chart-title">
-                <i class="fas fa-triangle-exclamation"></i> Detections
-                <button
-                  class="info-tip-btn"
-                  style="font-size: 0.78em; margin-left: 4px; vertical-align: middle"
-                  data-tip="&lt;b&gt;How TASS Scores Are Calculated&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:0.85em;color:#ccc'&gt;TaxTriage scores every detection at three taxonomic levels — Strain, Species, and Genus — using the same components but with different read sets and coverage inputs.&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;b style='color:#90caf9'&gt;Scoring Components (weighted sum → 0–100)&lt;/b&gt;&lt;br&gt;&lt;table style='border-collapse:collapse;font-size:0.85em;margin:4px 0'&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;Breadth %&lt;/td&gt;&lt;td style='color:#ccc'&gt;Fraction of the reference genome covered by reads (sigmoid-scaled). Higher coverage → stronger signal.&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;Gini / Evenness&lt;/td&gt;&lt;td style='color:#ccc'&gt;How evenly reads are distributed across the genome. Spiky or highly concentrated coverage lowers this component.&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;MinHash&lt;/td&gt;&lt;td style='color:#ccc'&gt;Signature similarity between reads and the reference after conflict-region analysis. Shared genomic regions with related organisms reduce this score.&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;HMP (optional)&lt;/td&gt;&lt;td style='color:#ccc'&gt;Expected abundance for this organism at the reported body site. Absent organisms score 0; typical residents score higher.&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;br&gt;&lt;b style='color:#90caf9'&gt;Three-Level Hierarchy&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:0.85em'&gt;&lt;span style='background:#e3f2fd;color:#1565c0;padding:0 4px;border-radius:3px;font-weight:700'&gt;Strain&lt;/span&gt; — individual reference accession; reads that map ambiguously across highly-similar references (conflict regions) are &lt;b&gt;removed&lt;/b&gt; before scoring. This penalises the strain's breadth, Gini, and read count.&lt;br&gt;&lt;span style='background:#f3e5f5;color:#6a1b9a;padding:0 4px;border-radius:3px;font-weight:700'&gt;Species&lt;/span&gt; — aggregates all strains sharing the same species. Uses a &lt;i&gt;union covered-bp&lt;/i&gt; approach: reads ambiguous &lt;i&gt;between strains of the same species&lt;/i&gt; are re-included because they confirm the species even without pinpointing the strain.&lt;br&gt;&lt;span style='background:#e8f5e9;color:#2e7d32;padding:0 4px;border-radius:3px;font-weight:700'&gt;Genus&lt;/span&gt; — aggregates all species in the genus using the same union logic at the genus level.&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;b style='color:#ffd580'&gt;Why Strain 72 / Species 75.8?&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:0.85em;color:#ccc'&gt;Example: &lt;b&gt;Ⓓ Oribacterium sinus&lt;/b&gt; Strain 72 → Species 75.8. At strain level, reads overlapping conserved genomic regions shared with sibling strains are removed, lowering breadth and Gini. At species level those same reads re-count (they confirm the species), so species coverage and TASS are higher. This is expected behaviour — a strain can score below its parent species whenever intra-species read sharing is detected.&lt;/span&gt;"
-                >
-                  ⓘ
-                </button>
-                <!-- Text collapsed by default; opened while the report PDF prints (_exportReportPdf). -->
-                <button
-                  type="button"
-                  id="sum-det-legend-btn"
-                  aria-expanded="false"
-                  aria-controls="sum-det-legend"
-                  title="What the symbols, badges and colours in this table mean, and how to use it"
-                >
-                  Legend &amp; tips
-                </button>
+              <div class="sum-det-head">
+                <div class="chart-title">
+                  <i class="fas fa-triangle-exclamation"></i> Detections
+                  <button
+                    class="info-tip-btn"
+                    style="font-size: 0.78em; margin-left: 4px; vertical-align: middle"
+                    data-tip="&lt;b&gt;How TASS Scores Are Calculated&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:0.85em;color:#ccc'&gt;TaxTriage scores every detection at three taxonomic levels — Strain, Species, and Genus — using the same components but with different read sets and coverage inputs.&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;b style='color:#90caf9'&gt;Scoring Components (weighted sum → 0–100)&lt;/b&gt;&lt;br&gt;&lt;table style='border-collapse:collapse;font-size:0.85em;margin:4px 0'&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;Breadth %&lt;/td&gt;&lt;td style='color:#ccc'&gt;Fraction of the reference genome covered by reads (sigmoid-scaled). Higher coverage → stronger signal.&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;Gini / Evenness&lt;/td&gt;&lt;td style='color:#ccc'&gt;How evenly reads are distributed across the genome. Spiky or highly concentrated coverage lowers this component.&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;MinHash&lt;/td&gt;&lt;td style='color:#ccc'&gt;Signature similarity between reads and the reference after conflict-region analysis. Shared genomic regions with related organisms reduce this score.&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style='color:#ffd580;padding-right:8px;white-space:nowrap'&gt;HMP (optional)&lt;/td&gt;&lt;td style='color:#ccc'&gt;Expected abundance for this organism at the reported body site. Absent organisms score 0; typical residents score higher.&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;br&gt;&lt;b style='color:#90caf9'&gt;Three-Level Hierarchy&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:0.85em'&gt;&lt;span style='background:#e3f2fd;color:#1565c0;padding:0 4px;border-radius:3px;font-weight:700'&gt;Strain&lt;/span&gt; — individual reference accession; reads that map ambiguously across highly-similar references (conflict regions) are &lt;b&gt;removed&lt;/b&gt; before scoring. This penalises the strain's breadth, Gini, and read count.&lt;br&gt;&lt;span style='background:#f3e5f5;color:#6a1b9a;padding:0 4px;border-radius:3px;font-weight:700'&gt;Species&lt;/span&gt; — aggregates all strains sharing the same species. Uses a &lt;i&gt;union covered-bp&lt;/i&gt; approach: reads ambiguous &lt;i&gt;between strains of the same species&lt;/i&gt; are re-included because they confirm the species even without pinpointing the strain.&lt;br&gt;&lt;span style='background:#e8f5e9;color:#2e7d32;padding:0 4px;border-radius:3px;font-weight:700'&gt;Genus&lt;/span&gt; — aggregates all species in the genus using the same union logic at the genus level.&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;b style='color:#ffd580'&gt;Why Strain 72 / Species 75.8?&lt;/b&gt;&lt;br&gt;&lt;span style='font-size:0.85em;color:#ccc'&gt;Example: &lt;b&gt;Ⓓ Oribacterium sinus&lt;/b&gt; Strain 72 → Species 75.8. At strain level, reads overlapping conserved genomic regions shared with sibling strains are removed, lowering breadth and Gini. At species level those same reads re-count (they confirm the species), so species coverage and TASS are higher. This is expected behaviour — a strain can score below its parent species whenever intra-species read sharing is detected.&lt;/span&gt;"
+                  >
+                    ⓘ
+                  </button>
+                  <!-- Text collapsed by default; opened while the report PDF prints (_exportReportPdf). -->
+                  <button
+                    type="button"
+                    id="sum-det-legend-btn"
+                    aria-expanded="false"
+                    aria-controls="sum-det-legend"
+                    title="What the symbols, badges and colours in this table mean, and how to use it"
+                  >
+                    Legend &amp; tips
+                  </button>
+                </div>
+                <span id="summary-row-count"></span>
+                <div class="sum-det-paging">
+                  <label style="display: flex; align-items: center; gap: 0.3em; white-space: nowrap">
+                    Rows per page
+                    <select
+                      id="summary-page-size"
+                      style="padding: 0.1em 0.3em; border: 1px solid #ccc; border-radius: 4px"
+                    >
+                      <option value="10">10</option>
+                      <option value="25" selected>25</option>
+                      <option value="50">50</option>
+                      <option value="100">100</option>
+                      <option value="0">All</option>
+                    </select>
+                  </label>
+                  <div id="summary-pager" style="display: flex; align-items: center; gap: 0.3em">
+                    <button id="summary-first" class="pg-btn" title="First page">«</button>
+                    <button id="summary-prev" class="pg-btn" title="Previous page">‹</button>
+                    <span
+                      id="summary-page-label"
+                      style="min-width: 6em; text-align: center; white-space: nowrap"
+                    ></span>
+                    <button id="summary-next" class="pg-btn" title="Next page">›</button>
+                    <button id="summary-last" class="pg-btn" title="Last page">»</button>
+                  </div>
+                </div>
               </div>
               <div id="sum-det-legend" class="sum-det-legend" hidden>
-                Organisms across the run (respects sidebar filters). Click a column header to sort · click a row to pin
-                for comparison.
-                <span style="color: #cc0000">●</span> = high-consequence pathogen ·
-                <span style="color: #1565c0; font-weight: 600">Ⓓ</span>/<span style="color: #6a1b9a; font-weight: 600"
-                  >Ⓡ</span
-                >
-                = DNA / RNA ·
-                <span id="sum-ct-legend" hidden
-                  ><span class="ct-mark" aria-hidden="true"><i class="fas fa-right-left"></i> crossover?</span> /
-                  <span class="ct-mark ct-bg" aria-hidden="true"><i class="fas fa-flask"></i> background?</span> =
-                  possible crossover from another sample / background also in the negative control ·
-                  <i class="fas fa-arrow-right-from-bracket ct-src-mark" aria-hidden="true"></i> = possible source ·
-                  hover for details ·
-                </span>
-                <span id="sum-hop-legend" hidden
-                  ><i class="fas fa-shuffle hop-sus-mark" aria-hidden="true"></i> = possible index hop (reads may have
-                  come from another sample in the lane) · <i class="fas fa-share hop-src-mark" aria-hidden="true"></i> =
-                  possible source of hopped reads · hover the icons for details ·
-                </span>
-                <span id="sum-pc-legend" hidden data-pc-tip="legend" style="cursor: help"
-                  ><span class="pc-mark pc-pass">PC✓</span> / <span class="pc-mark pc-below">PC✓</span> /
-                  <span class="pc-mark pc-absent">PC–</span> = also in the positive control (passing / not passing
-                  there) / not in it · hover for details ·
-                </span>
-                <span id="sum-level-legend-rollup">
-                  <span
-                    style="
-                      display: inline-block;
-                      font-size: 9px;
-                      font-weight: 700;
-                      padding: 0 4px;
-                      border-radius: 3px;
-                      vertical-align: middle;
-                      line-height: 1.5;
-                      background: #e3f2fd;
-                      color: #1565c0;
-                      border: 1px solid #1565c044;
-                    "
-                    >Strain</span
-                  >
-                  <span
-                    style="
-                      display: inline-block;
-                      font-size: 9px;
-                      font-weight: 700;
-                      padding: 0 4px;
-                      border-radius: 3px;
-                      vertical-align: middle;
-                      line-height: 1.5;
-                      background: #f3e5f5;
-                      color: #6a1b9a;
-                      border: 1px solid #6a1b9a44;
-                    "
-                    >Species</span
-                  >
-                  <span
-                    style="
-                      display: inline-block;
-                      font-size: 9px;
-                      font-weight: 700;
-                      padding: 0 4px;
-                      border-radius: 3px;
-                      vertical-align: middle;
-                      line-height: 1.5;
-                      background: #e8f5e9;
-                      color: #2e7d32;
-                      border: 1px solid #2e7d3244;
-                    "
-                    >Genus</span
-                  >
-                  = taxonomic level of each row ·
-                </span>
-                <span id="sum-level-legend-simple" style="display: none"></span>
-                hover the <i class="fas fa-chart-column" style="color: #4dabf7"></i> spark for a coverage-depth
-                preview<span id="sum-rollup-hint" style="display: none">
-                  ·
-                  <span
-                    class="rescue-tag"
-                    style="
-                      display: inline-block;
-                      font-size: 9px;
-                      font-weight: 700;
-                      padding: 0 4px;
-                      border-radius: 3px;
-                      vertical-align: middle;
-                      line-height: 1.5;
-                      background: #ffe0b2;
-                      color: #c2410c;
-                    "
-                    >↑ species</span
-                  >
-                  /
-                  <span
-                    class="rescue-tag"
-                    style="
-                      display: inline-block;
-                      font-size: 9px;
-                      font-weight: 700;
-                      padding: 0 4px;
-                      border-radius: 3px;
-                      vertical-align: middle;
-                      line-height: 1.5;
-                      background: #ffe0b2;
-                      color: #c2410c;
-                    "
-                    >↑ genus</span
-                  >
-                  = strain below TASS cutoff, kept by parent roll-up</span
-                >.
-                <span id="sum-below-cutoff-legend" style="display: none">
-                  <span class="below-cutoff-badge">↓ below cutoff</span>
-                  = below TASS cutoff but shown because VF/AMR genes were detected for its genus in-sample ·
-                </span>
-                <span class="tag-key-extra">
-                  <span class="tt-oflag-badge">QC</span> = organism QC flag ·
-                  <span class="subthr-aligned-badge">sub-threshold</span> /
-                  <span class="novelty-noalign-badge">novelty</span> = below the cutoff with aligned reads / novelty hit
-                  without alignment ·
-                </span>
-                <span id="sum-novelty-only-legend" style="display: none">
-                  <span style="border-left: 3px solid #3949ab; padding-left: 4px">blue row</span>
-                  = no passing detections, but novelty genus evidence exists for the sample
-                </span>
-                <span id="sum-level-legend-simple">
-                  <i class="fas fa-star" style="color: #f59f00"></i>
-                  Click to target an organism for follow-up across tabs.
-                </span>
+                <!-- One titled section per topic, one entry per line. A section whose entries are all hidden hides itself
+     (.det-leg-sec in main.css). 50_hmp_outliers.js adds the HMP section. -->
+                <div class="det-leg-sec">
+                  <b>Using the table</b>
+                  <ul>
+                    <li>Lists the organisms found across the run; it follows the sidebar filters.</li>
+                    <li>Click a column header to sort.</li>
+                    <li>Click a row to pin it for comparison.</li>
+                    <li>
+                      Hover the <i class="fas fa-chart-column" style="color: #4dabf7"></i> spark for a coverage-depth
+                      preview.
+                    </li>
+                    <li>
+                      Click the <i class="fas fa-star" style="color: #f59f00"></i> star to target an organism for
+                      follow-up across tabs.
+                    </li>
+                  </ul>
+                </div>
+                <div class="det-leg-sec">
+                  <b>Organism</b>
+                  <ul>
+                    <li><span style="color: #cc0000">●</span> = high-consequence pathogen</li>
+                    <li>
+                      <span style="color: #1565c0; font-weight: 600">Ⓓ</span> /
+                      <span style="color: #6a1b9a; font-weight: 600">Ⓡ</span> = DNA / RNA
+                    </li>
+                    <li><span class="org-taxid" style="margin-left: 0">562</span> = NCBI taxid of the row</li>
+                    <li id="sum-level-legend-rollup">
+                      <span
+                        class="det-leg-badge"
+                        style="background: #e3f2fd; color: #1565c0; border: 1px solid #1565c044"
+                        >Strain</span
+                      >
+                      <span
+                        class="det-leg-badge"
+                        style="background: #f3e5f5; color: #6a1b9a; border: 1px solid #6a1b9a44"
+                        >Species</span
+                      >
+                      <span
+                        class="det-leg-badge"
+                        style="background: #e8f5e9; color: #2e7d32; border: 1px solid #2e7d3244"
+                        >Genus</span
+                      >
+                      = taxonomic level of the row
+                    </li>
+                    <li id="sum-level-legend-simple" style="display: none"></li>
+                    <li class="tag-key-extra"><span class="tt-oflag-badge">QC</span> = organism QC flag</li>
+                  </ul>
+                </div>
+                <div class="det-leg-sec">
+                  <b>Shown although below the cutoff</b>
+                  <ul>
+                    <li id="sum-rollup-hint" style="display: none">
+                      <span class="rescue-tag det-leg-badge" style="background: #ffe0b2; color: #c2410c"
+                        >↑ species</span
+                      >
+                      /
+                      <span class="rescue-tag det-leg-badge" style="background: #ffe0b2; color: #c2410c">↑ genus</span>
+                      = strain below the TASS cutoff, kept by its parent's roll-up
+                    </li>
+                    <li id="sum-below-cutoff-legend" style="display: none">
+                      <span class="below-cutoff-badge">↓ below cutoff</span> = VF/AMR genes were detected for its genus
+                      in the sample
+                    </li>
+                    <li class="tag-key-extra">
+                      <span class="subthr-aligned-badge">sub-threshold</span> = has aligned reads
+                    </li>
+                    <li class="tag-key-extra">
+                      <span class="novelty-noalign-badge">novelty</span> = novelty hit without alignment
+                    </li>
+                    <li id="sum-novelty-only-legend" style="display: none">
+                      <span style="border-left: 3px solid #3949ab; padding-left: 4px">blue row</span> = no passing
+                      detections, but novelty genus evidence exists for the sample
+                    </li>
+                  </ul>
+                </div>
+                <div class="det-leg-sec">
+                  <b>Compared with controls and other samples</b>
+                  <ul>
+                    <li id="sum-pc-legend" hidden data-pc-tip="legend" style="cursor: help">
+                      Positive control (hover for details)
+                      <ul>
+                        <li><span class="pc-mark pc-pass">PC✓</span> = in the control and passing there</li>
+                        <li><span class="pc-mark pc-below">PC✓</span> = in the control, not passing there</li>
+                        <li><span class="pc-mark pc-absent">PC–</span> = not in the control</li>
+                      </ul>
+                    </li>
+                    <li id="sum-ct-legend" hidden>
+                      Crossover check (hover a mark for details)
+                      <ul>
+                        <li>
+                          <span class="ct-mark"><i class="fas fa-right-left"></i> crossover?</span> = possible crossover
+                          from another sample
+                        </li>
+                        <li>
+                          <span class="ct-mark ct-bg"><i class="fas fa-flask"></i> background?</span> = background, also
+                          in the negative control
+                        </li>
+                        <li>
+                          <i class="fas fa-arrow-right-from-bracket ct-src-mark" aria-hidden="true"></i> = possible
+                          source
+                        </li>
+                      </ul>
+                    </li>
+                    <li id="sum-hop-legend" hidden>
+                      Index hopping (hover an icon for details)
+                      <ul>
+                        <li>
+                          <i class="fas fa-shuffle hop-sus-mark" aria-hidden="true"></i> = possible index hop: reads may
+                          have come from another sample in the lane
+                        </li>
+                        <li>
+                          <i class="fas fa-share hop-src-mark" aria-hidden="true"></i> = possible source of hopped reads
+                        </li>
+                      </ul>
+                    </li>
+                  </ul>
+                </div>
               </div>
               <div class="summary-tbl-toolbar">
-                <span id="summary-row-count" style="flex: 1; min-width: 110px"></span>
                 <span
                   class="tt-tag-style"
                   role="group"
@@ -13145,7 +13361,7 @@ body.wx-docked #content {
                 <span
                   class="tt-names"
                   hidden
-                  title="Scientific and common names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
+                  title="Scientific, common and equivalent names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
                 >
                   <label
                     >Names
@@ -13153,9 +13369,10 @@ body.wx-docked #content {
                       <option value="listed">As listed</option>
                       <option value="scientific">Scientific first</option>
                       <option value="common">Common first</option>
+                      <option value="equivalent">Equivalent first</option>
                     </select></label
                   >
-                  <label><input type="checkbox" data-name-both checked /> Other name below</label>
+                  <label><input type="checkbox" data-name-both checked /> Other names</label>
                 </span>
                 <label style="display: flex; align-items: center; gap: 0.3em">
                   <input type="checkbox" id="summary-group-sample" checked /> Group by Sample
@@ -13167,7 +13384,7 @@ body.wx-docked #content {
                   style="display: none; align-items: center; gap: 0.3em; white-space: nowrap"
                   title="Only show rows with an annotation hit of this kind in their own sample. Counts follow the VF/AMR tab's category, %id and Homo sapiens filters."
                 >
-                  Annotation hits:
+                  Annotation
                   <select
                     id="summary-annot-filter"
                     style="padding: 0.1em 0.3em; border: 1px solid #ccc; border-radius: 4px"
@@ -13181,26 +13398,6 @@ body.wx-docked #content {
                     <option value="drug_target">Drug target</option>
                   </select>
                 </label>
-                <label style="display: flex; align-items: center; gap: 0.3em; white-space: nowrap">
-                  Rows per page:
-                  <select
-                    id="summary-page-size"
-                    style="padding: 0.1em 0.3em; border: 1px solid #ccc; border-radius: 4px"
-                  >
-                    <option value="10">10</option>
-                    <option value="25" selected>25</option>
-                    <option value="50">50</option>
-                    <option value="100">100</option>
-                    <option value="0">All</option>
-                  </select>
-                </label>
-                <div id="summary-pager" style="display: flex; align-items: center; gap: 0.3em">
-                  <button id="summary-first" class="pg-btn" title="First page">«</button>
-                  <button id="summary-prev" class="pg-btn" title="Previous page">‹</button>
-                  <span id="summary-page-label" style="min-width: 6em; text-align: center; white-space: nowrap"></span>
-                  <button id="summary-next" class="pg-btn" title="Next page">›</button>
-                  <button id="summary-last" class="pg-btn" title="Last page">»</button>
-                </div>
               </div>
               <!-- summary pin actions bar -->
               <div
@@ -14332,122 +14529,122 @@ body.wx-docked #content {
           </div>
           -->
 
-          <!-- Plot B: Radar -->
-          <div class="chart-wrap">
-            <div class="chart-title">
-              Multi-metric Radar
-              <span style="font-size: 0.75em; color: #888; font-weight: 400"> — normalized 0–1 per metric</span>
+          <!-- Two cards per row where they fit (.metrics-pair) -->
+          <div class="metrics-pair">
+            <!-- Plot B: Radar -->
+            <div class="chart-wrap">
+              <div class="chart-title">
+                Multi-metric Radar
+                <span style="font-size: 0.75em; color: #888; font-weight: 400"> — normalized 0–1 per metric</span>
+              </div>
+              <div class="metrics-viz">
+                <div id="explore-radar-wrap"></div>
+                <div class="metrics-viz-side">
+                  <div id="explore-radar-legend"></div>
+                  <label for="explore-radar-orgs">Show organisms</label>
+                  <select id="explore-radar-orgs" multiple size="8"></select>
+                </div>
+              </div>
             </div>
-            <div style="display: flex; align-items: flex-start; gap: 1em; flex-wrap: wrap; justify-content: center">
-              <div id="explore-radar-wrap" style="flex: 0 0 auto; display: flex; justify-content: center"></div>
-              <div id="explore-radar-legend" style="font-size: 0.78em; line-height: 1.8; padding-top: 0.5em"></div>
-            </div>
-            <div style="margin-top: 0.4em; font-size: 0.8em; color: #555">
-              <label>Show organisms:&nbsp;</label>
-              <select
-                id="explore-radar-orgs"
-                multiple
-                size="5"
-                style="min-width: 220px; font-size: 0.82em; padding: 0.2em"
-              ></select>
+
+            <!-- Plot D: Chord Diagram -->
+            <div class="chart-wrap">
+              <div class="chart-title">
+                Sample × Category Chord
+                <span style="font-size: 0.75em; color: #888; font-weight: 400"> — chord width = # reads aligned</span>
+              </div>
+              <div class="tab-controls" style="flex-wrap: wrap; gap: 0.5em 0.8em">
+                <label>Group by</label>
+                <select id="explore-chord-group" style="padding: 0.2em 0.4em; font-size: 0.82em">
+                  <option value="category">Microbial Category</option>
+                  <option value="genus">Genus</option>
+                </select>
+                <label>Value</label>
+                <select id="explore-chord-value" style="padding: 0.2em 0.4em; font-size: 0.82em">
+                  <option value="reads"># Reads Aligned</option>
+                  <option value="tass">TASS Score</option>
+                </select>
+              </div>
+              <div class="metrics-viz">
+                <div id="explore-chord-wrap"></div>
+                <div id="explore-chord-legend" class="metrics-viz-side"></div>
+              </div>
             </div>
           </div>
 
-          <!-- Plot D: Chord Diagram -->
-          <div class="chart-wrap">
-            <div class="chart-title">
-              Sample × Category Chord
-              <span style="font-size: 0.75em; color: #888; font-weight: 400"> — chord width = # reads aligned</span>
+          <div class="metrics-pair">
+            <!-- Plot C: Lollipop -->
+            <div class="chart-wrap">
+              <div class="chart-title">
+                Organism Rankings
+                <span style="font-size: 0.75em; color: #888; font-weight: 400"> — sorted by selected metric</span>
+              </div>
+              <div class="tab-controls" style="flex-wrap: wrap; gap: 0.5em 0.8em">
+                <label>Metric</label>
+                <select id="explore-lolli-metric" style="padding: 0.2em 0.4em; font-size: 0.82em">
+                  <option value="TASS Score">TASS Score</option>
+                  <option value="# Reads Aligned"># Reads Aligned</option>
+                  <option value="Coverage">Coverage (Breadth %)</option>
+                  <option value="Mean Depth">Mean Depth</option>
+                  <option value="Minhash Score">Minhash Score</option>
+                </select>
+                <label
+                  ><input type="checkbox" id="explore-lolli-multi" checked style="margin-right: 0.3em" />Multi-sample
+                  overlay</label
+                >
+                <label id="explore-lolli-sample-label" class="hidden">Sample</label>
+                <select
+                  id="explore-lolli-sample"
+                  class="hidden"
+                  style="padding: 0.2em 0.4em; font-size: 0.82em; min-width: 160px"
+                ></select>
+              </div>
+              <div id="explore-lolli-wrap" style="overflow-x: auto; width: 100%"></div>
             </div>
-            <div class="tab-controls" style="flex-wrap: wrap; gap: 0.5em 0.8em">
-              <label>Group by</label>
-              <select id="explore-chord-group" style="padding: 0.2em 0.4em; font-size: 0.82em">
-                <option value="category">Microbial Category</option>
-                <option value="genus">Genus</option>
-              </select>
-              <label>Value</label>
-              <select id="explore-chord-value" style="padding: 0.2em 0.4em; font-size: 0.82em">
-                <option value="reads"># Reads Aligned</option>
-                <option value="tass">TASS Score</option>
-              </select>
-            </div>
-            <div style="display: flex; align-items: flex-start; gap: 1em; flex-wrap: wrap; justify-content: center">
-              <div id="explore-chord-wrap" style="flex: 0 0 auto; display: flex; justify-content: center"></div>
-              <div id="explore-chord-legend" style="font-size: 0.78em; line-height: 1.9; padding-top: 0.5em"></div>
-            </div>
-          </div>
 
-          <!-- Plot C: Lollipop -->
-          <div class="chart-wrap">
-            <div class="chart-title">
-              Organism Rankings
-              <span style="font-size: 0.75em; color: #888; font-weight: 400"> — sorted by selected metric</span>
-            </div>
-            <div class="tab-controls" style="flex-wrap: wrap; gap: 0.5em 0.8em">
-              <label>Metric</label>
-              <select id="explore-lolli-metric" style="padding: 0.2em 0.4em; font-size: 0.82em">
-                <option value="TASS Score">TASS Score</option>
-                <option value="# Reads Aligned"># Reads Aligned</option>
-                <option value="Coverage">Coverage (Breadth %)</option>
-                <option value="Mean Depth">Mean Depth</option>
-                <option value="Minhash Score">Minhash Score</option>
-              </select>
-              <label
-                ><input type="checkbox" id="explore-lolli-multi" checked style="margin-right: 0.3em" />Multi-sample
-                overlay</label
-              >
-              <label id="explore-lolli-sample-label" class="hidden">Sample</label>
-              <select
-                id="explore-lolli-sample"
-                class="hidden"
-                style="padding: 0.2em 0.4em; font-size: 0.82em; min-width: 160px"
-              ></select>
-            </div>
-            <div id="explore-lolli-wrap" style="overflow-x: auto; width: 100%"></div>
-          </div>
-
-          <!-- Plot E: Correlogram -->
-          <div class="chart-wrap">
-            <div class="chart-title">
-              Metric Correlogram
-              <span style="font-size: 0.75em; color: #888; font-weight: 400">
-                — pairwise Pearson correlation across the filtered rows</span
-              >
-            </div>
-            <div class="tab-controls" style="flex-wrap: wrap; gap: 0.5em 0.8em">
-              <label>Metrics</label>
-              <select
-                id="explore-corr-metrics"
-                multiple
-                size="6"
-                style="min-width: 220px; font-size: 0.82em; padding: 0.2em"
-                aria-label="Metrics included in the correlogram"
-              >
-                <option value="TASS Score" selected>TASS Score</option>
-                <option value="# Reads Aligned" selected># Reads Aligned</option>
-                <option value="Breadth %" selected>Coverage (Breadth %)</option>
-                <option value="Mean Depth" selected>Mean Depth</option>
-                <option value="% Reads" selected>% Reads</option>
-                <option value="K2 Reads">K2 Reads</option>
-                <option value="Minhash Score">Minhash Score</option>
-                <option value="Gini Coefficient">Gini Coefficient</option>
-              </select>
-              <label
-                ><input type="checkbox" id="explore-corr-show-vals" checked style="margin-right: 0.3em" />Show
-                values</label
-              >
-              <label
-                ><input type="checkbox" id="explore-corr-log" style="margin-right: 0.3em" />log10 transform skewed
-                metrics</label
-              >
-            </div>
-            <div
-              id="explore-corr-wrap"
-              style="overflow: auto; width: 100%; display: flex; justify-content: center"
-            ></div>
-            <div id="explore-corr-empty" style="display: none; padding: 0.6em 0.4em; font-size: 0.82em; color: #777">
-              Not enough numeric data in the filtered rows to compute correlations. Try widening the filters or
-              selecting more metrics.
+            <!-- Plot E: Correlogram -->
+            <div class="chart-wrap">
+              <div class="chart-title">
+                Metric Correlogram
+                <span style="font-size: 0.75em; color: #888; font-weight: 400">
+                  — pairwise Pearson correlation across the filtered rows</span
+                >
+              </div>
+              <div class="tab-controls" style="flex-wrap: wrap; gap: 0.5em 0.8em">
+                <label>Metrics</label>
+                <select
+                  id="explore-corr-metrics"
+                  multiple
+                  size="6"
+                  style="min-width: 220px; font-size: 0.82em; padding: 0.2em"
+                  aria-label="Metrics included in the correlogram"
+                >
+                  <option value="TASS Score" selected>TASS Score</option>
+                  <option value="# Reads Aligned" selected># Reads Aligned</option>
+                  <option value="Breadth %" selected>Coverage (Breadth %)</option>
+                  <option value="Mean Depth" selected>Mean Depth</option>
+                  <option value="% Reads" selected>% Reads</option>
+                  <option value="K2 Reads">K2 Reads</option>
+                  <option value="Minhash Score">Minhash Score</option>
+                  <option value="Gini Coefficient">Gini Coefficient</option>
+                </select>
+                <label
+                  ><input type="checkbox" id="explore-corr-show-vals" checked style="margin-right: 0.3em" />Show
+                  values</label
+                >
+                <label
+                  ><input type="checkbox" id="explore-corr-log" style="margin-right: 0.3em" />log10 transform skewed
+                  metrics</label
+                >
+              </div>
+              <div
+                id="explore-corr-wrap"
+                style="overflow: auto; width: 100%; display: flex; justify-content: center"
+              ></div>
+              <div id="explore-corr-empty" style="display: none; padding: 0.6em 0.4em; font-size: 0.82em; color: #777">
+                Not enough numeric data in the filtered rows to compute correlations. Try widening the filters or
+                selecting more metrics.
+              </div>
             </div>
           </div>
         </div>
@@ -14475,7 +14672,7 @@ body.wx-docked #content {
               border-radius: 6px 6px 0 0;
             "
           >
-            <span id="tbl-row-count" style="flex: 1; min-width: 120px"></span>
+            <span id="tbl-row-count" style="margin-right: 0.6em"></span>
             <span
               class="tt-tag-style"
               role="group"
@@ -14499,7 +14696,7 @@ body.wx-docked #content {
             <span
               class="tt-names"
               hidden
-              title="Scientific and common names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
+              title="Scientific, common and equivalent names come from NCBI Taxonomy. An organism without the chosen form keeps the name it is listed under. Changes the Detections and Table tabs only."
             >
               <label
                 >Names
@@ -14507,9 +14704,10 @@ body.wx-docked #content {
                   <option value="listed">As listed</option>
                   <option value="scientific">Scientific first</option>
                   <option value="common">Common first</option>
+                  <option value="equivalent">Equivalent first</option>
                 </select></label
               >
-              <label><input type="checkbox" data-name-both checked /> Other name below</label>
+              <label><input type="checkbox" data-name-both checked /> Other names</label>
             </span>
             <button
               id="tbl-add-note-col"
@@ -16633,6 +16831,45 @@ body.wx-docked #content {
               </div>
             </div>
           </div>
+
+          <!-- Potential host multiselect (68_potential_hosts.js fills it from the data) -->
+          <div class="sb-field" id="filter-host-field" hidden>
+            <span class="sb-field-lbl" title="Potential host (NCBI Taxonomy)"
+              >Host
+              <button
+                class="info-tip-btn"
+                aria-label="About the host filter"
+                data-tip="<b>Host</b><br>Keeps only organisms that NCBI Taxonomy lists with one of the ticked potential hosts. Leave all unticked to show everything.<br><br>This is general knowledge about the organism, not a finding in the sample.<br><br><b>Not listed</b>: NCBI names hosts for viruses mostly, and leaves out most bacteria, fungi and parasites, including common human pathogens. Tick it together with a host to keep those in view.<br><br><b>human</b> and <b>vertebrates</b> are separate entries: an organism listed only for human does not come up under vertebrates."
+              >
+                &#x24D8;
+              </button></span
+            >
+            <div id="filter-host-wrap">
+              <button
+                type="button"
+                id="filter-host-btn"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-controls="filter-host-panel"
+              >
+                <span class="fk-label">All hosts</span>
+                <span class="fk-badge">0</span>
+                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style="flex-shrink: 0; opacity: 0.5">
+                  <path d="M2 3.5l3 3 3-3" stroke="#555" stroke-width="1.5" stroke-linecap="round" />
+                </svg>
+              </button>
+              <div id="filter-host-panel" role="listbox" aria-multiselectable="true" aria-label="Potential host">
+                <div id="filter-host-list"></div>
+                <div class="fk-clear-row">
+                  <button type="button" id="fh-clear-btn" class="fk-clear-btn">Clear all</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="filter-host-note" hidden>
+            <b>0</b> detections hidden: NCBI lists no host for them.
+            <button type="button" id="filter-host-add-none" class="fk-clear-btn">Show them too</button>
+          </div>
         </section>
         <!-- Region masking before / after (53_mask_compare.js); shown only when
              the run carries match_paths --mask_compare results -->
@@ -17670,12 +17907,24 @@ function canonMicrobialCategory(c) {
 let DATA = BOOT.records || [];
 let ALL_COLS = (BOOT.all_cols || []).filter(
   (c) =>
-    c !== "High ANI Matches" && c !== "ANI Annotated" && c !== "HMP Ref Key" && c !== "TASS Inputs" && c !== "In ODR",
+    c !== "High ANI Matches" &&
+    c !== "ANI Annotated" &&
+    c !== "HMP Ref Key" &&
+    c !== "TASS Inputs" &&
+    c !== "NCBI Image" &&
+    c !== "In ODR",
 );
 // Analysis-only fields carried per-record (ANI list + capability flag, the
 // Weight Explorer's TASS inputs) that must never be exposed as detections-table columns.
 // "In ODR" (does the PDF list it? — 62_odr_view.js) is a row flag, not a column.
-const _NON_DISPLAY_COLS = new Set(["High ANI Matches", "ANI Annotated", "HMP Ref Key", "TASS Inputs", "In ODR"]);
+const _NON_DISPLAY_COLS = new Set([
+  "High ANI Matches",
+  "ANI Annotated",
+  "HMP Ref Key",
+  "TASS Inputs",
+  "NCBI Image",
+  "In ODR",
+]);
 let NUMERIC = new Set(BOOT.numeric_cols || []);
 let SAMPLE_META = BOOT.sample_meta || {};
 const PROT = BOOT.prot_data || {};
@@ -18659,6 +18908,10 @@ let _searchInvalid = false;
 function ttMcSelected() {
   return Array.from(document.querySelectorAll("#filter-mc .mc-cb:checked")).map((cb) => cb.value);
 }
+/** Potential hosts ticked in the sidebar (04_helpers.js). Empty = no host filter. */
+function _hostSelected() {
+  return typeof ttHostSel !== "undefined" ? ttHostSel : new Set();
+}
 /** PDF (ODR) view on? (62_odr_view.js) */
 function _odrViewOn() {
   return typeof ttOdrActive === "function" && ttOdrActive();
@@ -18669,7 +18922,9 @@ function filteredData(opts) {
   // base filters, including organisms below the current cutoff. This variant is
   // never cached — it's an occasional side query (e.g. the cross-sample
   // pass/below/total breakdown).
+  // opts.hosts: use this host choice instead of the sidebar's (never cached).
   const _ignoreThr = !!(opts && opts.ignoreThreshold);
+  const hostSel = (opts && opts.hosts) || _hostSelected();
   const txt = document.getElementById("filter-text").value.trim();
   const ic = document.getElementById("filter-ic").checked;
   const scope = (document.getElementById("filter-scope") || {}).value || "both";
@@ -18701,6 +18956,7 @@ function filteredData(opts) {
     mtRNA ? 1 : 0,
     mtBoth ? 1 : 0,
     kingdomSel.join(","),
+    Array.from(hostSel).sort().join(","),
     _hashHidden(),
     _hashRescale(),
     DATA.length,
@@ -18715,7 +18971,7 @@ function filteredData(opts) {
     _odr ? "odr" : "",
   ].join("\u0001");
   const _slot = _ignoreThr ? _FD_CACHE_ALL : _FD_CACHE;
-  if (_slot.key === cacheKey && _slot.value) return _slot.value;
+  if (!(opts && opts.hosts) && _slot.key === cacheKey && _slot.value) return _slot.value;
 
   // Compile the search pattern defensively. While the user is still
   // typing, an incomplete pattern (e.g. "(" or "[a-") would otherwise
@@ -18754,7 +19010,9 @@ function filteredData(opts) {
           ? specimenOf(rawSample)
           : rawSample;
       const inSample = rx.test(rawSample) || (viewSample !== rawSample && rx.test(viewSample));
-      const inOrg = ["Detected Organism", "Scientific Name", "Common Name"].some((c) => r[c] && rx.test(r[c]));
+      const inOrg = ["Detected Organism", "Scientific Name", "Common Name", "Equivalent Names"].some(
+        (c) => r[c] && rx.test(r[c]),
+      );
       if (scope === "sample") {
         if (!inSample) return false;
       } else if (scope === "organism") {
@@ -18769,6 +19027,7 @@ function filteredData(opts) {
       const bucket = _rowKingdomBucket(r);
       if (!bucket || !kingdomFilter.has(bucket)) return false;
     }
+    if (hostSel.size && !ttHostMatch(r, hostSel)) return false;
     const mt = (r["Mol Type"] || "").toLowerCase();
     if (mt === "dna" && !mtDNA) return false;
     if (mt === "rna" && !mtRNA) return false;
@@ -18862,6 +19121,7 @@ function filteredData(opts) {
   ) {
     out = _collapseSpecimens(out);
   }
+  if (opts && opts.hosts) return out;
   if (_ignoreThr) _FD_CACHE_ALL = { key: cacheKey, value: out };
   else _FD_CACHE = { key: cacheKey, value: out };
   return out;
@@ -18926,6 +19186,7 @@ function _ttAnyFilterActive() {
   if (_odrViewOn()) return true;
   if (ttMcSelected().length) return true;
   if (document.querySelectorAll(".fk-cb:checked").length) return true;
+  if (_hostSelected().size) return true;
   const mt = ["filter-mt-dna", "filter-mt-rna", "filter-mt-both"];
   if (mt.some((id) => document.getElementById(id) && !on(id))) return true;
   if (typeof watchFilterMode !== "undefined" && watchFilterMode !== "all") return true;
@@ -19683,7 +19944,16 @@ function _tableToRows(table) {
     const cells = Array.from(tr.children).filter((c) => c.matches("th,td"));
     if (!cells.length) return;
     rows.push(
-      cells.filter((c) => getComputedStyle(c).display !== "none").map((c) => c.innerText.replace(/\s+/g, " ").trim()),
+      cells
+        .filter((c) => getComputedStyle(c).display !== "none")
+        .map((c) => {
+          // Names export on their own: no read counts (sample rows) or taxid (organism rows) beside them.
+          const extra = [...c.querySelectorAll(".grp-stats, .org-taxid")];
+          extra.forEach((e) => (e.style.display = "none"));
+          const text = c.innerText.replace(/\s+/g, " ").trim();
+          extra.forEach((e) => (e.style.display = ""));
+          return text;
+        }),
     );
   });
   return rows;
@@ -22129,11 +22399,25 @@ function ttFamilyTassHTML(r) {
 
 /* ── Scientific / common names (menu: 67_organism_names.js) ─────────────────
    "Detected Organism" is the name the run lists (pathogen sheet first) and stays
-   the key everywhere. The two NCBI forms come from bin/organism_names.py. */
-let ttNameMode = "listed"; // listed | scientific | common: the form shown first
+   the key everywhere. The NCBI forms come from bin/organism_names.py. There can be
+   many equivalent names: the cell shows the first one and an ellipsis, and the
+   hover card lists them all. */
+let ttNameMode = "listed"; // listed | scientific | common | equivalent: the form shown first
 let ttNameBoth = true; // show the other form below it
 
-/** {main, alt, mainKind, altKind}; alt is "" when there is no second form. */
+const TT_NAME_KINDS = {
+  scientific: "Scientific name (NCBI Taxonomy)",
+  common: "Common name (NCBI Taxonomy)",
+  equivalent: "Equivalent name (NCBI Taxonomy)",
+  listed: "Name in the pathogen sheet",
+};
+function ttEquivalents(r) {
+  return String(r["Equivalent Names"] || "")
+    .split("; ")
+    .filter(Boolean);
+}
+/** {main, alt, mainKind, altKind, equiv}; alt is "" when there is no second form,
+    equiv = the equivalent names that are neither main nor alt. */
 function ttOrgNames(r) {
   const same = (a, b) => {
     const n = (s) =>
@@ -22142,10 +22426,12 @@ function ttOrgNames(r) {
         .replace(/[^a-z0-9]+/g, "");
     return n(a) === n(b);
   };
+  const equiv = ttEquivalents(r);
   const names = {
     listed: String(r["Detected Organism"] || ""),
     scientific: String(r["Scientific Name"] || ""),
     common: String(r["Common Name"] || ""),
+    equivalent: equiv[0] || "",
   };
   if (same(names.common, names.listed)) names.common = names.listed; // keep the listed capitals
   const mainKind = names[ttNameMode] ? ttNameMode : "listed";
@@ -22158,33 +22444,139 @@ function ttOrgNames(r) {
     mainKind: names.common && same(main, names.common) ? "common" : mainKind,
     altKind,
     listed: names.listed,
+    equiv: equiv.filter((e) => !same(e, main) && !(altKind && same(e, names[altKind]))),
   };
+}
+/** Hover card with every name of the organism. */
+function ttOrgNamesTip(r) {
+  const line = (label, v) =>
+    v ? `<tr><td style="padding:1px 10px 1px 0;color:#b0bec5">${label}</td><td>${ttAttrEsc(v)}</td></tr>` : "";
+  const equiv = ttEquivalents(r);
+  return (
+    `<b style="color:#90caf9">Names of taxid ${ttAttrEsc(r["Taxonomic ID #"])}</b><table class="fam-tass-tbl">` +
+    line("Listed as", r["Detected Organism"]) +
+    line("Scientific", r["Scientific Name"]) +
+    line("Common", r["Common Name"]) +
+    `</table>` +
+    (equiv.length
+      ? `<div style="color:#b0bec5;margin-top:4px">Equivalent name${
+          equiv.length > 1 ? `s (${equiv.length})` : ""
+        }</div>` + `<ul class="org-eq-list">${equiv.map((e) => `<li>${ttAttrEsc(e)}</li>`).join("")}</ul>`
+      : "") +
+    `<div style="color:#b0bec5;font-size:0.9em">Source: NCBI Taxonomy</div>`
+  );
 }
 function ttOrgMainHTML(r) {
   const n = ttOrgNames(r);
+  const plain = n.mainKind === "common" || n.mainKind === "equivalent" ? ' style="font-style:normal"' : "";
+  if (n.mainKind === "equivalent")
+    return (
+      `<span${plain} title="" data-fam-tip="${ttAttrEsc(ttOrgNamesTip(r))}">` +
+      `${ttAttrEsc(n.main)}${ttEquivalents(r).length > 1 ? '<span class="org-more">, …</span>' : ""}</span>`
+    );
   return (
     `<span${n.main !== n.listed ? ` title="Listed as: ${ttAttrEsc(n.listed)}"` : ""}` +
-    `${n.mainKind === "common" ? ' style="font-style:normal"' : ""}>${ttAttrEsc(n.main)}</span>`
+    `${plain}>${ttAttrEsc(n.main)}</span>`
   );
 }
 function ttOrgAltHTML(r) {
   if (!ttNameBoth) return "";
   const n = ttOrgNames(r);
-  if (!n.alt) return "";
-  const what = {
-    scientific: "Scientific name (NCBI Taxonomy)",
-    common: "Common name (NCBI Taxonomy)",
-    listed: "Name in the pathogen sheet",
-  }[n.altKind];
-  return (
-    `<span class="org-alt${n.altKind === "scientific" ? " org-alt-sci" : ""}${
-      _ttFamChildren.has(r) ? " org-alt-kid" : ""
-    }" ` + `title="${what}">${ttAttrEsc(n.alt)}</span>`
-  );
+  // With "Equivalent first" the equivalents are already in the line above.
+  const equiv = n.mainKind === "equivalent" ? [] : n.equiv;
+  if (!n.alt && !equiv.length) return "";
+  const alt = n.alt
+    ? `<span${n.altKind === "scientific" ? ' class="org-alt-sci"' : ""}>${ttAttrEsc(n.alt)}</span>`
+    : "";
+  const also = equiv.length
+    ? `<span class="org-eq">${alt ? " · " : ""}also ${ttAttrEsc(equiv[0])}${
+        equiv.length > 1 ? '<span class="org-more">, …</span>' : ""
+      }</span>`
+    : "";
+  const tip = also ? `title="" data-fam-tip="${ttAttrEsc(ttOrgNamesTip(r))}"` : `title="${TT_NAME_KINDS[n.altKind]}"`;
+  return `<span class="org-alt${_ttFamChildren.has(r) ? " org-alt-kid" : ""}" ${tip}>${alt}${also}</span>`;
+}
+/** The row's own taxid (strain, species or genus) in small grey text. */
+function ttTaxidHTML(r) {
+  const id = String(r["Taxonomic ID #"] || "").trim();
+  return id
+    ? ` <span class="org-taxid" title="NCBI taxid of this ${ttAttrEsc(
+        (r["Level"] || "Strain").toLowerCase(),
+      )}-level row">${ttAttrEsc(id)}</span>`
+    : "";
 }
 /** Value to sort a column by: the organism column sorts by the name on screen. */
 function ttSortVal(r, col) {
   return col === "Detected Organism" ? ttOrgNames(r).main : r[col];
+}
+
+/* ── Potential hosts and pictures from NCBI Taxonomy (bin/taxon_info.py) ─────
+   Sidebar menu: 68_potential_hosts.js. NCBI lists hosts for viruses mostly, so
+   "not listed" is a choice of its own and never means "no host". */
+const TT_HOST_NONE = "__none__"; // the "Not listed" choice
+const ttHostSel = new Set(); // hosts ticked in the sidebar; empty = no filter
+let _ttGenusHosts = { rows: null, n: -1, map: null };
+
+/** Hosts of a row. NCBI lists none for a genus, so a genus row has those of the
+    organisms found under it in the same sample. */
+function ttRowHosts(r) {
+  const own = String(r["Potential Hosts"] || "")
+    .split(", ")
+    .filter(Boolean);
+  if (own.length || r["Level"] !== "Genus") return own;
+  if (_ttGenusHosts.rows !== DATA || _ttGenusHosts.n !== DATA.length) {
+    const map = new Map();
+    for (const x of DATA) {
+      if (!x["Potential Hosts"] || x["Level"] === "Genus") continue;
+      const k = x["Specimen ID"] + "\u0001" + x["Genus Name"];
+      if (!map.has(k)) map.set(k, new Set());
+      x["Potential Hosts"].split(", ").forEach((h) => map.get(k).add(h));
+    }
+    _ttGenusHosts = { rows: DATA, n: DATA.length, map };
+  }
+  return Array.from(_ttGenusHosts.map.get(r["Specimen ID"] + "\u0001" + r["Genus Name"]) || []);
+}
+/** Does the row have one of the chosen hosts? */
+function ttHostMatch(r, sel) {
+  const hosts = ttRowHosts(r);
+  return hosts.length ? hosts.some((h) => sel.has(h)) : sel.has(TT_HOST_NONE);
+}
+function ttAnyHosts() {
+  return DATA.some((r) => r["Potential Hosts"]);
+}
+function ttHostCellHTML(r) {
+  const hosts = ttRowHosts(r);
+  if (!hosts.length)
+    return '<span style="color:#ccc" title="NCBI Taxonomy lists no host for this taxid. That does not mean it has none.">—</span>';
+  const how =
+    r["Level"] === "Genus" && !r["Potential Hosts"]
+      ? "Potential hosts of the organisms found under this genus in this sample"
+      : "Potential hosts (NCBI Taxonomy)";
+  return hosts
+    .map((h) => `<span class="host-chip${h === "human" ? " host-human" : ""}" title="${how}">${ttAttrEsc(h)}</span>`)
+    .join("");
+}
+/** Picture icon after the organism name. The picture is loaded from NCBI on hover,
+    never when the report opens. */
+function ttOrgImageHTML(r) {
+  const img = (Array.isArray(r["NCBI Image"]) ? r["NCBI Image"] : [])[0];
+  if (!img || !/^https?:\/\//.test(img.url || "")) return "";
+  const lic = String(img.license || "").replace(/\s*\(https?:.*\)\s*$/, "");
+  const credit = [img.attribution, img.source, lic].filter(Boolean).map(ttAttrEsc).join(" · ");
+  const parent = String(img.taxid) !== String(r["Taxonomic ID #"]);
+  const tip =
+    `<b style="color:#90caf9">${ttAttrEsc(img.name)}</b>` +
+    `<div class="org-img-box"><img src="${ttAttrEsc(img.url)}" alt="" referrerpolicy="no-referrer" ` +
+    `onerror="this.replaceWith('Picture not reachable. It is loaded from NCBI and needs internet access.')"></div>` +
+    (parent ? `<div>Picture of the species, not of this strain.</div>` : "") +
+    `<div style="max-width:300px;color:#b0bec5;font-size:0.9em">${
+      credit ? credit + "<br>" : ""
+    }Reference picture from NCBI Taxonomy, ` +
+    `not from this sample. Click to open it.</div>`;
+  return (
+    `<a class="org-img" href="${ttAttrEsc(img.url)}" target="_blank" rel="noopener noreferrer" title="" ` +
+    `aria-label="Picture of ${ttAttrEsc(img.name)}" data-fam-tip="${ttAttrEsc(tip)}"><i class="fas fa-image"></i></a>`
+  );
 }
     </script>
     <script>
@@ -22861,16 +23253,24 @@ function drawTassChart() {
     grouped[g][sp] = Math.max(grouped[g][sp] || 0, v);
   });
 
-  const marginL = 130,
-    marginT = 16,
+  const marginT = 16,
     marginR = 20;
   // Dynamic bottom margin: enough room for rotated (-35°) x-axis labels
   const _maxKeyLen = groupKeys.reduce((m, k) => Math.max(m, k.length), 0);
-  const marginB = Math.max(80, Math.min(260, Math.ceil(_maxKeyLen * 6.2 * Math.sin((35 * Math.PI) / 180)) + 30));
+  const _labelPx = (n) => n * 4.8; // width of an n-character tick label
+  const marginB = Math.max(40, Math.min(260, Math.ceil(_labelPx(_maxKeyLen) * Math.sin((35 * Math.PI) / 180)) + 20));
   const W = Math.max(600, wrap.clientWidth || 900);
-  const H = 420 + Math.max(0, marginB - 100); // grow SVG height with labels
+  // Left margin: the y axis, or the first label where it reaches further left.
+  const _slot = (W - 80) / groupKeys.length / 2;
+  const marginL = Math.max(
+    62,
+    ...groupKeys.map((k, i) =>
+      Math.min(200, Math.ceil(_labelPx(k.length) * Math.cos((35 * Math.PI) / 180) - _slot * (2 * i + 1)) + 8),
+    ),
+  );
+  const innerH = 310;
+  const H = innerH + marginT + marginB; // grows with the labels
   const innerW = W - marginL - marginR;
-  const innerH = H - marginT - marginB;
 
   const svg = d3.select(wrap).append("svg").attr("width", W).attr("height", H);
 
@@ -23073,7 +23473,7 @@ function drawTassChart() {
   // Y label
   svg
     .append("text")
-    .attr("transform", `translate(12,${H / 2}) rotate(-90)`)
+    .attr("transform", `translate(12,${marginT + innerH / 2}) rotate(-90)`)
     .attr("text-anchor", "middle")
     .attr("font-size", 12)
     .text("Max TASS Score");
@@ -23086,7 +23486,7 @@ function drawTassChart() {
        -     ONE panel per visible sample inside an IIFE that registers panels
        -     in a private `_panels` map keyed by id. Zoom path + search are
        -     synced across all panels via shared globals.
-       -     Per-panel state: hroot, focusedNode, colorScale, legendEl, etc.
+       -     Per-panel state: hroot, focusedNode, colorScale, listEl, etc.
 ═══════════════════════════════════════════════════════════════════════════ */
 (function () {
   // ── Per-panel state registry ──────────────────────────────────────────
@@ -23255,7 +23655,7 @@ function drawTassChart() {
     return hier.children.length ? hier : null;
   }
 
-  // ── Scrollable children list ──────────────────────────────────────────
+  // ── Scrollable children list, also the colour legend ───────────────────
   function _updateList(st, node) {
     const el = st.listEl;
     if (!el) return;
@@ -23302,28 +23702,6 @@ function drawTassChart() {
     });
   }
 
-  // ── Legend — zoom-aware (shows children of focused, or Superkingdoms at root) ──
-  function _updateLegend(st) {
-    const el = st.legendEl;
-    if (!el || !st.hroot) return;
-    el.innerHTML = "";
-    const focused = st.focusedNode;
-    const items = focused && focused !== st.hroot && focused.children ? focused.children : st.hroot.children || [];
-    items.forEach((n) => {
-      const row = document.createElement("div");
-      row.className = "sun-legend-row";
-      row.style.cursor = "pointer";
-      const sw = document.createElement("span");
-      sw.className = "sun-legend-sw";
-      sw.style.background = _getNodeColor(st, n);
-      const lbl = document.createElement("span");
-      lbl.textContent = n.data.name;
-      row.append(sw, lbl);
-      row.onclick = () => _zoomTo(st, n);
-      el.appendChild(row);
-    });
-  }
-
   // ── Zoom to a node ────────────────────────────────────────────────────
   function _zoomTo(st, node, skipBroadcast) {
     if (!st.paths || !st.xSc || !st.ySc || !st.arc) return;
@@ -23348,7 +23726,6 @@ function drawTassChart() {
               .join(" › ");
     }
     _updateList(st, node === hroot ? hroot : node);
-    _updateLegend(st);
     // Hide arc labels immediately — reappear correctly when transition ends
     if (st.g) st.g.selectAll("text.arc-lbl").style("opacity", 0);
     // Apply new colors immediately before transition
@@ -23398,7 +23775,6 @@ function drawTassChart() {
       st.svgWrapEl.innerHTML = '<p style="color:#999;padding:1em;font-size:.82em">No data for this selection.</p>';
       if (st.listEl) st.listEl.innerHTML = "";
       if (st.badgeEl) st.badgeEl.textContent = "0";
-      if (st.legendEl) st.legendEl.innerHTML = "";
       return;
     }
     // Normalized partition [0,1] × [0,1]
@@ -23434,8 +23810,8 @@ function drawTassChart() {
       .padAngle(0.003)
       .padRadius(maxR / 2)
       .cornerRadius(3);
-    // SVG height = half-dome radius + label padding below baseline
-    const SVGh = maxR + 40;
+    // SVG height = half-dome radius + the lower half of the centre circle
+    const SVGh = maxR + 8 + innerR + 3;
     const svgSel = d3
       .select(st.svgWrapEl)
       .append("svg")
@@ -23549,7 +23925,6 @@ function drawTassChart() {
     if (st.titleEl) st.titleEl.textContent = sampleFilter || "All Samples";
     if (st.bcEl) st.bcEl.textContent = "root";
     _updateList(st, st.hroot);
-    _updateLegend(st);
   }
 
   // ── Create a new panel card ───────────────────────────────────────────
@@ -23571,7 +23946,6 @@ function drawTassChart() {
       <div class="sun-charthead sun-title-el">All Samples</div>
       <div class="sun-breadcrumb sun-bc-el">root</div>
       <div class="sun-panel-svg-wrap"></div>
-      <div class="sun-legend sun-legend-el"></div>
       <div class="sun-panel-list sun-list-el"></div>`;
     container.appendChild(card);
     const st = {
@@ -23585,7 +23959,6 @@ function drawTassChart() {
       removeBtn: card.querySelector(".sun-remove-btn-el"),
       titleEl: card.querySelector(".sun-title-el"),
       bcEl: card.querySelector(".sun-bc-el"),
-      legendEl: card.querySelector(".sun-legend-el"),
       listEl: card.querySelector(".sun-list-el"),
       hroot: null,
       focusedNode: null,
@@ -23722,9 +24095,9 @@ function drawCoverage() {
   const marginL = 65,
     marginT = 30,
     marginR = 40,
-    marginB = 60;
+    marginB = 42;
   const W = Math.max(600, wrap.clientWidth || 900);
-  const H = 420;
+  const H = 402;
   const iW = W - marginL - marginR;
   const iH = H - marginT - marginB;
 
@@ -23881,7 +24254,7 @@ function drawCoverage() {
   // Axes labels
   svg
     .append("text")
-    .attr("transform", `translate(${marginL + iW / 2},${H - 14})`)
+    .attr("transform", `translate(${marginL + iW / 2},${H - 8})`)
     .attr("text-anchor", "middle")
     .attr("font-size", 12)
     .text(xField);
@@ -27981,7 +28354,7 @@ function _renderOneRow(row) {
         contentSpan.appendChild(badge);
       }
       contentSpan.insertAdjacentHTML("beforeend", ttOrgMainHTML(row));
-      contentSpan.insertAdjacentHTML("beforeend", ttRefStrainHTML(row));
+      contentSpan.insertAdjacentHTML("beforeend", ttRefStrainHTML(row) + ttOrgImageHTML(row));
       if (mt === "dna" || mt === "rna" || mt === "both") {
         const mtBadge = document.createElement("span");
         mtBadge.textContent = mt === "dna" ? "D" : mt === "rna" ? "R" : "D+R";
@@ -29239,15 +29612,14 @@ function _drawExploreChord(fd) {
   });
 
   const wrapW = wrap.clientWidth || 360;
-  const SIZE = Math.max(280, Math.min(520, Math.floor(wrapW * 0.92)));
-  const padX = 80;
-  const padY = 30;
-  const SVGW = Math.max(wrapW, SIZE + padX * 2);
-  const SVGH = SIZE + padY * 2;
+  const padX = 80; // arc labels left and right
+  const padY = 26; // and above / below
+  const R = Math.max(95, Math.min(180, wrapW / 2 - padX));
+  const SVGW = Math.max(wrapW, (R + padX) * 2);
+  const SVGH = (R + padY) * 2;
   const cx = SVGW / 2;
   const cy = SVGH / 2;
-  const R = SIZE * 0.34;
-  const innerR = SIZE * 0.28;
+  const innerR = R * 0.82;
   const pal20 = [
     "#4e79a7",
     "#f28e2b",
@@ -29423,7 +29795,7 @@ function _drawExploreChord(fd) {
   // Legend
   if (legWrap) {
     const legBox = document.createElement("div");
-    legBox.style.cssText = "display:flex;gap:1em;align-items:flex-start";
+    legBox.style.cssText = "display:flex;flex-direction:column;gap:.7em";
 
     const mkCol = (title) => {
       const col = document.createElement("div");
@@ -29437,8 +29809,6 @@ function _drawExploreChord(fd) {
 
     const sampleCol = mkCol("Samples");
     const groupCol = mkCol(groupBy === "genus" ? "Genera" : "Categories");
-    groupCol.style.borderLeft = "1px solid #e5e7eb";
-    groupCol.style.paddingLeft = "0.8em";
 
     function addLegItem(col, name, idx) {
       const div = document.createElement("div");
@@ -29477,11 +29847,12 @@ function _drawExploreRadar(fd) {
   const axes = ["TASS Score", "Breadth %", "Mean Depth", "Minhash Score", "# Reads Aligned"];
   const labels = ["TASS Score", "Coverage", "Mean Depth", "Minhash", "Reads"];
   const wrapW = wrap.clientWidth || 280;
-  const SIZE = Math.max(240, Math.min(420, Math.floor(wrapW * 0.9)));
-  const SVGW = Math.max(wrapW, SIZE);
+  const R = Math.max(90, Math.min(165, wrapW / 2 - 50));
+  const SVGW = Math.max(wrapW, (R + 50) * 2);
   const cx = SVGW / 2,
-    cy = SIZE / 2,
-    R = SIZE * 0.36;
+    cy = R + 26; // room for the top label
+  // The pentagon ends above the full circle: 0.81 R below the centre.
+  const SVGH = Math.ceil(cy + R * 0.81 + 24);
 
   // Get top organisms by TASS Score
   const orgs = [...new Set(fd.map((r) => r["Detected Organism"] || ""))].filter(Boolean);
@@ -29521,7 +29892,7 @@ function _drawExploreRadar(fd) {
     .select(wrap)
     .append("svg")
     .attr("width", SVGW)
-    .attr("height", SIZE)
+    .attr("height", SVGH)
     .style("display", "block")
     .style("margin", "0 auto");
   const n = axes.length;
@@ -29651,7 +30022,9 @@ function _drawExploreLollipop(fd) {
     .sort((a, b) => b.val - a.val)
     .slice(0, 25);
 
-  const mL = Math.max(120, orgs.reduce((m, o) => Math.max(m, o.length), 0) * 5.5 + 10);
+  // Long names are shortened (full name on hover) so they do not squeeze the plot.
+  const shortOrg = (o) => (o.length > 42 ? o.slice(0, 41) + "…" : o);
+  const mL = Math.max(120, d3.max(orgVals, (d) => shortOrg(d.org).length) * 5.3 + 10);
   const mT = 10,
     mR = 40,
     mB = 30,
@@ -29670,7 +30043,12 @@ function _drawExploreLollipop(fd) {
   const svg = d3.select(wrap).append("svg").attr("width", W).attr("height", H);
   const g = svg.append("g").attr("transform", `translate(${mL},${mT})`);
 
-  g.append("g").call(d3.axisLeft(yS).tickSize(0)).select(".domain").remove();
+  const yAxisG = g.append("g").call(d3.axisLeft(yS).tickSize(0).tickFormat(shortOrg));
+  yAxisG.select(".domain").remove();
+  yAxisG
+    .selectAll("text")
+    .append("title")
+    .text((o) => o);
   g.selectAll("text").style("font-size", "10px");
   g.append("g")
     .attr("transform", `translate(0,${H - mT - mB})`)
@@ -29899,14 +30277,16 @@ function _drawExploreCorrelogram(fd) {
 
   // Layout: square grid; size each cell so the whole thing fits the wrap.
   const wrapW = wrap.clientWidth || 700;
-  const labelW = 130; // left + top label gutter
-  const cellMax = 56;
-  const cell = Math.max(28, Math.min(cellMax, Math.floor((wrapW - labelW - 40) / M)));
-  const W = labelW + cell * M + 60; // +60 for the colour-key strip
-  const H = labelW + cell * M + 30;
+  const labelPx = Math.max(...metrics.map((m) => m.length)) * 6.2; // longest label
+  const labelW = Math.ceil(labelPx) + 12; // left gutter
+  const labelH = Math.ceil(labelPx * Math.sin((40 * Math.PI) / 180)) + 16; // top gutter (labels at 40°)
+  const cellMax = 70;
+  const cell = Math.max(28, Math.min(cellMax, Math.floor((wrapW - labelW - 64) / M)));
+  const W = labelW + cell * M + 64; // +64 for the colour-key strip
+  const H = labelH + cell * M + 8;
 
   const svg = d3.select(wrap).append("svg").attr("width", W).attr("height", H);
-  const gMat = svg.append("g").attr("transform", `translate(${labelW},${labelW})`);
+  const gMat = svg.append("g").attr("transform", `translate(${labelW},${labelH})`);
 
   // Diverging colour scale: r=-1 red → r=0 white → r=+1 blue.
   const color = d3.scaleLinear().domain([-1, 0, 1]).range(["#c0392b", "#ffffff", "#1f4e79"]).clamp(true);
@@ -30008,7 +30388,7 @@ function _drawExploreCorrelogram(fd) {
   // Row + column labels.
   svg
     .append("g")
-    .attr("transform", `translate(${labelW - 6},${labelW})`)
+    .attr("transform", `translate(${labelW - 6},${labelH})`)
     .selectAll("text")
     .data(metrics)
     .join("text")
@@ -30020,7 +30400,7 @@ function _drawExploreCorrelogram(fd) {
     .text((m) => m);
   svg
     .append("g")
-    .attr("transform", `translate(${labelW},${labelW - 6})`)
+    .attr("transform", `translate(${labelW},${labelH - 6})`)
     .selectAll("text")
     .data(metrics)
     .join("text")
@@ -30033,7 +30413,7 @@ function _drawExploreCorrelogram(fd) {
 
   // Color-key strip on the right (vertical, -1 → +1).
   const keyX = labelW + cell * M + 18;
-  const keyY = labelW;
+  const keyY = labelH;
   const keyH = cell * M;
   const keyW = 12;
   const grad = defs
@@ -31140,7 +31520,7 @@ const _SUM_COLS = [
     key: "Detected Organism",
     label: "Organism",
     align: "left",
-    tip: "<b>Organism</b><br>Detected organism name for this row at the current view level (Strain/Species/Genus).<br><br><span style='color:#ccc'>Includes badges for risk/level/rescue context. Click row to pin for comparison.<br>Grey line: the organism's other name (scientific or common, from NCBI Taxonomy) when it has one. Choose which comes first under <b>Names</b> above the table.</span>",
+    tip: "<b>Organism</b><br>Detected organism name for this row at the current view level (Strain/Species/Genus).<br><br><span style='color:#ccc'>Includes badges for risk/level/rescue context. Click row to pin for comparison.<br>Grey line: the organism's other names (scientific, common, equivalent, from NCBI Taxonomy) when it has any; hover it to see them all. <i class='fas fa-image'></i> = a reference picture. Choose which comes first under <b>Names</b> above the table.</span>",
   },
   {
     key: "TASS Score",
@@ -31169,6 +31549,13 @@ const _SUM_COLS = [
     label: "Category",
     align: "left",
     tip: "<b>Category</b><br>Microbial category assigned to the detection (for triage/risk grouping).<br><br><span style='color:#ccc'>Useful for narrowing views to clinically relevant classes.</span>",
+  },
+  {
+    key: "Potential Hosts",
+    label: "Host",
+    align: "left",
+    host: true,
+    tip: "<b>Host</b><br>Potential hosts of the organism, as listed by NCBI Taxonomy.<br><br><span style='color:#ccc'>General knowledge about the organism, not a finding in this sample. NCBI lists hosts for viruses mostly: <b>—</b> means not listed, not that there is no host. Filter by host in the right panel.</span>",
   },
   {
     key: "_rescue",
@@ -31409,6 +31796,49 @@ function _summaryRescueTipHTML(row) {
   return html;
 }
 
+/** Share of `part` in `whole` as text; a small share is never rounded to 0 % or 100 %. */
+function _fmtShare(part, whole) {
+  const p = (part / whole) * 100;
+  if (p > 0 && p < 0.1) return "<0.1%";
+  if (p < 100 && p > 99.9) return ">99.9%";
+  return p === 0 || p === 100 ? `${p}%` : `${p.toFixed(1)}%`;
+}
+/** Read counts beside the sample name in a group row. Whole-sample numbers, so
+    they do not change with the filters. "Classified" = aligned to an organism, as
+    in the % Classified card; the last share uses the Total Reads card's number.
+    Empty when the sample has no input read count (e.g. a plain table upload). */
+function _sampleReadStatsHTML(sample, fd) {
+  const m = _summaryMetaFor(sample, fd);
+  const total = parseFloat(m.total_reads) || 0;
+  if (!total) return "";
+  const all = Object.values(SAMPLE_META || {}).reduce((s, x) => s + (parseFloat((x || {}).total_reads) || 0), 0);
+  const cls = parseFloat(m.total_organism_reads != null ? m.total_organism_reads : m.aligned_reads);
+  const known = !isNaN(cls);
+  const classified = Math.min(cls, total);
+  const line = (label, n, of) =>
+    `<tr><td style="padding:1px 12px 1px 0">${label}</td><td style="text-align:right">${_fmtInt(n)}</td>` +
+    `<td style="padding-left:10px;text-align:right;color:#90caf9">${of ? _fmtShare(n, of) : ""}</td></tr>`;
+  const tip =
+    `<b style="color:#90caf9">Reads in ${ttAttrEsc(sample)}</b><table class="fam-tass-tbl">` +
+    line("Total input reads", total) +
+    (known ? line("Classified", classified, total) + line("Unclassified", total - classified, total) : "") +
+    line("All reads in this report", all) +
+    `</table><div style="max-width:320px;color:#ccc;font-size:0.9em">Classified = aligned to an organism's reference. ` +
+    `Unclassified = every other input read, for example host or unknown. Whole sample: filters ` +
+    `and cutoffs do not change these numbers. "All reads" counts every sample in the report, hidden ones and ` +
+    `controls too.</div>`;
+  return (
+    `<span class="grp-stats" data-fam-tip="${ttAttrEsc(tip)}"><b>${_fmtInt(total)}</b> reads` +
+    (known
+      ? ` · <b>${_fmtShare(classified, total)}</b> classified · <b>${_fmtShare(
+          total - classified,
+          total,
+        )}</b> unclassified`
+      : "") +
+    ` · <b>${_fmtShare(total, all)}</b> of all reads in report</span>`
+  );
+}
+
 function _renderSummaryTable(fd) {
   if (typeof ttOrganismNames !== "undefined") ttOrganismNames.sync(); // uploads can bring names
   const wrap = document.getElementById("summary-top-wrap");
@@ -31463,7 +31893,7 @@ function _renderSummaryTable(fd) {
         Genus: ["#e8f5e9", "#2e7d32"],
       };
       const _ls = _lvlStyles[_vl] || ["#f5f5f5", "#555"];
-      _legendSimple.innerHTML = `<span style="display:inline-block;font-size:9px;font-weight:700;padding:0 4px;border-radius:3px;vertical-align:middle;line-height:1.5;background:${_ls[0]};color:${_ls[1]};border:1px solid ${_ls[1]}44">${_vl}</span> = taxonomic level of each row ·`;
+      _legendSimple.innerHTML = `<span style="display:inline-block;font-size:9px;font-weight:700;padding:0 4px;border-radius:3px;vertical-align:middle;line-height:1.5;background:${_ls[0]};color:${_ls[1]};border:1px solid ${_ls[1]}44">${_vl}</span> = taxonomic level of the row`;
     }
   }
   if (!fd.length) {
@@ -31477,13 +31907,15 @@ function _renderSummaryTable(fd) {
   const _anyMasked = (typeof DATA !== "undefined" ? DATA : fd).some(
     (r) => r && r["Masked bp %"] !== null && r["Masked bp %"] !== undefined && r["Masked bp %"] !== "",
   );
+  const _anyHosts = ttAnyHosts();
   const _visSumCols = _SUM_COLS.filter(
     (c) =>
       !(c.key === "_spark" && _sumViewLevel !== "Strain") &&
       !(c.key === "_vfamr" && !HAS_PROT) &&
       !(c.key === "_novelty" && !HAS_NOVELTY) &&
       !(c.hmp && !(typeof ttHmpAvailable === "function" && ttHmpAvailable())) &&
-      !(c.mask && !_anyMasked),
+      !(c.mask && !_anyMasked) &&
+      !(c.host && !_anyHosts),
   );
   const _showHmpCol = _visSumCols.some((c) => c.hmp);
 
@@ -31552,7 +31984,12 @@ function _renderSummaryTable(fd) {
       const _flagSt = typeof ttFlagStateFor === "function" ? ttFlagStateFor(r) : null;
       const _flagCls =
         _flagSt && _flagSt.flagged ? " flagged-sample" + (_flagSt.hide ? " flag-hidden-sample" : "") : "";
-      html += `<tr class="grp-row${_flagCls}"><td colspan="${_visSumCols.length}"> <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${_grpSwatchColor};vertical-align:middle;margin:0 5px 1px 0;border:1px solid rgba(0,0,0,0.18);flex-shrink:0"></span>${lastSample}${_mergedBadge}${_flagBadge}</td></tr>`;
+      html += `<tr class="grp-row${_flagCls}"><td colspan="${
+        _visSumCols.length
+      }"> <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${_grpSwatchColor};vertical-align:middle;margin:0 5px 1px 0;border:1px solid rgba(0,0,0,0.18);flex-shrink:0"></span>${lastSample}${_mergedBadge}${_flagBadge}${_sampleReadStatsHTML(
+        lastSample,
+        fd,
+      )}</td></tr>`;
     }
     // VF/AMR-only indicator row (sample has no passing detections).
     if (r.__vfamrOnly) {
@@ -31621,11 +32058,11 @@ function _renderSummaryTable(fd) {
       `<td style="position:relative;padding-right:70px;padding-left:4px;white-space:nowrap;overflow:hidden;">` +
       `<span style="display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;max-width:100%">${ttFamilyIndentHTML(
         r,
-      )}${_orgBadges(r)}<i>${ttOrgMainHTML(r)}</i>${ttRefStrainHTML(r)}${_ncbiLink(r)}${_oflagBadge}${
-        typeof ttHopBadgesHTML === "function" ? ttHopBadgesHTML(r) : ""
-      }${typeof ttCtBadgeHTML === "function" ? ttCtBadgeHTML(r) : ""}${
-        typeof ttPosCtlBadgeHTML === "function" ? ttPosCtlBadgeHTML(r) : ""
-      }${
+      )}${_orgBadges(r)}<i>${ttOrgMainHTML(r)}</i>${ttRefStrainHTML(r)}${ttTaxidHTML(r)}${ttOrgImageHTML(r)}${_ncbiLink(
+        r,
+      )}${_oflagBadge}${typeof ttHopBadgesHTML === "function" ? ttHopBadgesHTML(r) : ""}${
+        typeof ttCtBadgeHTML === "function" ? ttCtBadgeHTML(r) : ""
+      }${typeof ttPosCtlBadgeHTML === "function" ? ttPosCtlBadgeHTML(r) : ""}${
         typeof ttHmpMarkerHTML === "function"
           ? ttHmpMarkerHTML(r).replace('data-hmp-mark="1"', `data-hmp-key="${key}"`)
           : ""
@@ -31682,6 +32119,7 @@ function _renderSummaryTable(fd) {
         typeof _mergedSampleBadgeHTML === "function" ? _mergedSampleBadgeHTML(r) : ""
       }</td>` +
       `<td><span style="color:${cc};font-weight:600">${cat}</span></td>` +
+      (_anyHosts ? `<td style="white-space:nowrap">${ttHostCellHTML(r)}</td>` : "") +
       `<td style="text-align:center">${_summaryRescueCellHTML(r, key)}</td>` +
       (HAS_PROT ? `<td style="text-align:center">${_vfamrCellHTML(r)}</td>` : "") +
       (HAS_NOVELTY ? `<td style="text-align:center">${_noveltyCellHTML(r)}</td>` : "") +
@@ -33465,6 +33903,7 @@ function _belowCutoffExtraRows() {
       const b2 = _rowKingdomBucket(r);
       if (!b2 || !kingdomFilter2.has(b2)) continue;
     }
+    if (ttHostSel.size && !ttHostMatch(r, ttHostSel)) continue;
     const mt = (r["Mol Type"] || "").toLowerCase();
     if (mt === "dna" && !mtDNA) continue;
     if (mt === "rna" && !mtRNA) continue;
@@ -33590,6 +34029,7 @@ function _noveltySubThresholdExtraRows() {
       const b3 = _rowKingdomBucket(r);
       if (!b3 || !kingdomFilter3.has(b3)) continue;
     }
+    if (ttHostSel.size && !ttHostMatch(r, ttHostSel)) continue;
     const mt = (r["Mol Type"] || "").toLowerCase();
     if (mt === "dna" && !mtDNA) continue;
     if (mt === "rna" && !mtRNA) continue;
@@ -33857,7 +34297,10 @@ function _drawSummaryGenera(fd, samples) {
     mR = legendW + legendPad + 50; // +50 leaves ~42 px for value labels before the legend
   const H = Math.max(ordered.length * rowH + mT + mB, legendCtrlH + sampleList.length * legendRowH + mT + 10);
   const iW = Math.max(120, W - mL - mR);
-  const maxVisTotal = d3.max(ordered, (d) => visGenera[d[0]] || 0) || 1;
+  // Bar length = the visible samples stacked. Same as the total, except for TASS,
+  // where the total is the highest sample.
+  const _barLen = (info) => d3.sum(visibleSamples, (sn) => info.perSample[sn] || 0);
+  const maxVisTotal = d3.max(ordered, (d) => _barLen(d[1])) || 1;
   const x = d3.scaleLinear().domain([0, maxVisTotal]).range([0, iW]);
 
   const svg = d3.select(wrap).append("svg").attr("width", W).attr("height", H).attr("viewBox", `0 0 ${W} ${H}`);
@@ -33939,6 +34382,7 @@ function _drawSummaryGenera(fd, samples) {
             .text(_txt);
         }
       }
+      xacc += val;
     });
 
     // Per-genus total at the bar end — one per row, so these never overlap
@@ -33947,7 +34391,7 @@ function _drawSummaryGenera(fd, samples) {
     if (showValues) {
       const _visTotG = visGenera[genus] || 0;
       if (_visTotG > 0) {
-        const _tx = Math.min(x(_visTotG) + 6, iW + 44);
+        const _tx = Math.min(x(xacc) + 6, iW + 44);
         g.append("text")
           .attr("x", _tx)
           .attr("y", y + rowH / 2)
@@ -39443,6 +39887,7 @@ function redraw() {
   if (typeof ttAdaptRefreshPanel === "function") ttAdaptRefreshPanel();
   // PDF (ODR) view note + Microbial Category label (62_odr_view.js).
   if (typeof ttOdrRefreshUi === "function") ttOdrRefreshUi();
+  if (typeof ttHostRefreshUi === "function") ttHostRefreshUi();
   // Cheap shared updates that must reflect filter state immediately.
   // _refreshMapMarkerColors re-evaluates the filter-match set, so the map dims
   // / undims without a full marker rebuild (zoom and selection survive).
@@ -40490,6 +40935,19 @@ function _initMaskPopover(pill) {
     return out;
   }
 
+  /* ── NCBI names, hosts and pictures (mirrors make_report._taxdump_cols) ── */
+  function _taxdumpCols(org) {
+    const list = (v) => (Array.isArray(v) ? v : []);
+    const cols = {
+      "Scientific Name": String(org.scientific_name || ""),
+      "Common Name": String(org.common_name || ""),
+      "Equivalent Names": list(org.equivalent_names).join("; "),
+      "Potential Hosts": list(org.hosts).join(", "),
+      "NCBI Image": list(org.images).slice(0, 3), // hidden column
+    };
+    return Object.fromEntries(Object.entries(cols).filter(([, v]) => v.length));
+  }
+
   /* ── flatten one organism entry (mirrors Python _flatten_organism) ─────── */
   function _flattenOrg(org, sampleName, sampleType, totalReads) {
     const strain_reads = parseFloat(org.numreads || 0) || 0;
@@ -40557,8 +41015,7 @@ function _initMaskPopover(pill) {
       ...(org.reference_strain && !(org.members && org.members.length)
         ? { "Reference Strain": String(org.reference_strain) }
         : {}),
-      ...(org.scientific_name ? { "Scientific Name": String(org.scientific_name) } : {}),
-      ...(org.common_name ? { "Common Name": String(org.common_name) } : {}),
+      ..._taxdumpCols(org),
       ...(org.index_hop_source && typeof _ttHopSourceCols === "function" ? _ttHopSourceCols(org.index_hop_source) : {}),
     };
   }
@@ -40991,7 +41448,10 @@ function _initMaskPopover(pill) {
   /* ── derive ALL_COLS and NUMERIC from rows ──────────────────────────────── */
   function _deriveSchema(rows) {
     if (!rows.length) return { cols: [], numeric: new Set() };
-    const cols = Object.keys(rows[0]);
+    // Names, hosts and other optional columns are not on every row.
+    const seen = new Set();
+    for (const r of rows) for (const k in r) seen.add(k);
+    const cols = Array.from(seen);
     const numeric = new Set();
     for (const col of cols) {
       const sample = rows
@@ -42495,6 +42955,7 @@ function __ttRunInit() {
     try {
       if (typeof ttOrganismNames !== "undefined") app.organismNames = ttOrganismNames.get();
     } catch (e) {}
+    app.hosts = Array.from(ttHostSel);
     try {
       app.sortCol = sortCol;
       app.sortAsc = sortAsc;
@@ -42594,6 +43055,9 @@ function __ttRunInit() {
     try {
       if (typeof ttOrganismNames !== "undefined") ttOrganismNames.set(app.organismNames, false);
     } catch (e) {}
+    // Sessions saved before the host filter have no list: no filter.
+    ttHostSel.clear();
+    (Array.isArray(app.hosts) ? app.hosts : []).forEach((h) => ttHostSel.add(String(h)));
     // Restore before the first redraw so the map draws with group colours on
     // the very first paint rather than flashing per-sample colours first.
     try {
@@ -50340,7 +50804,7 @@ function _setMapHitsCount(n) {
         icon: "fa-magnifying-glass-chart",
         title: "Multi-metric radar",
         desc: "Each organism's metrics normalised 0–1 and drawn as one polygon, so you can compare profiles at a glance.",
-        tips: ["Pick which organisms to show from the list below the chart."],
+        tips: ["Pick which organisms to show from the list beside the chart."],
       },
       {
         sel: "#explore-chord-wrap",
@@ -50483,10 +50947,10 @@ function _setMapHitsCount(n) {
       ],
     },
     {
-      sel: ["#filter-odr-row", "#filter-mc-wrap", "#filter-kingdom-wrap"],
+      sel: ["#filter-odr-row", "#filter-mc-wrap", "#filter-kingdom-wrap", "#filter-host-wrap"],
       icon: "fa-filter",
       title: "More filters",
-      desc: "Narrow by microbial category, kingdom or high threat priority (high-consequence) organisms only. 'PDF (ODR) view' shows only what the per-sample PDF lists.",
+      desc: "Narrow by microbial category, kingdom, potential host (NCBI Taxonomy) or high threat priority (high-consequence) organisms only. 'PDF (ODR) view' shows only what the per-sample PDF lists.",
       tips: [],
     },
     {
@@ -64070,7 +64534,7 @@ const TT_OFLAG_PEERS = [
 ];
 
 /*  Row fields that are structural or nested, never worth a condition. */
-const _TT_OFLAG_COL_SKIP = new Set(["High ANI Matches", "ANI Annotated", "TASS Inputs"]);
+const _TT_OFLAG_COL_SKIP = new Set(["High ANI Matches", "ANI Annotated", "TASS Inputs", "NCBI Image"]);
 
 /*  Columns offered first because they are what people actually filter on. */
 const _TT_OFLAG_COL_FIRST = [
@@ -65494,9 +65958,9 @@ function _hmpControlHTML(idp) {
   return (
     `<label class="hmp-ctl" style="display:flex;align-items:center;gap:0.3em;white-space:nowrap" ` +
     `title="Fade organisms whose abundance is within the range seen in healthy subjects (HMP) at this body site — the PDF report's ◆ rows.">` +
-    `<input type="checkbox" id="${idp}-hmp-fade" ${TT_HMP_FADE ? "checked" : ""}/> Fade healthy-range (HMP)` +
+    `<input type="checkbox" id="${idp}-hmp-fade" ${TT_HMP_FADE ? "checked" : ""}/> Fade healthy (HMP)` +
     `<span style="color:#868e96">z&lt;</span><input type="number" id="${idp}-hmp-z" value="${TT_HMP_Z}" step="0.5" ` +
-    `style="width:3.6em;padding:0 0.2em;border:1px solid #ccc;border-radius:4px"/></label>`
+    `style="width:3em;padding:0 0.2em;border:1px solid #ccc;border-radius:4px"/></label>`
   );
 }
 function _hmpSyncControls() {
@@ -65534,22 +65998,25 @@ function ttHmpMountControls() {
       _hmpRefresh();
     });
   });
-  // Legend entry next to the summary table's other badge explanations.
-  const leg = document.getElementById("sum-level-legend-rollup");
+  // Its own section in the Detections legend.
+  const leg = document.getElementById("sum-det-legend");
   if (leg && !document.getElementById("sum-hmp-legend")) {
     const N = TT_HMP && TT_HMP.sites ? Object.entries(TT_HMP.sites) : [];
     const ref = N.length
-      ? ` Reference: ${N.map(([s, n]) => `${Number(n).toLocaleString()} healthy ${_hmpEsc(s)}`).join(
+      ? `<li>Reference: ${N.map(([s, n]) => `${Number(n).toLocaleString()} healthy ${_hmpEsc(s)}`).join(
           ", ",
-        )} samples (HMP).`
+        )} samples (HMP)</li>`
       : "";
-    leg.parentElement.insertAdjacentHTML(
+    leg.insertAdjacentHTML(
       "beforeend",
-      ` <span id="sum-hmp-legend"><span class="hmp-mark">◆<small> n (p%)</small>◆</span> = abundance within the ` +
-        `healthy (HMP) range for the body site (z &lt; threshold): faded, n healthy reference samples carried it ` +
-        `(p% of all samples for the site). The <b>Healthy (HMP)</b> column plots the healthy range ` +
-        `(5–95% / IQR / median) against this sample's abundance (dot); <b style="color:#c92a2a">sterile site</b> = blood/CSF-type sample, ` +
-        `where no organism is expected in health.${ref}</span>`,
+      `<div class="det-leg-sec" id="sum-hmp-legend"><b>Healthy range (HMP)</b><ul>` +
+        `<li><span class="hmp-mark">◆<small> n (p%)</small>◆</span> = abundance within the healthy range for the body ` +
+        `site (z &lt; threshold); the row is faded<ul>` +
+        `<li>n = healthy reference samples that carried it</li>` +
+        `<li>p% = their share of all samples for the site</li></ul></li>` +
+        `<li><b>Healthy (HMP)</b> column = the healthy range (5–95% / IQR / median) against this sample's abundance (dot)</li>` +
+        `<li><b style="color:#c92a2a">sterile site</b> = blood/CSF-type sample, where no organism is expected in health</li>` +
+        `${ref}</ul></div>`,
     );
   }
 }
@@ -80556,7 +81023,7 @@ function ttImportConfirmState(name, boot) {
 /* ═══════════════════════════════════════════════════════════════════════════
        -  §  ORGANISM NAMES  (Summary → Detections and Table tabs)
        -     "Names" menu: which form comes first (as listed / scientific /
-       -     common) and whether the other one is shown in grey below it.
+       -     common / equivalent) and whether the others are shown in grey below.
        -     ttOrgNames in 04_helpers.js picks the names. Display only: every
        -     join, chart, filter setting and export keeps "Detected Organism".
        -     Hidden when no row has a second form (no names.dmp in the run).
@@ -80565,13 +81032,13 @@ const ttOrganismNames = (function () {
   const KEY = "taxtriage:organismNames";
   const get = () => ({ mode: ttNameMode, both: ttNameBoth });
   function sync() {
-    const any = DATA.some((r) => r["Scientific Name"] || r["Common Name"]);
+    const any = DATA.some((r) => r["Scientific Name"] || r["Common Name"] || r["Equivalent Names"]);
     document.querySelectorAll(".tt-names").forEach((el) => (el.hidden = !any));
     document.querySelectorAll("[data-name-mode]").forEach((el) => (el.value = ttNameMode));
     document.querySelectorAll("[data-name-both]").forEach((el) => (el.checked = ttNameBoth));
   }
   function assign(v) {
-    if (v && ["listed", "scientific", "common"].includes(v.mode)) ttNameMode = v.mode;
+    if (v && ["listed", "scientific", "common", "equivalent"].includes(v.mode)) ttNameMode = v.mode;
     if (v && typeof v.both === "boolean") ttNameBoth = v.both;
   }
   function set(v, draw) {
@@ -80594,6 +81061,111 @@ const ttOrganismNames = (function () {
     if (e.target.matches("[data-name-both]")) set({ both: e.target.checked });
   });
   return { get, set, sync };
+})();
+    </script>
+    <script>
+/* ═══════════════════════════════════════════════════════════════════════════
+       -  §  HOST FILTER  (right panel, below Kingdom)
+       -     Tick one or more potential hosts to keep only organisms NCBI lists
+       -     with one of them; none ticked = all. The choices are the hosts in the
+       -     report plus "Not listed". The state (ttHostSel) and the matching are in
+       -     04_helpers.js; filteredData() applies them on every tab.
+       -     Hidden when no row has a host (run without host.dmp).
+═══════════════════════════════════════════════════════════════════════════ */
+(function () {
+  const btn = document.getElementById("filter-host-btn");
+  const panel = document.getElementById("filter-host-panel");
+  const list = document.getElementById("filter-host-list");
+  const note = document.getElementById("filter-host-note");
+  const label = (h) => (h === TT_HOST_NONE ? "Not listed" : h);
+  let built = "";
+
+  /** Hosts in the report with the number of different organisms, "Not listed" last. */
+  function options() {
+    const taxa = new Map();
+    for (const r of DATA) {
+      if ((r["Level"] || "Strain") !== "Strain") continue;
+      const hosts = ttRowHosts(r);
+      (hosts.length ? hosts : [TT_HOST_NONE]).forEach((h) => {
+        if (!taxa.has(h)) taxa.set(h, new Set());
+        taxa.get(h).add(r["Taxonomic ID #"]);
+      });
+    }
+    ttHostSel.forEach((h) => taxa.has(h) || taxa.set(h, new Set())); // from a saved session
+    const rank = (h) => (h === TT_HOST_NONE ? 2 : h === "human" ? 0 : 1);
+    return Array.from(taxa, ([h, s]) => [h, s.size]).sort(
+      (a, b) => rank(a[0]) - rank(b[0]) || b[1] - a[1] || a[0].localeCompare(b[0]),
+    );
+  }
+
+  function setOpen(open) {
+    panel.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", String(open));
+  }
+
+  /** Called at the end of redraw(): uploads and sessions change the choices. */
+  function refresh() {
+    document.getElementById("filter-host-field").hidden = !ttAnyHosts() && !ttHostSel.size;
+    const opts = options();
+    const key = JSON.stringify(opts);
+    if (key !== built) {
+      built = key;
+      list.innerHTML = opts
+        .map(
+          ([h, n]) =>
+            `<label class="fk-option"><input type="checkbox" class="fh-cb" value="${ttAttrEsc(h)}" />` +
+            `<span>${ttAttrEsc(label(h))}</span>` +
+            `<span class="fh-n" title="Different organisms (strain-level taxids) in this report">${n}</span></label>`,
+        )
+        .join("");
+    }
+    list.querySelectorAll(".fh-cb").forEach((cb) => (cb.checked = ttHostSel.has(cb.value)));
+    const sel = Array.from(ttHostSel, label);
+    btn.querySelector(".fk-label").textContent = !sel.length
+      ? "All hosts"
+      : sel.slice(0, 2).join(", ") + (sel.length > 2 ? "…" : "");
+    btn.querySelector(".fk-badge").textContent = sel.length;
+    btn.classList.toggle("has-sel", sel.length > 0);
+    // Organisms NCBI lists no host for can be the ones that matter: say they are hidden.
+    const hidden =
+      ttHostSel.size && !ttHostSel.has(TT_HOST_NONE) ? filteredData({ hosts: new Set([TT_HOST_NONE]) }).length : 0;
+    note.hidden = !hidden;
+    note.querySelector("b").textContent = hidden;
+  }
+
+  function changed() {
+    _invalidateFilterCache();
+    redraw();
+  }
+
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setOpen(!panel.classList.contains("open"));
+  });
+  document.addEventListener("click", (e) => {
+    if (!btn.contains(e.target) && !panel.contains(e.target)) setOpen(false);
+  });
+  panel.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    setOpen(false);
+    btn.focus();
+  });
+  list.addEventListener("change", (e) => {
+    if (!e.target.matches(".fh-cb")) return;
+    if (e.target.checked) ttHostSel.add(e.target.value);
+    else ttHostSel.delete(e.target.value);
+    changed();
+  });
+  document.getElementById("fh-clear-btn").addEventListener("click", () => {
+    ttHostSel.clear();
+    changed();
+  });
+  document.getElementById("filter-host-add-none").addEventListener("click", () => {
+    ttHostSel.add(TT_HOST_NONE);
+    changed();
+  });
+  window.ttHostRefreshUi = refresh;
+  refresh();
 })();
     </script>
     <!-- Novelty floating cell tooltip — referenced by _novCellTip() -->
